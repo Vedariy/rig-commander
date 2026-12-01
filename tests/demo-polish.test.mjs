@@ -102,3 +102,16 @@ test('copy command stays clipboard-only and its active toast follows EN/RU langu
  assert.deepEqual(writes,['npx rig-commander@latest','npx rig-commander@latest']);assert.equal(f.calls.length,0);
  toast.textContent='Another operation';f.run("setDeckLang('en',true)");assert.equal(toast.textContent,'Another operation');
 });
+
+test('Slice 8 Dark Cockpit modals use calm slate glass chrome and responsive mobile bottom-sheet / toolbar rules',async ()=>{
+ const css=await fs.readFile(new URL('../openrig/assets/styles/deck.css',import.meta.url),'utf8');
+ assert.match(css,/\.modal-fleet-card\s*\{[^}]*border:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.28\);/);
+ assert.match(css,/\.modal-terminal-card\s*\{[^}]*border:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.28\);/);
+ assert.match(css,/\.palette-card\s*\{[^}]*border:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.28\);/);
+ assert.match(css,/\/\* Slice 8: Mobile PWA \(390x844\) Dark Cockpit Ergonomics \*\/[\s\S]*?\.gantt-toolbar\s*\{[^}]*overflow-x:\s*auto;/);
+ assert.match(css,/\.modal-fleet-card,\s*\n\s*\.modal-terminal-card\s*\{[^}]*border-radius:\s*12px 12px 0 0;/);
+ assert.match(css,/@media \(max-width: 640px\)\s*\{[\s\S]*?\.gantt-kpi-legend\s*\{\s*display:\s*none;\s*\}/);
+ assert.match(css,/@media \(max-width: 520px\)\s*\{[\s\S]*?\.center-panel-title\s*\{\s*display:\s*none;\s*\}/);
+ assert.doesNotMatch(html,/id="modalFleetHeaderTitle"[^>]*color:var\(--cyan\)/);
+ assert.doesNotMatch(html,/id="guardrailsModalTitle"[^>]*color:#6ee7b7/);
+});
