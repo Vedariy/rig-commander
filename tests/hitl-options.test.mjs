@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getHitlPromptPresentation } from '../openrig/assets/domain/prompt-parser.js';
+import { getHitlPromptPresentation, classifyTerminalScreen } from '../openrig/assets/domain/prompt-parser.js';
 import { renderInteractivePromptOptionsHtml } from '../openrig/assets/ui/inspector-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 import { readFile } from 'node:fs/promises';
@@ -175,5 +175,68 @@ test('removed, hidden or stale options lose their timers without sending', () =>
   const f=confirmationFixture(), btn=f.buttons[1];
   f.click(btn); btn.isConnected=false; f.click(btn);
   assert.equal(f.sent.length + f.timers.size, 0);
+});
+
+test('Devin CLI unnumbered arrow-navigated permission prompts (wide & narrow wrapped) are detected as HITL with cursor-accurate keystrokes', () => {
+  const devinWide = [
+    ' ✗ mkdir -p /private/tmp/qa-sandbox && git clone -q repo',
+    '',
+    ' Sandbox needs write scope for the new QA dir — requesting it.',
+    '',
+    ' ⏺ Requesting write access to /private/tmp/qa-sandbox',
+    '',
+    '❭ Allow                                                          ← ◼◼ → Session  Write(/private/tmp)',
+    '  Yes, and allow all `mkdir` commands to run outside the sandbox                 (Save to global config.json)',
+    '  Deny',
+    '',
+    '↑↓ select · ←→ 1-2 scope · ↵ confirm · esc cancel'
+  ].join('\n');
+
+  const devinNarrow = [
+    ' ⏺ Requesting write access to /private/tmp/qa-sandbox',
+    '',
+    '› Allow',
+    '  ← ■■ → Session  Write(/private/tmp)',
+    '  Yes, and allow all `mkdir` commands to run',
+    '  outside the sandbox                 (Save to',
+    '  global config.json)',
+    '  Deny',
+    '',
+    '↑↓ select · ←→ 1-2 scope · ↵ confirm · esc',
+    'cancel'
+  ].join('\n');
+
+  for (const sample of [devinWide, devinNarrow]) {
+    const cls = classifyTerminalScreen(sample, 'devin-swe2');
+    assert.equal(cls.state, 'needs-input');
+    assert.equal(cls.blocked, true);
+    assert.equal(cls.harness, 'devin');
+    assert.equal(cls.options.length, 3);
+    assert.deepEqual(cls.options.map(o => o.keyStroke), ['Enter', 'Down Enter', 'Escape']);
+    assert.deepEqual(cls.options.map(o => o.badge), ['↵', '↓↵', 'Esc']);
+    assert.equal(cls.options[0].isPrimary, true);
+    assert.equal(cls.options[2].isCancel, true);
+
+    const pres = getHitlPromptPresentation(sample);
+    assert.equal(pres.fullCommand, 'Requesting write access to /private/tmp/qa-sandbox');
+    assert.match(pres.options[0].fullText, /^Allow\b.*Session Write\(\/private\/tmp\)$/);
+    assert.match(pres.options[1].fullText, /Yes, and allow all `mkdir` commands.*global config\.json\)$/);
+    assert.equal(pres.options[2].fullText, 'Deny');
+
+    const html = renderInteractivePromptOptionsHtml({ td: (k, v) => tDeck('ru', k, v), escapeHtml, getControlLockAttrs: () => '' }, 'dev-check-devin@fixture', sample);
+    assert.match(html, /data-key="Enter"/);
+    assert.match(html, /data-key="Down Enter"[^>]*data-confirm-always="true"/);
+    assert.match(html, /data-key="Escape"/);
+    assert.match(html, /<b>↵<\/b>/);
+    assert.doesNotMatch(html, /<b>↵\.<\/b>/, 'non-numeric keystroke badges must not get an awkward trailing dot');
+  }
+
+  // Cursor moved to option 2 -> option 1 becomes Up Enter, option 2 becomes Enter
+  const devinCursorOnSecond = devinWide
+    .replace('❭ Allow', '  Allow')
+    .replace('  Yes, and allow all', '❭ Yes, and allow all');
+  const shifted = classifyTerminalScreen(devinCursorOnSecond, 'devin-swe2');
+  assert.equal(shifted.blocked, true);
+  assert.deepEqual(shifted.options.map(o => o.keyStroke), ['Up Enter', 'Enter', 'Escape']);
 });
 

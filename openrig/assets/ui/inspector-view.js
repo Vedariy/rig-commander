@@ -311,7 +311,7 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       ? `<div class="hitl-guard-banner is-shift">${escapeHtml(td('insp.hitlShiftWarn', { sec: hitlGuard.shiftGuardRemainingSec }))}</div>`
       : '';
   const primaryOpt = options.find(opt => opt.isPrimary && !opt.isCancel) || (!options[0].isCancel ? options[0] : null);
-  const isAlwaysOption = (opt) => !opt.isCancel && /always|всегда|persist|settings\.json|remember|запомнить|don'?t ask again|не спрашивать|allow.*(?:dir|folder|session|all|project)/i.test(opt.fullText || '');
+  const isAlwaysOption = (opt) => !opt.isCancel && /always|всегда|persist|settings\.json|config\.json|remember|запомнить|don'?t ask again|не спрашивать|allow.*(?:dir|folder|session|all|project)/i.test(opt.fullText || '');
   const renderOptBtn = (opt, isPrimarySlot) => {
     const isAlways = isAlwaysOption(opt);
     const cls = isPrimarySlot
@@ -325,7 +325,8 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       : '';
     const icon = opt.isCancel ? '✕' : (isPrimarySlot ? '✓' : '▸');
     const countdown = isAlways ? '<span class="hitl-confirm-countdown" hidden></span>' : '';
-    const labelHtml = `${countdown}${icon} <b>${escapeHtml(opt.badge)}.</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>`;
+    const badgeText = /^\d+$/.test(String(opt.badge || '')) ? `${opt.badge}.` : String(opt.badge || '');
+    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>`;
     const btnTitle = isAlways ? `${opt.fullText} — ${td('insp.hitlAlwaysScopeNote')}` : opt.fullText;
     return `<button type="button" class="${cls}" title="${escapeHtml(btnTitle)}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(opt.keyStroke)}" data-status="${escapeHtml(statusElId)}"${confirmAttrs}${lockAttrs} onclick="triggerPromptOption(this)">${labelHtml}</button>`;
   };

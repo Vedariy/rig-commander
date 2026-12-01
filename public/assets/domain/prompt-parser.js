@@ -1,12 +1,13 @@
 const NUMBERED_OPT_RE = /^\s*(?:[›❯>*•]\s*)?(\d{1,2})[.)]\s+(.+?)\s*$/;
+const UNNUMBERED_CURSOR_OPT_RE = /^\s*[❭›❯>▸]\s+(.+?)\s*$/;
 const HITL_CONFIRM_OPT_RE = /^(?:yes\b|no,?\s*(?:cancel|and tell)|allow\b|always allow|deny\b|reject\b|approve\b|cancel\b|continue\b|persist\b|разрешить|отмен)/i;
 const HITL_CANCEL_OPT_RE = /\(esc\)|cancel|no,\s+and\s+tell|deny\b|reject\b|отмен/i;
 
-// Unambiguous interactive confirmation/selection dialog footers across Antigravity/Gemini, Claude Code, Codex, Pi.
+// Unambiguous interactive confirmation/selection dialog footers across Antigravity/Gemini, Claude Code, Codex, Devin CLI, Pi.
 // NOTE: bare "esc to cancel" is intentionally excluded here because Antigravity/Gemini CLI prints it while actively streaming.
-const HITL_STRONG_NAV_RE = /(?:↑\/↓\s*navigate|↑↓\s*to\s*navigate|tab\s+amend|tab\s+to\s+amend|ctrl\+g\s+ed|enter\s+to\s+(?:confirm|select)|press\s+enter\s+to\s+(?:confirm|select)|use\s+arrow\s+keys|space\s+to\s+select|select\s+an\s+option|esc\s+to\s+cancel\s*[·•|]\s*tab)/i;
+const HITL_STRONG_NAV_RE = /(?:↑\/↓\s*navigate|↑↓\s*to\s*navigate|↑↓\s*select\b|←→\s*1-2\s*scope|↵\s*confirm\s*[·•|]\s*esc\s+(?:to\s+)?cancel|tab\s+amend|tab\s+to\s+amend|ctrl\+g\s+ed|enter\s+to\s+(?:confirm|select)|press\s+enter\s+to\s+(?:confirm|select)|use\s+arrow\s+keys|space\s+to\s+select|select\s+an\s+option|esc\s+to\s+cancel\s*[·•|]\s*tab)/i;
 const HITL_WEAK_CANCEL_RE = /(?:esc\s+to\s+cancel|press\s+esc\s+to\s+cancel)/i;
-const HITL_HEADER_RE = /(?:requesting\s+permission\s+for:|run\s+this\s+command\?|allow\s+this\s+(?:command|tool|action)\?|allow\s+running\b|do\s+you\s+want\s+to\s+(?:proceed|run|allow|continue|make\s+this\s+edit|create|delete)\??|would\s+you\s+like\s+to\s+(?:run|allow|proceed)|permission\s+prompt|waiting\s+for\s+(?:human|approval)|persist\s+to\s+settings\.json|approve\?\s*\(y\/n\)|\[y\/n\]|\(y\/n\)\s*$)/i;
+const HITL_HEADER_RE = /(?:requesting\s+permission\s+for:|requesting\s+(?:write|read|exec|shell|command|sandbox|file|network|tool)?\s*(?:access|permission)\b|run\s+this\s+command\?|allow\s+this\s+(?:command|tool|action)\?|allow\s+running\b|do\s+you\s+want\s+to\s+(?:proceed|run|allow|continue|make\s+this\s+edit|create|delete)\??|would\s+you\s+like\s+to\s+(?:run|allow|proceed)|permission\s+prompt|waiting\s+for\s+(?:human|approval)|persist\s+to\s+settings\.json|approve\?\s*\(y\/n\)|\[y\/n\]|\(y\/n\)\s*$)/i;
 const HITL_BOTTOM_YN_RE = /(?:\[Y\/n\]|\[y\/N\]|\(y\/n\)|run\s+this\s+command\?|allow\s+this\s+command\?|do\s+you\s+want\s+to\s+proceed\?)\s*$/i;
 
 // Covers ALL Unicode Braille spinner glyphs (U+2801..U+28FF, incl. ⠋..⠏ and ⣟⣯⣷⣾⣽⣻⢿⡿) + active streaming & Antigravity CLI task markers
@@ -119,6 +120,72 @@ export function parseInteractivePromptOptions(screenText) {
     });
   }
 
+  // 3. Unnumbered arrow-navigated confirmation menu (Devin CLI: "❭ Allow ... / Yes, and allow all ... / Deny" + "↑↓ select · ... · ↵ confirm · esc cancel")
+  const hasHeaderInTail = HITL_HEADER_RE.test(tailLines.slice(-20).join('\n'));
+  if (hasStrongNav || hasHeaderInTail) {
+    let navIdx = -1;
+    for (let i = tailLines.length - 1; i >= Math.max(0, tailLines.length - 8); i--) {
+      if (HITL_STRONG_NAV_RE.test(tailLines[i])) {
+        navIdx = i;
+        break;
+      }
+    }
+    let menuEnd = navIdx >= 0 ? navIdx : tailLines.length;
+    while (menuEnd > 0 && !tailLines[menuEnd - 1].trim()) menuEnd--;
+    let menuStart = menuEnd;
+    for (let i = menuEnd - 1; i >= Math.max(0, menuEnd - 18); i--) {
+      const trimmed = tailLines[i].trim();
+      if (!trimmed || /^[─━─═-]{4,}$/.test(trimmed) || HITL_HEADER_RE.test(trimmed)) break;
+      menuStart = i;
+    }
+    const block = tailLines.slice(menuStart, menuEnd);
+    const items = [];
+    let selectedIdx = -1;
+    for (const rawLine of block) {
+      const trimmed = rawLine.trim();
+      if (!trimmed || HITL_STRONG_NAV_RE.test(trimmed)) continue;
+      const curMatch = rawLine.match(UNNUMBERED_CURSOR_OPT_RE);
+      if (curMatch) {
+        selectedIdx = items.length;
+        items.push({ text: curMatch[1].trim(), selected: true });
+      } else if (HITL_CONFIRM_OPT_RE.test(trimmed)) {
+        items.push({ text: trimmed, selected: false });
+      } else if (items.length > 0) {
+        items[items.length - 1].text += ' ' + trimmed;
+      }
+    }
+    const hasAllow = items.some(it => HITL_CONFIRM_OPT_RE.test(it.text) && !HITL_CANCEL_OPT_RE.test(it.text));
+    const hasCancel = items.some(it => HITL_CANCEL_OPT_RE.test(it.text));
+    const supportsEscCancel = /esc\s+(?:to\s+)?cancel/i.test(bottom6);
+    if (items.length >= 2 && selectedIdx >= 0 && hasAllow && hasCancel) {
+      return items.map((it, idx) => {
+        const txt = String(it.text || '').replace(/\s+/g, ' ').trim();
+        const isCancel = HITL_CANCEL_OPT_RE.test(txt);
+        const delta = idx - selectedIdx;
+        let keyStroke = 'Enter';
+        let badge = '↵';
+        if (isCancel && supportsEscCancel) {
+          keyStroke = 'Escape';
+          badge = 'Esc';
+        } else if (delta > 0 && delta <= 4) {
+          keyStroke = `${Array(delta).fill('Down').join(' ')} Enter`;
+          badge = `${'↓'.repeat(delta)}↵`;
+        } else if (delta < 0 && delta >= -4) {
+          keyStroke = `${Array(-delta).fill('Up').join(' ')} Enter`;
+          badge = `${'↑'.repeat(-delta)}↵`;
+        }
+        return {
+          keyStroke,
+          badge,
+          fullText: txt,
+          shortLabel: txt.length > 44 ? txt.slice(0, 42) + '…' : txt,
+          isCancel,
+          isPrimary: idx === 0 && !isCancel
+        };
+      });
+    }
+  }
+
   return [];
 }
 
@@ -172,11 +239,22 @@ function detectPlainHitlPrompt(screenText) {
   let lastOptionIdx = -1;
   if (options.length >= 2) {
     const lastOpt = options[options.length - 1];
-    const numRe = new RegExp(`^\\s*(?:[›❯>*•]\\s*)?${lastOpt.badge}[.)]\\s+`);
-    for (let i = tail.length - 1; i >= 0; i--) {
-      if (numRe.test(tail[i])) {
-        lastOptionIdx = i;
-        break;
+    if (/^\d+$/.test(lastOpt.badge)) {
+      const numRe = new RegExp(`^\\s*(?:[›❯>*•]\\s*)?${lastOpt.badge}[.)]\\s+`);
+      for (let i = tail.length - 1; i >= 0; i--) {
+        if (numRe.test(tail[i])) {
+          lastOptionIdx = i;
+          break;
+        }
+      }
+    } else {
+      const headToken = String(lastOpt.fullText || '').slice(0, 24).toLowerCase();
+      for (let i = tail.length - 1; i >= 0; i--) {
+        const cleaned = tail[i].replace(/^\s*[❭›❯>▸]\s*/, '').trim().toLowerCase();
+        if (headToken && cleaned.startsWith(headToken)) {
+          lastOptionIdx = i;
+          break;
+        }
       }
     }
     if (lastOptionIdx === -1 && /\[[1-9a-zA-Z]\]/.test(bottom5)) {
@@ -242,6 +320,25 @@ function safePromptText(text) {
     ? command[1] + ' [REDACTED]' : '[REDACTED]';
 }
 
+function findPromptMenuStartIndex(lines) {
+  let end = lines.findLastIndex(line => NUMBERED_OPT_RE.exec(line)?.[1] === '1');
+  if (end >= 0) return end;
+  end = lines.findIndex(line => NUMBERED_OPT_RE.test(line) || /^\[[1-9a-z]\]/i.test(line));
+  if (end >= 0) return end;
+  const cursorIdx = lines.findLastIndex(line => {
+    const m = line.match(UNNUMBERED_CURSOR_OPT_RE);
+    return Boolean(m && (HITL_CONFIRM_OPT_RE.test(m[1]) || HITL_CANCEL_OPT_RE.test(m[1])));
+  });
+  if (cursorIdx >= 0) {
+    let start = cursorIdx;
+    while (start > 0 && (HITL_CONFIRM_OPT_RE.test(lines[start - 1]) || HITL_CANCEL_OPT_RE.test(lines[start - 1])) && !HITL_HEADER_RE.test(lines[start - 1])) {
+      start--;
+    }
+    return start;
+  }
+  return lines.length;
+}
+
 function currentPromptCommand(screen) {
   const lines = screen.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(-48);
   const last = lines.at(-1);
@@ -249,11 +346,7 @@ function currentPromptCommand(screen) {
   if (/(?:\[y\/n\]|\(y\/n\))\s*$/i.test(last)) return last;
 
   // Work backwards from the current menu; never pick a command from an older exchange.
-  let end = lines.findLastIndex(line => NUMBERED_OPT_RE.exec(line)?.[1] === '1');
-  if (end < 0) {
-    end = lines.findIndex(line => NUMBERED_OPT_RE.test(line) || /^\[[1-9a-z]\]/i.test(line));
-    if (end < 0) end = lines.length;
-  }
+  const end = findPromptMenuStartIndex(lines);
   let question = '';
   let shellFallback = '';
   for (let i = end - 1; i >= Math.max(0, end - 12); i--) {
@@ -261,6 +354,8 @@ function currentPromptCommand(screen) {
     if (NUMBERED_OPT_RE.test(line) || HITL_STRONG_NAV_RE.test(line) || IDLE_BARE_PROMPT_RE.test(line)) break;
     const bash = line.match(/^(?:[●⏺]\s*)?Bash\((.+)\)$/i);
     if (bash) return bash[1];
+    const devinReq = line.match(/^(?:[●⏺]\s*)?(Requesting\s+(?:write|read|exec|shell|command|sandbox|file|network|tool)?\s*(?:access|permission)\b.+)$/i);
+    if (devinReq && !/^requesting\s+permission\s+for:/i.test(devinReq[1])) return devinReq[1];
     if (!shellFallback && /^\$\s+(.+)$/.test(line)) {
       const joined = [];
       for (const part of lines.slice(i, end)) {
@@ -294,11 +389,7 @@ function currentPromptCommand(screen) {
 function extractPromptContextLines(screen, maxLines = 3) {
   const lines = screen.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(-48);
   if (!lines.length) return [];
-  let end = lines.findLastIndex(line => NUMBERED_OPT_RE.exec(line)?.[1] === '1');
-  if (end < 0) {
-    end = lines.findIndex(line => NUMBERED_OPT_RE.test(line) || /^\[[1-9a-z]\]/i.test(line));
-    if (end < 0) end = lines.length;
-  }
+  const end = findPromptMenuStartIndex(lines);
   const picked = [];
   for (let i = end - 1; i >= Math.max(0, end - 10) && picked.length < maxLines; i--) {
     const line = lines[i];
@@ -435,6 +526,8 @@ export function classifyTerminalScreen(screenText, hint = '') {
   let harness = 'generic';
   if (/antigravity cli|accept-edits mode|gemini \d|tab amend/i.test(raw) || lowerHint.includes('agy')) {
     harness = 'antigravity';
+  } else if (/←\s*[◼■▪□]+\s*→|↑↓\s*select\s*[·•]\s*←→|save to global config\.json/i.test(raw) || lowerHint.includes('devin')) {
+    harness = 'devin';
   } else if (/ask codex to do anything|tell codex what to do/i.test(raw) || lowerHint.includes('codex')) {
     harness = 'codex';
   } else if (/claude code|bypass permissions|auto-accept edits/i.test(raw) || lowerHint.includes('claude')) {

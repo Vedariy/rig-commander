@@ -186,6 +186,20 @@ function schedulePostActionSseRefresh(seatId, reason = 'send') {
   }
 }
 
+const ARROW_TMUX_KEYS = new Set(['Up', 'Down', 'Left', 'Right']);
+
+async function sendAllowedTmuxKeys(tmuxTarget, keyArgs) {
+  if (keyArgs.length > 1 && keyArgs.some(k => ARROW_TMUX_KEYS.has(k))) {
+    let output = '';
+    for (let i = 0; i < keyArgs.length; i++) {
+      if (i > 0) await sleepMs(55);
+      output = await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, keyArgs[i]]));
+    }
+    return output;
+  }
+  return safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, ...keyArgs]));
+}
+
 async function executeSeatKeyAction(seatId, keyStroke, actionId = '', evalId = null) {
   if (READ_ONLY_MODE) {
     return { ok: false, code: 'READ_ONLY_MODE', error: READ_ONLY_ERROR_BODY.error };
@@ -205,7 +219,7 @@ async function executeSeatKeyAction(seatId, keyStroke, actionId = '', evalId = n
   const universalTarget = universalTmuxTargets.get(seatId);
   const tmuxTarget = universalTarget && isValidTmuxTarget(universalTarget) ? universalTarget : seatId;
   autoConsent.cancelPending({ seatId, recordOperatorCancel: true });
-  const output = await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, ...keyArgs]));
+  const output = await sendAllowedTmuxKeys(tmuxTarget, keyArgs);
   terminalPromptProbeCache.delete(seatId);
   invalidateTelemetryCache();
   const rec = actionAudit.record({ actionId, evalId, seatId, type: 'key', payload: keyStroke, httpStatus: 200, ok: true, baseline });
@@ -247,7 +261,7 @@ function applyTerminalPromptProbes(nodes, probeResultsBySeat) {
     const enrichIdentity = (base) => {
       if (base.runtime !== 'terminal') return base;
       const current = identityKey && probe.identityKey === identityKey;
-      const nextHarness = current && ['antigravity', 'claude-code', 'codex', 'pi'].includes(probe.harness)
+      const nextHarness = current && ['antigravity', 'claude-code', 'codex', 'devin', 'pi'].includes(probe.harness)
         ? probe.harness : null;
       const nextModel = current && typeof probe.detectedModel === 'string' && probe.detectedModel.trim()
         ? probe.detectedModel.trim() : null;
@@ -2634,7 +2648,7 @@ async function sendToSeat({ req, json, body: payload }) {
         await json(400, errBody);
         return;
       }
-      output = await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, ...keyArgs]));
+      output = await sendAllowedTmuxKeys(tmuxTarget, keyArgs);
       terminalPromptProbeCache.delete(seat);
     } else if (type === 'raw') {
       // Harness-aware hygiene and deduplication:
