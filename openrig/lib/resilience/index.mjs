@@ -1,11 +1,11 @@
-import { classifyFleetResilience, detectSleepWakeJump, SAFE_RIG_NAME_RE } from '../../assets/domain/resilience-model.js';
+import { classifyFleetResilience, detectSleepWakeJump, SAFE_RIG_NAME_RE, SAFE_ATTEMPT_ID_RE, normalizeRestoreReceipt, validateResilienceTarget } from '../../assets/domain/resilience-model.js';
 import { ActionAuditLog } from '../action-audit.mjs';
 import { ShiftHistoryStore } from '../shift-history.mjs';
 import { FleetManifestStore } from './manifest-store.mjs';
 import { LocalFsVaultAdapter } from './vault-interface.mjs';
 import { ProcessProviderRegistry } from './provider-interface.mjs';
 import { OpenRigResilienceProvider } from './openrig-provider.mjs';
-import { RecoveryPolicyGate } from './policy-gate.mjs';
+import { RecoveryPolicyGate, PolicyError } from './policy-gate.mjs';
 import { HygienePolicyGate } from './hygiene-gate.mjs';
 import { ControlPlaneProbe, resolveDefaultOpenrigHome } from '../control-plane-probe.mjs';
 
@@ -119,20 +119,23 @@ export class FleetResilienceService {
     const { input, report } = await this.context(provider, envelope);
     const snapshotsByRig = Object.create(null);
     const rigs = report.rigReports.slice(0, 64);
-    let next = 0;
+    let next = 0, checkpointFailures = 0;
+    const checkpointTimes = [];
     const poll = async () => {
       while (next < rigs.length) {
         const { rigId } = rigs[next++];
         const key = JSON.stringify([provider.id, rigId]);
         let cached = this.checkpoints.get(key);
         if (refresh || !cached || cached.until <= this.now()) {
-          let rows = [];
-          try { rows = await provider.listCheckpoints(rigId); } catch {}
-          cached = { until: this.now() + 30000, rows: Array.isArray(rows) ? rows.slice(0, 64) : [] };
+          let rows = [], verified = false;
+          try { rows = await provider.listCheckpoints(rigId); verified = Array.isArray(rows); } catch {}
+          cached = { until: this.now() + 30000, rows: Array.isArray(rows) ? rows.slice(0, 64) : [], verified, checkedAt: new Date(this.now()).toISOString() };
           this.checkpoints.delete(key);
           this.checkpoints.set(key, cached);
           if (this.checkpoints.size > 256) this.checkpoints.delete(this.checkpoints.keys().next().value);
         }
+        if (cached.verified !== true) checkpointFailures++;
+        if (cached.checkedAt) checkpointTimes.push(cached.checkedAt);
         snapshotsByRig[rigId] = cached.rows;
       }
     };
@@ -148,6 +151,7 @@ export class FleetResilienceService {
       }
     }
     return { id: provider.id, kind: provider.kind || 'process', capabilities: { ...provider.capabilities },
+      observation: { checkedAt: new Date(this.now()).toISOString(), daemonUp: typeof input.daemonUp === 'boolean' ? input.daemonUp : null, registryObserved: Array.isArray(input.liveRigs), checkpoints: !rigs.length && input.daemonUp === true ? 'not-applicable' : provider.capabilities.checkpoints && input.daemonUp === true && !checkpointFailures ? 'ok' : 'unknown', checkpointsCheckedAt: checkpointTimes.sort()[0] || null },
       report: finalReport, commandPreview: provider.capabilities.fleetRecover ? provider.commandPreview?.({ scope: 'fleet' }) : undefined };
   }
 
@@ -181,6 +185,16 @@ export class FleetResilienceService {
     if (!down) return;
     this.lastWakeAdvisory = { kind: 'resilience_wake', at: new Date(nowMs).toISOString(), tier: down.report.tier };
     await this.notify(this.lastWakeAdvisory);
+  }
+
+  async reconcileReceipt({ providerId, target, attemptId } = {}) {
+    const request = { providerId, scope: 'rig', target };
+    if (!validateResilienceTarget(request) || typeof attemptId !== 'string' || !SAFE_ATTEMPT_ID_RE.test(attemptId)) throw new PolicyError(400, 'invalid_target');
+    const provider = this.registry.get(providerId);
+    if (!provider?.capabilities?.receiptPolling || typeof provider.getReceipt !== 'function') throw new PolicyError(400, 'receipt_unavailable');
+    const receipt = normalizeRestoreReceipt(await provider.getReceipt(attemptId, target));
+    if (receipt.attemptId !== attemptId || receipt.rigs.some(r => r.target !== target)) return normalizeRestoreReceipt({ attemptId });
+    return receipt;
   }
 
   async dismissRig(rigId) {

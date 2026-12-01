@@ -1541,7 +1541,7 @@ async function getRecentDecisionsCached(limit = 15, nodes = []) {
 async function fetchDaemonJson(endpoint) {
   const startedAt = Date.now();
   try {
-    const res = await fetch(`${resolveOpenRigDaemonUrl()}${endpoint}`);
+    const res = await fetch(`${resolveOpenRigDaemonUrl()}${endpoint}`, { signal: AbortSignal.timeout(4000) });
     recordProbeLatency({ endpoint, durationMs: Date.now() - startedAt, ok: res.ok, tsMs: Date.now() });
     if (!res.ok) return null;
     return await res.json();
@@ -2101,28 +2101,18 @@ async function serializeTelemetryVariant(obj) {
 
 async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false } = {}) {
   const rigKey = requestedRig || 'all';
-  const allRigs = await getRunningRigs();
+  const [allRigs, registryRows] = await Promise.all([getRunningRigs(), fetchDaemonJson('/api/rigs')]);
+  const registryCheckedAt = new Date().toISOString();
+  const registeredRigs = Array.isArray(registryRows) ? registryRows.filter(r => r && (r.id || r.rigId)).map(r => ({
+    ...r, rigId: r.id || r.rigId, name: r.name || r.rigName || r.id,
+    rigName: r.name || r.rigName || r.id, status: r.lifecycleState || r.status || 'unknown'
+  })) : allRigs;
 
   const targetRigs = (rigKey === 'all')
-    ? allRigs
-    : allRigs.filter(r => r.rigId === rigKey || r.name === rigKey || r.rigName === rigKey);
+    ? registeredRigs
+    : registeredRigs.filter(r => r.rigId === rigKey || r.name === rigKey || r.rigName === rigKey);
 
   let effectiveRigs = targetRigs;
-  if (effectiveRigs.length === 0) {
-    const daemonRigs = await fetchDaemonJson('/api/rigs');
-    if (Array.isArray(daemonRigs)) {
-      const mapped = daemonRigs
-        .filter(r => r && (r.id || r.rigId))
-        .map(r => ({
-          rigId: r.id || r.rigId,
-          name: r.name || r.rigName || r.id,
-          rigName: r.name || r.rigName || r.id
-        }));
-      effectiveRigs = (rigKey === 'all')
-        ? mapped
-        : mapped.filter(r => r.rigId === rigKey || r.name === rigKey);
-    }
-  }
 
   const forceUniversal = process.env.RIGCOMMANDER_FORCE_UNIVERSAL === '1';
   const nodesPromises = forceUniversal ? [] : effectiveRigs.map(r => fetchDaemonJson(`/api/rigs/${r.rigId}/nodes`));
@@ -2146,10 +2136,14 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
 
   let nodes = nodesArrays.flatMap(arr => Array.isArray(arr) ? arr : []);
   let discoveryMode = nodes.length > 0 ? 'openrig' : 'none';
-  let resolvedAvailableRigs = forceUniversal ? [] : allRigs.map(r => ({
+  let discoveryObservation = null;
+  let resolvedAvailableRigs = forceUniversal ? [] : registeredRigs.map(r => ({
     id: r.rigId,
     name: r.name || r.rigName,
     status: r.status,
+    intentionallyStopped: r.intentionallyStopped === true,
+    startupStatus: r.startupStatus || null,
+    continuityState: r.continuityState || null,
     nodeCount: r.nodeCount,
     runningCount: r.runningCount,
     activeCount: r.activeCount,
@@ -2165,6 +2159,7 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
       tmuxSessionFilter: TMUX_SESSION_FILTER,
       readSessionLogs: !NO_SESSION_LOGS_MODE
     });
+    discoveryObservation = universal.observation || null;
     if (universal.nodes.length > 0) {
       discoveryMode = 'universal';
       universalTmuxTargets.clear();
@@ -2319,6 +2314,12 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
     timestamp: new Date().toISOString(),
     requestedRig: rigKey,
     discoveryMode,
+    startupObservation: {
+      registry: { status: Array.isArray(registryRows) ? 'ok' : 'unknown', checkedAt: registryCheckedAt },
+      discovery: discoveryMode === 'openrig' && nodesArrays.every(Array.isArray)
+        ? { status: 'ok', source: 'openrig', checkedAt: new Date().toISOString() }
+        : discoveryObservation || { status: 'unknown', source: discoveryMode, checkedAt: new Date().toISOString() }
+    },
     readOnlyMode: Boolean(READ_ONLY_MODE),
     historyRev: resolvedHistoryRev,
     guidanceRev,

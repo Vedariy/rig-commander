@@ -1014,7 +1014,25 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     currentRigFilter, expandedQueueEnvelopes, formatEnvelopeClock, resolveSeatIdByShort
   } = ctx;
   const agent = agents.find(a => a.id === selectedAgentId) || agents[0];
-  if (!agent) return;
+  if (!agent) {
+    const emptyText = td('startup.empty');
+    const unknownText = td('startup.state.unknown');
+    const box = document.getElementById('nodeInspector');
+    if (box) box.textContent = emptyText;
+    const badge = document.getElementById('selectedNodeHeaderBadge');
+    if (badge) badge.textContent = emptyText;
+    const stickyEl = document.getElementById('inspStickySeatSummary');
+    if (stickyEl) { stickyEl.innerHTML = ''; stickyEl.__lastHtml = ''; }
+    const lensBarEl = document.getElementById('inspLensBar');
+    if (lensBarEl) { lensBarEl.innerHTML = ''; lensBarEl.__lastHtml = ''; }
+    const backRowEl = document.getElementById('inspBackRow');
+    if (backRowEl) backRowEl.hidden = true;
+    for (const id of ['coderScorecards', 'queuePacketsList', 'tmuxScreenBox', 'queueCountBadge']) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = unknownText;
+    }
+    return;
+  }
   const thermal = getContextThermal(agent.ctxPct, agent.ctxWindowSize);
   const box = document.getElementById('nodeInspector');
   const headerBadge = document.getElementById('selectedNodeHeaderBadge');

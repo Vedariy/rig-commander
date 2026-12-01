@@ -315,12 +315,13 @@ export async function discoverUniversalFleet({
 } = {}) {
   const cleanSocket = sanitizeTmuxSocketName(tmuxSocket);
   const allowedSessions = parseTmuxSessionFilter(tmuxSessionFilter);
+  let tmuxObserved = false;
   const runTmux = execTmux
-    ? (args) => execTmux(buildTmuxArgs(cleanSocket, args))
+    ? async (args) => { const out = await execTmux(buildTmuxArgs(cleanSocket, args)); tmuxObserved = true; return out; }
     : (async (args) => {
         try {
           const { stdout } = await execFileAsync(tmuxBin, buildTmuxArgs(cleanSocket, args), { timeout: 3000, maxBuffer: 2 * 1024 * 1024 });
-          return stdout || '';
+          tmuxObserved = true; return stdout || '';
         } catch {
           return '';
         }
@@ -477,7 +478,7 @@ export async function discoverUniversalFleet({
     hasWorkCount: c.runningCount
   }));
 
-  return { availableRigs, nodes, tmuxTargets };
+  return { availableRigs, nodes, tmuxTargets, observation: { status: tmuxObserved ? 'ok' : nodes.length ? 'ok' : 'unknown', source: tmuxObserved ? 'tmux' : nodes.length ? 'transcript' : 'unavailable', checkedAt: new Date(nowMs).toISOString() } };
 }
 
 /**

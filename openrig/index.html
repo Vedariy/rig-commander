@@ -27,6 +27,12 @@
   <meta name="twitter:description" content="10-second browser demo: 1-click TMUX HITL unblock, Task Gantt, SUB vs PAYG FinOps & 1200×630 Share Card." />
   <meta name="twitter:image" content="https://rig-commander.vercel.app/media/og-card.png" />
   <link rel="stylesheet" href="/assets/styles/deck.css" />
+  <script data-startup-mode>document.documentElement.dataset.deckMode = /^\/demo(?:\/|$)/.test(location.pathname) ? 'demo' : 'live';</script>
+  <style>
+    html[data-deck-mode="live"]:not([data-startup-ready]) #mainLayout { visibility: hidden; }
+    html[data-deck-mode="live"]:not([data-startup-ready]) #hudHeader, html[data-deck-mode="live"]:not([data-startup-ready]) #triageBadge, html[data-deck-mode="live"]:not([data-startup-ready]) #finopsPillWrap, html[data-deck-mode="live"]:not([data-startup-ready]) #triageCardsContainer { visibility: hidden; }
+    html[data-deck-mode="demo"] #startupRoot { display:none; }
+  </style>
 </head>
 <body>
 
@@ -38,7 +44,7 @@
           <span class="brand-orb" aria-hidden="true">💠</span>
           <span id="deckBrandTitle" class="topbar-brand-name">RIGCOMMANDER</span>
         </a>
-        <span class="live-dot" id="liveConnectionBadge">● LIVE 4s</span>
+        <span class="live-dot" id="liveConnectionBadge">Проверяем подключение / Checking connection</span>
         <span class="read-only-badge" id="readOnlyModeBadge" hidden data-i18n="hud.readOnlyBadge" title="Read-only mode (--read-only): zero terminal writes or mutations">🔒 READ-ONLY</span>
         <div class="hud-segmented-group demo-preset-switch" id="demoPresetSwitch" hidden role="group" aria-label="Demo fleet mode">
           <button type="button" class="hud-segment-btn active" id="btnPresetOpenRig" onclick="setDemoPreset('openrig')" data-i18n="preset.openrig">Флот (OpenRig)</button>
@@ -52,7 +58,7 @@
       <button type="button" class="triage-badge" id="triageBadge" onclick="openFleetAdvisorModal('health')" title="Индекс здоровья и План действий (Triage)">🟢 LIVE TELEMETRY</button>
       <div class="finops-pill-wrap" id="finopsPillWrap">
         <button type="button" class="triage-refresh-btn finops-pill-btn" id="btnFinopsPill" aria-expanded="false" aria-haspopup="true" onclick="toggleReservoirsPopover(event)" title="FinOps & Peak CTX">
-          <span id="finopsPillText"><span class="finops-desktop-txt">⚡ $0.00 · CTX — ▾</span><span class="finops-mobile-txt">$0.00</span></span>
+          <span id="finopsPillText">—</span>
         </button>
         <div class="reservoirs-popover" id="reservoirsPopover" hidden onclick="event.stopPropagation()">
           <div class="reservoirs" id="reservoirsContainer">
@@ -129,6 +135,8 @@
     </div>
     <div class="kbd-help-popover" id="keyboardHelpPopover" hidden onclick="event.stopPropagation()"></div>
   </div>
+
+  <section id="startupRoot" class="startup-banner" aria-live="polite"><strong>Проверяем подключение / Checking connection</strong></section>
 
   <!-- SECONDARY WORKSPACE CONTROLS HOST (Folded into Tools menu on unified single-row bar) -->
   <header class="hud-header" id="hudHeader">
@@ -1225,6 +1233,11 @@
     let IS_LIVE = false;
     let IS_READ_ONLY_MODE = false;
     let resilienceUi = null;
+    let startupUi = null, startupTelemetryFresh = false, startupUsageKnown = false;
+    let startupPageActive = true, restartTelemetryPolling = () => {};
+    const startupRequests = new Set();
+    function startupRequest() { const controller = new AbortController(); startupRequests.add(controller); const timer = setTimeout(() => controller.abort('timeout'), 12000); return { controller, signal: controller.signal, done() { clearTimeout(timer); startupRequests.delete(controller); } }; }
+    function cancelStartupRequests(reason) { for (const c of startupRequests) c.abort(reason); }
     let autoConsentUi = null;
     const IS_OFFLINE_DEMO = /^\/demo(?:\/|$)/.test(location.pathname);
     let demoPreset = 'openrig'; // 'openrig' | 'universal'
@@ -1236,6 +1249,22 @@
       lanes: JSON.parse(JSON.stringify(SLICES_LANES)),
       envelopes: JSON.parse(JSON.stringify(PAIR_ENVELOPES))
     };
+
+    if (!IS_OFFLINE_DEMO) {
+      AGENTS.length = 0; EDGES.length = 0; LIVE_QITEMS.length = 0; RECENT_DECISIONS.length = 0; SLICES_LANES.length = 0;
+      PAIR_ENVELOPES = {}; selectedAgentId = '';
+      const sel = document.getElementById('rigFilterSelect'); if (sel) sel.replaceChildren(new Option('—', 'all'));
+    }
+    function updateStartupPresentation() {
+      if (IS_OFFLINE_DEMO) return;
+      const stale = startupUi?.state.phase === 'stale';
+      const layout = document.getElementById('mainLayout');
+      if (layout) layout.inert = !startupTelemetryFresh;
+      const badge = document.getElementById('liveConnectionBadge');
+      if (badge) { badge.textContent = td(stale ? 'startup.stale' : startupTelemetryFresh ? 'startup.bridgeReply' : startupUi?.state.phase === 'unavailable' ? 'startup.telemetryUnavailable' : startupUi?.state.phase === 'offline' ? 'startup.bridgeDown' : 'startup.checking'); badge.classList.toggle('offline', !startupTelemetryFresh); }
+      if (!startupUsageKnown || !startupTelemetryFresh) { const pill = document.getElementById('finopsPillText'); if (pill) pill.textContent = td('startup.state.unknown') + ' · CTX —'; }
+      if (!startupTelemetryFresh || !AGENTS.length) { const triage = document.getElementById('triageBadge'); if (triage) { triage.textContent = td('startup.state.unknown'); triage.style.color = '#94a3b8'; triage.style.borderColor = '#334155'; } }
+    }
 
     function buildUniversalTmuxPresetData(lang = deckLang) {
       const en = lang === 'en';
@@ -1363,7 +1392,7 @@
     }
 
     function setDemoPreset(nextPreset, silent = false) {
-      if (IS_LIVE) return;
+      if (!IS_OFFLINE_DEMO || IS_LIVE) return;
       const target = nextPreset === 'universal' ? 'universal' : 'openrig';
       demoPreset = target;
       document.body?.classList?.toggle('demo-preset-universal', demoPreset === 'universal');
@@ -1630,12 +1659,16 @@
       const demoOutage = demo && new URLSearchParams(location.search).get('track') === 'resilience';
       resilienceUi = ResilienceView.createResilienceController({
         root: document.getElementById('resilienceRoot'), modalRoot: document.getElementById('resilienceModalRoot'),
-        td, lang: () => deckLang, demo, demoOutage, isLive: () => !IS_OFFLINE_DEMO && Boolean(IS_LIVE || getDeckToken()),
+        td, lang: () => deckLang, demo, demoOutage, isLive: () => !IS_OFFLINE_DEMO,
+        onStatus: value => { startupUi?.recovery(value); updateStartupPresentation(); },
+        onError: () => startupUi?.recoveryError(),
+        pendingStorage: (() => { try { return sessionStorage; } catch { return null; } })(),
         copyCommand: text => navigator.clipboard.writeText(text),
         getJson: async endpoint => {
-          const res = await deckFetch(endpoint, { cache: 'no-store' });
-          if (!res.ok) throw new Error(td('resilience.statusUnknown'));
-          return res.json();
+          const request = startupRequest();
+          try { const res = await deckFetch(endpoint, { cache: 'no-store', signal: request.signal });
+            if (!res.ok) throw new Error(td('resilience.statusUnknown')); return await res.json();
+          } finally { request.done(); }
         },
         postJson: async (endpoint, payload) => {
           const { res, data } = await deckPostJson(endpoint, payload, {
@@ -3367,6 +3400,7 @@
     // ===== SSE Push Stream (/api/events) + Deduplicated Live TMUX Stream (/api/capture/stream) (ADR-0016) =====
     let telemetrySseSource = null;
     let telemetrySseConnected = false;
+    let telemetrySseFailures = 0;
     let telemetrySseRig = '';
     let telemetrySseRetryMs = 2000;
     let telemetrySseRetryTimer = null;
@@ -3378,6 +3412,7 @@
     let tmuxStreamRetryTimer = null;
 
     function updateLiveConnectionBadgeUi(hasLive, discoveryMode) {
+      if (!IS_OFFLINE_DEMO) { updateStartupPresentation(); return; }
       if (IS_OFFLINE_DEMO) { syncDemoHeader(); return; }
       const badge = document.getElementById('liveConnectionBadge');
       if (!badge) return;
@@ -3488,7 +3523,7 @@
     }
 
     function connectTelemetryStream(forceReconnect = false) {
-      if (IS_OFFLINE_DEMO || !IS_LIVE || typeof EventSource !== 'function') return;
+      if (IS_OFFLINE_DEMO || !IS_LIVE || !startupTelemetryFresh || !startupPageActive || telemetrySseFailures >= 3 || typeof EventSource !== 'function') return;
       const targetRig = currentRigFilter || 'all';
       if (!forceReconnect && telemetrySseSource && telemetrySseRig === targetRig) return;
       disconnectTelemetryStream();
@@ -3502,7 +3537,7 @@
         telemetrySseSource = es;
         es.addEventListener('ready', () => {
           telemetrySseConnected = true;
-          telemetrySseRetryMs = 2000;
+          telemetrySseRetryMs = 2000; telemetrySseFailures = 0;
           updateLiveConnectionBadgeUi(Boolean(window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.hasLiveDaemonData), window.LIVE_DISCOVERY_MODE);
         });
         es.addEventListener('telemetry', () => {
@@ -3532,17 +3567,18 @@
           try { autoConsentUi?.handleSseEvent('auto_consent_resolved', JSON.parse(event.data || '{}')); } catch {}
         });
         es.onerror = () => {
+          telemetrySseFailures++; startupTelemetryFresh = false; startupUi?.offline();
           telemetrySseConnected = false;
           updateLiveConnectionBadgeUi(Boolean(window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.hasLiveDaemonData), window.LIVE_DISCOVERY_MODE);
           try { es.close(); } catch {}
           if (telemetrySseSource === es) telemetrySseSource = null;
-          if (!IS_LIVE) return;
+          if (!IS_LIVE || !startupPageActive || telemetrySseFailures >= 3) return;
           const waitMs = telemetrySseRetryMs;
           telemetrySseRetryMs = Math.min(15000, telemetrySseRetryMs * 2);
           if (telemetrySseRetryTimer) clearTimeout(telemetrySseRetryTimer);
           telemetrySseRetryTimer = setTimeout(() => {
             telemetrySseRetryTimer = null;
-            connectTelemetryStream(true);
+            refreshTelemetryNow(true);
           }, waitMs);
         };
       } catch {
@@ -3565,7 +3601,7 @@
     }
 
     function syncTmuxStream() {
-      if (!IS_LIVE || typeof EventSource !== 'function' || document.visibilityState === 'hidden') {
+      if (!IS_LIVE || !startupTelemetryFresh || !startupPageActive || typeof EventSource !== 'function' || document.visibilityState === 'hidden') {
         if (tmuxStreamSource) disconnectTmuxStream();
         return;
       }
@@ -3633,8 +3669,10 @@
 
     async function refreshTelemetryNow(force = false) {
       if (IS_OFFLINE_DEMO) return;
-      if (telemetryFetchInFlight && !force) return;
+      if (telemetryFetchInFlight || !startupPageActive || document.visibilityState === 'hidden') return;
       telemetryFetchInFlight = true;
+      const startupFetch = startupRequest();
+      let startupBridgeReplied = false;
       try {
         if (lastTelemetryRig !== currentRigFilter) {
           lastTelemetryRig = currentRigFilter;
@@ -3652,13 +3690,18 @@
         if (lastGitRadarRev && lastCachedGitRadar) qs.set('gitRadarRev', lastGitRadarRev);
         if (force) qs.set('force', '1');
         const qStr = qs.toString();
-        const res = await deckFetch(`/api/telemetry${qStr ? `?${qStr}` : ''}`);
+        const res = await deckFetch(`/api/telemetry${qStr ? `?${qStr}` : ''}`, { signal: startupFetch.signal, cache: 'no-store' });
+        startupBridgeReplied = true;
         if (res.status === 401) {
-          window.location.reload();
-          return;
+          throw new Error('Telemetry authorization required');
         }
         if (!res.ok) throw new Error('Offline');
         const data = await res.json();
+        if (!Array.isArray(data.nodes) || !Array.isArray(data.availableRigs)) throw new Error('Invalid telemetry response');
+        startupTelemetryFresh = true;
+        startupUsageKnown = Object.values(data.seatUsage || {}).some(u => u && typeof u.totalTokens === 'number' && u.source !== 'none');
+        startupUi?.telemetry(data);
+        document.documentElement.dataset.startupReady = '1';
         syncReadOnlyModeUi(Boolean(data && data.readOnlyMode));
         if (data.historyUnchanged && lastCachedHistory) {
           data.history = lastCachedHistory;
@@ -3710,7 +3753,7 @@
         const hasLiveDaemonData = snapshot.hasLiveDaemonData;
         updateLiveConnectionBadgeUi(hasLiveDaemonData, data.discoveryMode);
 
-        if (snapshot.rigs.length > 0) {
+        {
           const rigNames = snapshot.rigs.map(r => r.name);
           const effectiveRig = typeof resolveEffectiveRigFilter === 'function'
             ? resolveEffectiveRigFilter(currentRigFilter, rigNames)
@@ -3748,7 +3791,7 @@
         let workingCount = 0;
         let attnNodes = [];
         if (Array.isArray(data.nodes)) {
-          if (data.nodes.length > 0 && !hasPurgedSnapshotSeeds) {
+          {
             hasPurgedSnapshotSeeds = true;
             const liveIds = new Set(Object.keys(snapshot.seatsById));
             const removedIds = new Set();
@@ -3770,7 +3813,7 @@
                 (snapshot.seats[0] && snapshot.seats[0].seatId) ||
                 selectedAgentId;
               hasDoneInitialCapture = true;
-              fetchTerminalCapture(selectedAgentId, true);
+              if (selectedAgentId) fetchTerminalCapture(selectedAgentId, true);
             }
             const nl = document.getElementById('nodesLayer');
             if (nl) nl.innerHTML = '';
@@ -3837,6 +3880,7 @@
         window.LIVE_RAW_NODES = Array.isArray(data.nodes) ? data.nodes : [];
         const wasLive = IS_LIVE;
         IS_LIVE = true;
+        if (!AGENTS.some(a => a.id === selectedAgentId)) selectedAgentId = AGENTS[0]?.id || '';
         if (!wasLive) resilienceUi?.refresh();
         if (resilienceUi && typeof resilienceUi.setControlPlane === 'function') {
           resilienceUi.setControlPlane(data.controlPlane || null);
@@ -3971,7 +4015,7 @@
         }
 
         // Update recent decisions from TSV
-        if (Array.isArray(data.decisions) && data.decisions.length > 0) {
+        if (Array.isArray(data.decisions)) {
           RECENT_DECISIONS = data.decisions.map(d => ({
             dateFile: d.dateFile,
             time: d.time,
@@ -4148,39 +4192,24 @@
           syncTmuxStream();
         }
         const inspStreaming = Boolean(tmuxStreamConnected && tmuxStreamSeat === selectedAgentId);
-        if (!hasDoneInitialCapture) {
+        if (!hasDoneInitialCapture && selectedAgentId) {
           hasDoneInitialCapture = true;
           if (!inspStreaming) fetchTerminalCapture(selectedAgentId, true);
         } else if (!inspStreaming && autoFollow && selAgent && (selAgent.state === 'working' || selAgent.state === 'urgent')) {
           fetchTerminalCapture(selectedAgentId, true);
         }
         if (modalSeatId && !(tmuxStreamConnected && tmuxStreamSeat === modalSeatId)) fetchModalCapture();
+        telemetryConsecutiveFailures = 0;
+        updateStartupPresentation();
       } catch {
+        if (startupFetch.signal.aborted && startupFetch.controller.signal.reason !== 'timeout') return;
         telemetryConsecutiveFailures += 1;
-        const keepLive = Boolean(IS_LIVE && (telemetrySseConnected || telemetryConsecutiveFailures < 3));
-        const badge = document.getElementById('liveConnectionBadge');
-        if (keepLive) {
-          if (badge && telemetryConsecutiveFailures >= 2 && !telemetrySseConnected) {
-            const connSuffix = location.port ? `:${location.port}` : ':7440';
-            badge.textContent = `↻ RECONNECTING ${connSuffix}`;
-            badge.classList.remove('offline');
-          }
-        } else {
-          if (badge) {
-            badge.textContent = '⚡ SNAPSHOT MODE';
-            badge.classList.add('offline');
-          }
-          const sub = document.getElementById('lastSyncSubtitle');
-          if (sub) {
-            sub.textContent = td('hud.snapshotSub');
-          }
-        }
-        if (!hasDoneInitialCapture) {
-          hasDoneInitialCapture = true;
-          fetchTerminalCapture(selectedAgentId, true);
-        }
+        startupTelemetryFresh = false;
+        startupUi?.offline(startupBridgeReplied ? 'telemetryUnavailable' : 'bridgeDown');
+        disconnectTelemetryStream(); disconnectTmuxStream();
+        updateStartupPresentation();
       } finally {
-        telemetryFetchInFlight = false;
+        startupFetch.done(); telemetryFetchInFlight = false;
       }
     }
 
@@ -4200,6 +4229,7 @@
     }
 
     function renderTriageStrip() {
+      if (!IS_OFFLINE_DEMO && (!startupTelemetryFresh || !AGENTS.length)) { updateStartupPresentation(); return; }
       const container = document.getElementById('triageCardsContainer');
       const strip = document.getElementById('triageStrip');
       const badge = document.getElementById('triageBadge');
@@ -4470,6 +4500,7 @@
     }
 
     function renderReservoirs() {
+      if (!IS_OFFLINE_DEMO && (!startupTelemetryFresh || !startupUsageKnown)) { const el = document.getElementById('reservoirsContainer'); if (el) el.textContent = td('startup.state.unknown'); updateStartupPresentation(); return; }
       const container = document.getElementById('reservoirsContainer');
       if (!container) return;
 
@@ -8841,6 +8872,7 @@
     }
 
     function seedDemoOntologyState() {
+      if (!IS_OFFLINE_DEMO) return;
       const now = Date.now();
       const seatUsage = {};
       const sessionsBySeatId = {};
@@ -9327,6 +9359,7 @@
     };
 
     function localizeDemoData(lang) {
+      if (!IS_OFFLINE_DEMO) return;
       if (IS_LIVE) return;
       if (demoPreset === 'universal') {
         const uni = buildUniversalTmuxPresetData(lang);
@@ -9387,7 +9420,7 @@
 
     function setDeckLang(lang, skipRerender = false) {
       deckLang = lang === 'en' ? 'en' : 'ru';
-      resilienceUi?.render();
+      resilienceUi?.render(); startupUi?.render();
       document.documentElement.lang = deckLang;
       try { localStorage.setItem('rigcommander_lang', deckLang); } catch {}
 
@@ -9415,7 +9448,7 @@
       });
 
       const sub = document.getElementById('lastSyncSubtitle');
-      if (sub && !IS_LIVE) sub.textContent = td('hud.snapshotSub');
+      if (sub && !IS_LIVE) sub.textContent = td(IS_OFFLINE_DEMO ? 'hud.snapshotSub' : 'startup.checking');
       const btnCalm = document.getElementById('btnCalmMode');
       if (btnCalm) btnCalm.textContent = calmMode ? td('hud.calmOn') : td('hud.calmOff');
       const btnAudio = document.getElementById('btnAudioRadar');
@@ -9479,6 +9512,7 @@
     }
 
     function rebuildDemoIntelligence() {
+      if (!IS_OFFLINE_DEMO) return;
       if (IS_LIVE) return;
       const en = deckLang === 'en';
       const findings = [];
@@ -9761,6 +9795,13 @@
       setDeckLang(initialLang, true);
       restoreDeckPreferences();
       initCompactTriageTools();
+      if (!IS_OFFLINE_DEMO) {
+        let storage = null; try { storage = sessionStorage; } catch {}
+        startupUi = StartupView.createStartupController({ root: document.getElementById('startupRoot'), td, origin: location.origin, storage,
+          autoCollapseDelayMs: 4000,
+          retry: async () => { telemetryConsecutiveFailures = 0; telemetrySseFailures = 0; await Promise.all([refreshTelemetryNow(true), resilienceUi?.refresh()]); restartTelemetryPolling(); },
+          recovery: () => resilienceUi?.openProbe() });
+      }
       const initialPreset = (() => {
         try {
           const params = new URLSearchParams(window.location.search);
@@ -9800,25 +9841,30 @@
       initAutoConsentUi();
       renderInspectorAndScorecards();
       updateAlertsAndTitle();
+      initResilienceUi();
       refreshTelemetryNow();
       let telemetryPollTimer = null;
       let lastVisibleRefreshAt = Date.now();
       const scheduleNextTelemetryPoll = () => {
-        if (IS_OFFLINE_DEMO) return;
+        if (IS_OFFLINE_DEMO || !startupPageActive || document.visibilityState === 'hidden' || telemetryConsecutiveFailures >= 3) return;
         if (telemetryPollTimer) clearTimeout(telemetryPollTimer);
         const hidden = document.visibilityState === 'hidden';
         const delayMs = telemetrySseConnected
           ? (hidden ? 32000 : 20000)
-          : (hidden ? 16000 : 4000);
+          : Math.min(16000, 4000 * 2 ** telemetryConsecutiveFailures);
         telemetryPollTimer = setTimeout(async () => {
           await refreshTelemetryNow();
           scheduleNextTelemetryPoll();
         }, delayMs);
       };
+      restartTelemetryPolling = scheduleNextTelemetryPoll;
       scheduleNextTelemetryPoll();
+      window.addEventListener('pagehide', () => { startupPageActive = false; clearTimeout(telemetryPollTimer); cancelStartupRequests('closed'); disconnectTelemetryStream(); disconnectTmuxStream(); });
+      window.addEventListener('pageshow', event => { if (event.persisted) { startupPageActive = true; telemetryConsecutiveFailures = 0; refreshTelemetryNow(true); scheduleNextTelemetryPoll(); } });
       document.addEventListener('visibilitychange', () => {
         syncTmuxStream();
         if (document.visibilityState === 'visible') {
+          telemetryConsecutiveFailures = 0; telemetrySseFailures = 0;
           resilienceUi?.refresh();
           const now = Date.now();
           if (now - lastVisibleRefreshAt >= 1500) {
@@ -9827,15 +9873,14 @@
           }
           scheduleNextTelemetryPoll();
         } else {
-          scheduleNextTelemetryPoll();
+          clearTimeout(telemetryPollTimer); cancelStartupRequests('hidden'); disconnectTelemetryStream(); disconnectTmuxStream();
         }
       });
       setCenterView(centerViewMode, true);
       const activeTrack = applyDemoTrackFromUrl();
-      initResilienceUi();
       initDemoQuest(activeTrack);
       initPwaSupport();
-      setMobileTab(window.innerWidth <= 768 ? 'tmux' : 'map', true);
+      setMobileTab(IS_OFFLINE_DEMO && window.innerWidth <= 768 ? 'tmux' : 'map', true);
       window.addEventListener('resize', () => { if (centerViewMode === 'gantt') renderGantt(); });
       document.addEventListener('keydown', (e) => {
         const tag = (e.target && e.target.tagName) || '';
@@ -10764,6 +10809,8 @@
     import * as GanttView from '/assets/ui/gantt-view.js';
     import * as TopologyView from '/assets/ui/topology-view.js';
     import * as ResilienceView from '/assets/ui/resilience-view.js';
+    import * as StartupView from '/assets/ui/startup-view.js';
+    window.StartupView = StartupView;
     import * as AutoConsentView from '/assets/ui/auto-consent-view.js';
     window.ResilienceView = ResilienceView;
     window.AutoConsentView = AutoConsentView;

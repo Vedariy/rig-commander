@@ -214,3 +214,31 @@ test('Control-Plane Queue Hygiene banner stays hidden when healthy, renders on z
   await modalRoot.click('hygiene-confirm', { planHash: 'h-hash-123' });
   assert.equal(ui.getState().hygieneReceipt.status, 'unknown');
 });
+
+test('unknown attempts stay held across controller reload and reconcile by GET without a second recovery',async()=>{
+ const mem=new Map(),pendingStorage={getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)};const calls=[];
+ const postJson=async(endpoint,body)=>{calls.push(endpoint);return endpoint.endsWith('/plan')?planResponse():{receipt:{attemptId:'42',status:'unknown'}};};
+ const one=setup({pendingStorage,postJson});await one.root.click('plan');await one.modalRoot.click('confirm',{planHash:'server-reviewed-hash'});
+ assert.equal(one.ui.getState().receipt.status,'unknown');assert.match(one.modalRoot.innerHTML,/data-resilience-action="reconcile"/);one.ui.destroy();
+ const two=setup({pendingStorage,postJson,getJson:async endpoint=>{calls.push(endpoint);return {receipt:{attemptId:'42',status:'partial',rigs:[{target:'demo-fleet',status:'partial'}]}};}});
+ await two.root.click('plan');assert.equal(two.ui.getState().reconciliationRequired,true);assert.equal(calls.filter(x=>x==='/api/resilience/plan').length,1);
+ await two.modalRoot.click('reconcile');assert.equal(two.ui.getState().receipt.status,'partial');assert.equal(calls.filter(x=>x==='/api/resilience/resurrect').length,1);assert.equal(JSON.parse(mem.get('rigcommander_pending_recovery_v1')).length,0);
+});
+test('canceling an in-flight view cannot erase an unknown operation outcome',async()=>{
+ let release;const done=new Promise(r=>release=r),mem=new Map(),pendingStorage={getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)};
+ const x=setup({pendingStorage,postJson:async endpoint=>endpoint.endsWith('/plan')?planResponse():done});await x.root.click('plan');
+ const flight=x.modalRoot.click('confirm',{planHash:'server-reviewed-hash'});await Promise.resolve();await x.modalRoot.click('cancel');release({receipt:{attemptId:'43',status:'unknown'}});await flight;
+ assert.equal(x.ui.getState().phase,'closed');assert.equal(JSON.parse(mem.get('rigcommander_pending_recovery_v1'))[0].attemptId,'43');
+});
+
+// An unknown rig attempt must not be bypassed by switching to a wider fleet/seat scope.
+test('an unresolved recovery blocks overlapping scopes and retains every bounded pending row',async()=>{
+ const key='rigcommander_pending_recovery_v1';
+ const rows=[{providerId:'openrig',scope:'rig',target:'demo-fleet',attemptId:'42'}];
+ const pendingStorage={getItem:()=>JSON.stringify(rows),setItem:()=>{}};
+ const x=setup({pendingStorage});await x.root.click('plan',{scope:'fleet',target:''});
+ assert.equal(x.calls.length,0);assert.equal(x.ui.getState().reconciliationRequired,true);assert.equal(x.ui.getState().request.target,'demo-fleet');
+ await x.root.click('plan',{scope:'seat',target:'owner@demo-fleet'});assert.equal(x.calls.length,0);
+ rows.splice(0,rows.length,...Array.from({length:16},(_,i)=>({providerId:'openrig',scope:'rig',target:'held-'+i,attemptId:String(i)})));
+ const full=setup({pendingStorage});await full.root.click('plan');assert.equal(full.calls.length,0);assert.equal(full.ui.getState().reconciliationRequired,true);
+});

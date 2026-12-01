@@ -106,6 +106,15 @@ export function renderCrashCartBannerHtml(status, { td, lang = 'en', demo = fals
 export function renderResilienceModalHtml(state, { td, demo = false, now = Date.now() } = {}) {
   if (!state || state.phase === 'closed') return '';
   const list = (key, values) => array(values).length ? `<h3>${esc(td(key))}</h3><ul>${values.map(value => `<li>${esc(value)}</li>`).join('')}</ul>` : '';
+  if (state.phase === 'probe') {
+    const providers = array(state.probeStatus?.providers);
+    return `<div class="resilience-backdrop"><section class="resilience-modal" role="dialog" aria-modal="true" aria-labelledby="resilienceModalTitle" tabindex="-1"><header><h2 id="resilienceModalTitle">${esc(td('startup.probeTitle'))}</h2>${button('cancel', td('resilience.cancelBtn'))}</header>
+      ${state.probeBusy ? `<p role="status">${esc(td('startup.checking'))}</p>` : ''}
+      ${state.probeError ? `<p role="alert">${esc(td('startup.probeUnknown'))}</p>` : ''}
+      <p>${esc(td('startup.metadataOnly'))}</p>${!providers.length ? `<p>${esc(td('startup.probeEmpty'))}</p>` : providers.map(p => `<section><b>${esc(p.id)}</b><ul>${array(providerReport(state.probeStatus, p)?.rigReports).map(r => `<li><b>${esc(r.rigId)}</b> · ${esc(r.intentionallyStopped ? td('startup.intentionallyStopped') : r.online === true ? td('startup.state.ok') : td('startup.state.unknown'))} · ${esc(td('resilience.' + ({fresh:'snapFresh',aging:'snapAging',stale:'snapStale'}[r.snapshot?.freshness] || 'snapMissing')))}
+        ${r.recoverable === true && !r.intentionallyStopped && p.capabilities?.unitRecover && p.capabilities?.planPreview ? button('plan',td('resilience.wakeupBtn',{rig:r.rigId}),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}</li>`).join('')}</ul></section>`).join('')}
+      ${button('probe-refresh', td('triage.refresh'))}<p>${esc(td('startup.continuityUnknown'))}</p></section></div>`;
+  }
   const confirming = state.phase === 'preview';
 
   if (state.operation === 'hygiene') {
@@ -152,7 +161,8 @@ export function renderResilienceModalHtml(state, { td, demo = false, now = Date.
     ${state.phase === 'executing' ? `<p role="status">${esc(td(state.operation === 'snapshot' ? 'modal.loading' : 'resilience.inProgress'))}</p>` : ''}
     ${state.snapshotSaved ? `<p role="status">${esc(td('resilience.snapshotSaved'))}</p>` : ''}
     ${receipt ? `<p class="resilience-result ${receipt.status}" role="status">${esc(td(`resilience.${receiptKey(receipt.status)}`))}</p>
-      <ul>${[...receipt.rigs, ...receipt.seats].map(item => `<li>${esc(item.target)} — ${esc(td(`resilience.${receiptKey(item.status)}`))}</li>`).join('')}</ul>` : ''}
+      <p>${esc(td('startup.continuityUnknown'))}</p><ul>${[...receipt.rigs, ...receipt.seats].map(item => `<li>${esc(item.target)} — ${esc(td(`resilience.${receiptKey(item.status)}`))}</li>`).join('')}</ul>` : ''}
+    ${state.reconciliationRequired ? `<p class="resilience-error">${esc(td('startup.reconcileRequired'))}</p>${receipt?.attemptId ? button('reconcile', td('startup.reconcile')) : `<p>${esc(td('startup.noAttemptId'))}</p>`}` : ''}
     <footer>${confirming || state.phase === 'executing' ? button('confirm', td('resilience.confirmBtn'), `data-plan-hash="${esc(response?.planHash || '')}"${demo ? ' data-simulated="true"' : ''}`, !canConfirm) : ''}
     ${suggestedSeatId ? button('plan', td('resilience.launchSuggestedSeat', { seat: suggestedSeatId }), targetAttrs({ providerId: plan?.providerId || 'openrig', scope: 'seat', target: suggestedSeatId })) : ''}
     ${canDismissFailedRig ? button('dismiss', td('resilience.dismissBtn'), targetAttrs(state.request)) : ''}
@@ -165,8 +175,35 @@ export function renderResilienceModalHtml(state, { td, demo = false, now = Date.
 export function createResilienceController({ root, modalRoot, td, lang = () => 'en', isLive = () => false, demo = false,
   demoOutage = true,
   getJson, postJson, copyCommand = () => Promise.reject(new Error('Clipboard unavailable')),
-  guard = new ActionFlightGuard(), now = Date.now } = {}) {
+  guard = new ActionFlightGuard(), pendingStorage = null, now = Date.now, onStatus = () => {}, onError = () => {} } = {}) {
   let status = null, controlPlane = null, state = { phase: 'closed' }, epoch = 0, refreshing = null, destroyed = false, focusReturn = null, collapsed = !demo;
+  const uncertain = new Map();
+  const pendingKey = 'rigcommander_pending_recovery_v1';
+  const requestKey = r => JSON.stringify([r.providerId, r.scope, r.target || null]);
+  let pendingUnreadable = false;
+  try {
+    const raw = pendingStorage?.getItem(pendingKey);
+    if (raw && raw.length > 8192) pendingUnreadable = true;
+    else if (raw) {
+      const rows = JSON.parse(raw);
+      if (!Array.isArray(rows) || rows.length > 16) pendingUnreadable = true;
+      else for (const row of rows) {
+        const request = { providerId: row.providerId, scope: row.scope, target: row.target || null };
+        if (!validateResilienceTarget(request)) { pendingUnreadable = true; continue; }
+        uncertain.set(requestKey(request), { request, receipt: normalizeRestoreReceipt({ status: 'unknown', attemptId: row.attemptId }) });
+      }
+    }
+  } catch { pendingUnreadable = true; }
+  function rememberUnknown(request, receipt) {
+    const key = requestKey(request);
+    if (receipt.status === 'unknown') uncertain.set(key, { request, receipt }); else uncertain.delete(key);
+    // Only request/attempt metadata is retained: no plan hash, token, command, screen or provider error detail.
+    try {
+      const raw = JSON.stringify([...uncertain.values()].map(x => ({ ...x.request, attemptId: x.receipt.attemptId })));
+      if (uncertain.size > 16 || raw.length > 8192) pendingUnreadable = true;
+      pendingStorage?.setItem(pendingKey, pendingUnreadable ? 'null' : raw);
+    } catch { pendingUnreadable = true; }
+  }
   const lockScope = 'resilience:operator';
   const busy = () => guard.isScopeInFlight(lockScope);
   const deps = () => ({ td, lang: lang(), demo, now: now(), busy: busy(), collapsed, controlPlane });
@@ -184,7 +221,7 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
   }
   function setStatus(next) {
     if (state.operation !== 'hygiene' && ['loading', 'preview'].includes(state.phase) && revision(next) !== revision(status)) cancel();
-    status = next; render();
+    status = next; if (state.phase === 'probe') state = { ...state, probeStatus: next, probeBusy: false, probeError: false }; render(); onStatus(next);
   }
   function setControlPlane(nextCp) {
     if (state.operation === 'hygiene' && ['loading', 'preview'].includes(state.phase) && cpRevision(nextCp) !== cpRevision(controlPlane)) cancel();
@@ -201,8 +238,8 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
     if (demo) { if (!status) setStatus(demoStatus(demoOutage ? 'blackout' : 'recovered')); return; }
     if (refreshing) return refreshing;
     refreshing = (async () => {
-      try { setStatus(await getJson('/api/resilience/status')); }
-      catch (error) { if (state.phase === 'preview') cancel(); /* Keep last observed advisory, never invent a plan. */ }
+      try { const next = await getJson('/api/resilience/status'); if (!destroyed) setStatus(next); }
+      catch (error) { if (state.phase === 'preview') cancel(); if (!destroyed && state.phase === 'probe') { state = { ...state, probeBusy: false, probeError: true }; render(); } if (!destroyed) onError(error); /* Keep last observed advisory, never invent a plan. */ }
       finally { refreshing = null; }
     })();
     return refreshing;
@@ -219,6 +256,10 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
   }
   async function preview(request) {
     if (busy() || !allowed(request, request.scope === 'fleet' ? 'fleetRecover' : 'unitRecover') || (!demo && !isLive())) return;
+    const rigOf = r => r.scope === 'seat' ? r.target.split('@').pop() : r.target;
+    const unresolved = [...uncertain.values()].find(x => x.request.providerId === request.providerId &&
+      (x.request.scope === 'fleet' || request.scope === 'fleet' || rigOf(x.request) === rigOf(request)));
+    if (pendingUnreadable || unresolved || uncertain.size >= 16) { state = { phase: 'receipt', request: unresolved?.request || request, receipt: unresolved?.receipt || normalizeRestoreReceipt(null), reconciliationRequired: true }; render(); return; }
     const token = ++epoch;
     state = { phase: 'loading', request, commandPreview: fallbackCommand(request) }; render();
     try {
@@ -246,19 +287,39 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
     const token = epoch;
     await guard.runGuarded({ scopeKey: lockScope, fingerprint: JSON.stringify(request), cooldownMs: 0 }, async () => {
       state = { ...reviewed, phase: 'executing' }; render();
+      if (!demo) rememberUnknown(request, normalizeRestoreReceipt(null));
       try {
         const result = demo ? { receipt: request.scope === 'seat'
           ? { status: 'restored', rigs: [], seats: [{ target: request.target, status: 'restored' }] }
           : buildDemoResilienceScenario('recovered').receipt }
           : await postJson('/api/resilience/resurrect', { ...request, confirmed: true, planHash: response.planHash });
+        const receipt = normalizeRestoreReceipt(result?.receipt); if (!demo) rememberUnknown(request, receipt);
         if (token !== epoch || destroyed) return;
-        state = { ...reviewed, phase: 'receipt', receipt: normalizeRestoreReceipt(result?.receipt) };
+        state = { ...reviewed, phase: 'receipt', receipt, reconciliationRequired: receipt.status === 'unknown' };
         if (demo) status = demoStatus('recovered');
       } catch (error) {
-        if (token === epoch && !destroyed) state = { ...reviewed, phase: 'receipt', error: String(error.message || error), receipt: normalizeRestoreReceipt(error.receipt) };
+        const receipt = normalizeRestoreReceipt(error.receipt); if (!demo) rememberUnknown(request, receipt);
+        if (token === epoch && !destroyed) { state = { ...reviewed, phase: 'receipt', error: String(error.message || error), receipt, reconciliationRequired: receipt.status === 'unknown' }; }
       } finally { render(); }
     });
     render();
+  }
+  async function reconcile() {
+    const reviewed = state;
+    if (busy() || !reviewed.request || !reviewed.receipt?.attemptId || demo || !isLive()) return;
+    const token = ++epoch;
+    const target = reviewed.request.scope === 'rig' ? reviewed.request.target : reviewed.request.scope === 'seat' ? reviewed.request.target.split('@').pop() : null;
+    if (!target) return;
+    state = { ...reviewed, phase: 'loading' }; render();
+    try {
+      const qs = new URLSearchParams({ providerId: reviewed.request.providerId, target, attemptId: reviewed.receipt.attemptId });
+      const result = await getJson('/api/resilience/receipt?' + qs);
+      const receipt = normalizeRestoreReceipt(result?.receipt);
+      if (receipt.attemptId !== reviewed.receipt.attemptId) throw new Error('Unmatched receipt');
+      if (token !== epoch || destroyed) return;
+      rememberUnknown(reviewed.request, receipt);
+      state = { ...reviewed, phase: 'receipt', receipt, reconciliationRequired: receipt.status === 'unknown' }; render();
+    } catch { if (token === epoch && !destroyed) { state = { ...reviewed, phase: 'receipt', reconciliationRequired: true }; render(); } }
   }
   async function snapshot(request) {
     if (request.scope !== 'rig' || busy() || !allowed(request, 'checkpoints') || (!demo && !isLive())) return;
@@ -349,6 +410,7 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
     if (action === 'cancel') return cancel();
     if (action === 'toggle-collapse') { collapsed = !collapsed; render(); return; }
     if (action === 'refresh') return refresh();
+    if (action === 'probe-refresh') { await refresh(); return; }
     if (action === 'copy') {
       try { await copyCommand(el.dataset.command || ''); }
       catch { if (state.phase === 'closed') state = { phase: 'receipt', commandPreview: el.dataset.command }; state.copyFallback = el.dataset.command; render(); modalRoot.querySelector?.('textarea')?.select(); }
@@ -365,6 +427,7 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
       if (!demo && el.dataset.planHash !== state.hygienePlanResponse?.planHash) return cancel();
       await hygieneMutate();
     }
+    if (action === 'reconcile') return reconcile();
     if (action === 'snapshot') await snapshot(request);
     if (action === 'dismiss' && request.scope === 'rig' && request.target) {
       if (demo) { cancel(); return; }
@@ -391,6 +454,7 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
   }
   root.addEventListener('click', click); modalRoot.addEventListener('click', click); modalRoot.addEventListener('keydown', keydown);
   return { refresh, render, cancel, setStatus, setControlPlane,
+    async openProbe() { focusReturn = modalRoot.ownerDocument?.activeElement; state = { phase: 'probe', probeStatus: status, probeBusy: true }; render(); modalRoot.querySelector?.('[role="dialog"]')?.focus(); await refresh(); },
     openSeatPlan: seatId => preview({ providerId: 'openrig', scope: 'seat', target: seatId }),
     openHygienePlan: () => hygienePreview({ providerId: 'openrig', scope: 'fleet', cutoffHours: 24 }), getState: () => state,
     destroy() { destroyed = true; epoch++; root.removeEventListener('click', click); modalRoot.removeEventListener('click', click); modalRoot.removeEventListener('keydown', keydown); } };

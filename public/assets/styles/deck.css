@@ -9716,3 +9716,13 @@ body.fleet-no-edges #nodesLayer .node-meta-row:empty {
 
 
 
+
+/* Compact source observations: never a blocking wizard over a live graph. */
+.startup-banner { margin:6px 10px; padding:10px 12px; border:1px solid #254156; border-radius:8px; background:#071521; color:#cbd5e1; font-size:12px; max-height:42vh; overflow:auto; }
+.startup-summary { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.startup-summary strong { color:#7dd3fc; } .startup-summary span { flex:1; min-width:150px; }
+.startup-banner button,.startup-banner a { border:1px solid #315165; background:#112538; color:#e2e8f0; padding:5px 8px; border-radius:5px; font:inherit; text-decoration:none; }
+.startup-banner summary { cursor:pointer; margin-top:6px; } .startup-stages { padding-left:20px; }
+.startup-stages li { margin:6px 0; } .startup-stages b { display:inline-block; min-width:180px; margin-right:8px; } .startup-stages time { margin-left:10px; color:#94a3b8; }
+.startup-stages [data-status="failed"] { color:#fda4af; } .startup-snapshot { border-top:1px solid #315165; } .startup-snapshot li { overflow-wrap:anywhere; }
+@media(max-width:768px) { .startup-banner { margin:4px 8px; max-height:46vh; } .startup-stages b { display:block; } }
