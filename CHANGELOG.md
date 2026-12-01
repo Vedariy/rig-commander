@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.15.1] - 2026-12-01
+
+### Added & Improved
+- **Dark Cockpit Wait Radar (`openrig/assets/ui/radar-view.js`, `tests/radar-view.test.mjs`):**
+  - Extracted the Wait Radar list into a pure zero-dependency ESM view module with full EN/RU localization parity and XSS escaping.
+  - Grouped 2+ crashed `SHELL` seats into one compact amber card (`Exited to shell · N` / `Вышли в shell · N`) with full readable seat names and compact 1-click per-seat restart controls (~4× height reduction).
+  - Upgraded `CTX` warning cards (`65%+`) to compact Dark Cockpit alerts and deduplicated shared `@rig` labels on same-rig task handoff rows (`dev-owner → dev-check-devin` + single `@rig` chip).
+  - Fixed tab counter math (`All === Blockers + Tasks`) by folding low-priority system signals (`undelivered-wake`, `change-detector`) into a quiet collapsible disclosure at the bottom of the list.
+
+### Fixed & Verified
+- Updated PWA Service Worker cache version (`rigcommander-pwa-v3.15.1`).
+- Expanded automated test suite to **472 / 472 passing tests** (`npm test`) with `npm run audit:exposure` passing cleanly.
+
+---
+
 ## [3.15.0] - 2026-12-01
 
 ### Added & Improved
