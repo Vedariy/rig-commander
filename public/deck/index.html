@@ -257,11 +257,7 @@
       <div class="panel-body">
         <div id="waitListContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
 
-        <div class="openrig-only-section" id="decisionsJournalHeader" style="font-family:var(--font-mono); font-size:10.5px; font-weight:700; color:#e9d5ff; margin-top:6px; display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <span id="decisionsJournalTitle">📜 ЖУРНАЛ РЕШЕНИЙ (decisions/latest.tsv)</span>
-          <span style="color:#a855f7">LIVE TSV</span>
-        </div>
-        <div class="openrig-only-section" id="decisionsListContainer" style="display:flex; flex-direction:column; gap:7px;"></div>
+        <div id="decisionsListContainer" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
     </section>
 
@@ -2578,24 +2574,28 @@
       }
 
       const decContainer = document.getElementById('decisionsListContainer');
-      const titleSpan = document.getElementById('decisionsJournalTitle');
-      if (titleSpan) {
-        const firstWithDate = scopedDecisions.find(d => d.dateFile);
-        const fileName = firstWithDate ? `decisions/${firstWithDate.dateFile}.tsv` : 'decisions/*.tsv';
-        titleSpan.textContent = `${td('radar.decisionsTitle')} (${fileName})`;
-      }
-      const nextDecHtml = scopedDecisions.length === 0
-        ? `<div style="font-size:12px; color:#94a3b8; font-family:var(--font-mono); padding:8px 6px;">${escapeHtml(td('radar.decisionsEmpty'))}</div>`
-        : scopedDecisions.slice(0, 6).map(d => `
-        <div class="decision-item">
-          <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:11px; color:#e9d5ff; font-weight:700; margin-bottom:4px;">
-            <span>📌 ${escapeHtml(d.slice)}${d.rigId ? ` <span style="color:#7dd3fc; font-weight:500;">@${escapeHtml(d.rigId)}</span>` : ''}</span>
-            <span style="color:#94a3b8">${escapeHtml(d.time)}</span>
-          </div>
-          <div style="color:#f8fafc; font-weight:600; margin-bottom:3px;">${escapeHtml(d.decision)}</div>
-          <div style="color:#94a3b8; font-size:11.5px;">${escapeHtml(td('radar.reason'))} ${escapeHtml(d.reason)}</div>
-        </div>
-      `).join('');
+      const unifiedDecisions = typeof buildUnifiedDecisionStream === 'function'
+        ? buildUnifiedDecisionStream({
+            actionAudit: (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.actionRecords) || [],
+            shiftEvents: window.LIVE_SHIFT_DECISIONS || [],
+            queueItems: QUEUE_ITEMS || [],
+            ganttItems: GANTT_ITEMS || [],
+            evaluations: (window.LIVE_EVALUATOR_SUMMARY && window.LIVE_EVALUATOR_SUMMARY.latestByKey) || [],
+            tsvDecisions: RECENT_DECISIONS || [],
+            rigFilter: currentRigFilter,
+            sliceFilter: currentSliceFilter,
+            visibleSlices: getVisibleSliceLanes().map(l => l.id),
+            lang: deckLang,
+            limit: 12
+          })
+        : scopedDecisions;
+      const nextDecHtml = typeof RadarView !== 'undefined' && typeof RadarView.renderDecisionStreamHtml === 'function'
+        ? RadarView.renderDecisionStreamHtml(unifiedDecisions, {
+            td,
+            collapsed: Boolean(window.__decisionsDrawerCollapsed),
+            limit: 5
+          })
+        : '';
       if (decContainer && decContainer.__lastHtml !== nextDecHtml) {
         decContainer.innerHTML = nextDecHtml;
         decContainer.__lastHtml = nextDecHtml;
@@ -3784,6 +3784,8 @@
         window.LIVE_FLEET_USAGE = snapshot.fleetUsageSummary;
         window.LIVE_GIT_RADAR = snapshot.gitRadar || data.gitRadar || null;
         window.LIVE_SHIFT_META = data.shiftHistoryMeta || null;
+        window.LIVE_SHIFT_DECISIONS = Array.isArray(data.shiftDecisionEvents) ? data.shiftDecisionEvents : [];
+        window.LIVE_EVALUATOR_SUMMARY = data.evaluator || null;
         if (typeof updateShiftDigestBadge === 'function') updateShiftDigestBadge();
         if (data.guardrails) {
           const prevPb = window.GUARDRAILS_STATE && window.GUARDRAILS_STATE.playbooks;

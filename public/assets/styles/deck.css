@@ -1239,6 +1239,138 @@
       line-height: 1.4;
     }
 
+    .decisions-stream-drawer {
+      margin-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      padding-top: 6px;
+    }
+    .decisions-stream-drawer.is-empty {
+      opacity: 0.72;
+    }
+    .decisions-stream-summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 24px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+      user-select: none;
+    }
+    .decisions-stream-summary::-webkit-details-marker { display: none; }
+    .decisions-stream-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .decisions-stream-count {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #94a3b8;
+      font-size: 9.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .decisions-digest-link {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: #7dd3fc;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .decisions-digest-link:hover { text-decoration: underline; }
+    .decisions-stream-empty {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #64748b;
+      padding: 5px 2px 2px;
+    }
+    .decisions-stream-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .dec-card {
+      background: rgba(10, 18, 34, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-left: 2.5px solid #64748b;
+      border-radius: 6px;
+      padding: 6px 8px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dec-card.is-clickable { cursor: pointer; }
+    .dec-card.is-clickable:hover {
+      background: rgba(15, 23, 42, 0.95);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .dec-card.is-src-operator { border-left-color: #38bdf8; }
+    .dec-card.is-src-auto { border-left-color: #f59e0b; }
+    .dec-card.is-src-qa { border-left-color: #10b981; }
+    .dec-card.is-src-ai { border-left-color: #fb7185; }
+    .dec-card.is-src-tsv { border-left-color: #a855f7; }
+    .dec-card-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+    .dec-src-badge {
+      flex-shrink: 0;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: rgba(30, 41, 59, 0.9);
+      color: #94a3b8;
+    }
+    .dec-src-badge.is-src-operator { color: #7dd3fc; background: rgba(56, 189, 248, 0.12); }
+    .dec-src-badge.is-src-auto { color: #fde68a; background: rgba(245, 158, 11, 0.14); }
+    .dec-src-badge.is-src-qa { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); }
+    .dec-src-badge.is-src-ai { color: #fda4af; background: rgba(244, 63, 94, 0.14); }
+    .dec-src-badge.is-src-tsv { color: #d8b4fe; background: rgba(168, 85, 247, 0.14); }
+    .dec-status-icon { font-size: 10px; font-weight: 800; flex-shrink: 0; color: #94a3b8; }
+    .dec-status-icon.is-ok { color: #6ee7b7; }
+    .dec-status-icon.is-warn { color: #fde68a; }
+    .dec-status-icon.is-fail { color: #fda4af; }
+    .dec-card-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: #f1f5f9;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dec-card-time {
+      flex-shrink: 0;
+      color: #64748b;
+      font-size: 9.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dec-card-detail {
+      margin-top: 3px;
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
     /* CENTER TOP: TOPOLOGY GRAPH WITH SANKEY CALL WIDTHS & SPOTLIGHT DIMMING */
     .canvas-wrap {
       position: relative;

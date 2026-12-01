@@ -1735,13 +1735,32 @@ async function readRecentDecisions(limit = 12, nodes = []) {
     if (process.env.OPENRIG_DECISIONS_DIR) {
       pushCandidate(process.env.OPENRIG_DECISIONS_DIR, '');
     } else {
+      const labRoot = process.env.HOME ? path.join(process.env.HOME, 'openrig-lab') : '';
       for (const n of nodes) {
-        if (n && n.cwd) {
-          const candidate = path.join(n.cwd, 'decisions');
+        if (!n) continue;
+        const inferredRig = String(n.canonicalSessionName || '').includes('@')
+          ? String(n.canonicalSessionName).split('@')[1]
+          : (n.rigId || '');
+        const probeDirs = [];
+        if (n.cwd) {
+          probeDirs.push(path.join(n.cwd, 'decisions'));
+          const parent1 = path.dirname(n.cwd);
+          if (parent1 && parent1 !== n.cwd) {
+            probeDirs.push(path.join(parent1, 'decisions'));
+            const parent2 = path.dirname(parent1);
+            if (parent2 && parent2 !== parent1) {
+              probeDirs.push(path.join(parent2, 'decisions'));
+            }
+          }
+        }
+        if (labRoot && inferredRig && /^[a-zA-Z0-9._-]+$/.test(inferredRig)) {
+          probeDirs.push(path.join(labRoot, inferredRig, 'decisions'));
+        }
+        for (const candidate of probeDirs) {
+          if (seenDirs.has(candidate)) continue;
           try {
             const st = await fs.stat(candidate);
             if (st.isDirectory()) {
-              const inferredRig = n.rigId || String(n.canonicalSessionName || '').split('@')[1] || '';
               pushCandidate(candidate, inferredRig);
             }
           } catch {}
@@ -2413,6 +2432,11 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
     }
   }
   payload.shiftHistoryMeta = shiftHistory.getSummaryMeta();
+  const shiftDecisionCutoff = Date.now() - 48 * 3600 * 1000;
+  payload.shiftDecisionEvents = shiftHistory.events
+    .filter(ev => ev && ev.tsMs >= shiftDecisionCutoff && ev.kind !== 'checkpoint' && ev.kind !== 'seat_state')
+    .slice(-30)
+    .reverse();
   latestFleetSnapshot = payload;
   if (!READ_ONLY_MODE && (sseHub.hasActiveSubscribers() || Date.now() - lastTelemetryClientAt < 25000)) {
     void resilience.observeTelemetry(payload).catch(err => console.warn('Resilience observation failed:', err.code || err.name));

@@ -256,6 +256,7 @@ export {
 } from './inspector-model.js';
 
 export { reconcileRigSelection, buildRigScope, rigInScope, seatInRigScope, singleRigScope, rigScopeLabel } from './rig-scope.js';
+export { buildUnifiedDecisionStream } from './decision-stream.js';
 
 
 

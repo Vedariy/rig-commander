@@ -364,3 +364,65 @@ export function renderWaitRadarListHtml(items, {
     foldedHealthyCount
   };
 }
+
+/**
+ * Pure Dark Cockpit renderer for the Unified Operational Decision Stream in the left rail.
+ * Collapses to a single quiet 26px line when empty; shows compact source-attributed cards when populated.
+ */
+export function renderDecisionStreamHtml(decisions = [], {
+  td,
+  collapsed = false,
+  limit = 5
+} = {}) {
+  const list = Array.isArray(decisions) ? decisions : [];
+  const count = list.length;
+  const titleText = td('radar.decisionsTitle');
+  const isOpen = count > 0 && !collapsed;
+
+  if (count === 0) {
+    return `
+      <details class="decisions-stream-drawer is-empty" id="decisionsStreamDrawer">
+        <summary class="decisions-stream-summary">
+          <span class="decisions-stream-title">📜 ${esc(titleText)}</span>
+          <span class="decisions-stream-count">0</span>
+        </summary>
+        <div class="decisions-stream-empty">${esc(td('radar.decisionsEmpty'))}</div>
+      </details>`;
+  }
+
+  const shown = list.slice(0, Math.max(1, limit));
+  const cardsHtml = shown.map(d => {
+    const src = String(d.source || 'shift');
+    const srcLabel = td(`radar.decSrc.${src}`) || src.toUpperCase();
+    const statusCls = d.status === 'failed' ? 'is-fail' : (d.status === 'warn' ? 'is-warn' : (d.status === 'verified' ? 'is-ok' : ''));
+    const clickAttrs = d.qitemId
+      ? ` data-qitem="${esc(d.qitemId)}" onclick="openQueueItemContext(this.getAttribute('data-qitem'))"`
+      : (d.seatId
+          ? ` data-seat="${esc(d.seatId)}" onclick="focusFromRadar(this.getAttribute('data-seat'), 'focus')"`
+          : '');
+    const clickableCls = clickAttrs ? ' is-clickable' : '';
+    const detailText = String(d.detail || '').replace(/\s+/g, ' ').trim();
+    return `
+      <div class="dec-card is-src-${esc(src)}${clickableCls}"${clickAttrs} title="${esc(`${d.title}${detailText ? ' — ' + detailText : ''}`)}">
+        <div class="dec-card-head">
+          <span class="dec-src-badge is-src-${esc(src)}">${esc(srcLabel)}</span>
+          ${d.statusIcon ? `<span class="dec-status-icon ${statusCls}">${esc(d.statusIcon)}</span>` : ''}
+          <span class="dec-card-title">${esc(d.title)}</span>
+          <span class="dec-card-time">${esc(d.timeLabel || d.time || '')}</span>
+        </div>
+        ${detailText ? `<div class="dec-card-detail">${esc(detailText)}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  return `
+    <details class="decisions-stream-drawer" id="decisionsStreamDrawer"${isOpen ? ' open' : ''} ontoggle="window.__decisionsDrawerCollapsed = !this.open;">
+      <summary class="decisions-stream-summary">
+        <span class="decisions-stream-title">📜 ${esc(titleText)}</span>
+        <span class="decisions-stream-meta">
+          <span class="decisions-stream-count">${count}</span>
+          <button type="button" class="decisions-digest-link" onclick="event.preventDefault(); event.stopPropagation(); if (typeof openShiftDigestModal === 'function') openShiftDigestModal();">${esc(td('radar.decisionsAllDigest'))}</button>
+        </span>
+      </summary>
+      <div class="decisions-stream-list">${cardsHtml}</div>
+    </details>`;
+}

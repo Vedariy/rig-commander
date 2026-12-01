@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildUnifiedDecisionStream } from '../openrig/assets/domain/decision-stream.js';
+import { renderDecisionStreamHtml } from '../openrig/assets/ui/radar-view.js';
+import { tDeck } from '../openrig/assets/domain/i18n.js';
+
+test('buildUnifiedDecisionStream fuses all 5 sources, deduplicates by execId, drops noise, and sorts newest first', () => {
+  const tBase = Date.parse('2026-12-01T17:00:00.000Z');
+  const stream = buildUnifiedDecisionStream({
+    actionAudit: [
+      {
+        execId: 'act-1',
+        actionId: 'answer_prompt_option',
+        targetSeatId: 'dev-owner@streamdonation-pwa',
+        payloadPreview: '2 Enter',
+        executedAt: new Date(tBase + 60_000).toISOString(),
+        verifiedAt: new Date(tBase + 65_000).toISOString(),
+        postconditionStatus: 'verified',
+        postconditionDetail: 'Вышел из NEEDS INPUT (working)'
+      },
+      {
+        execId: 'act-scope-1',
+        actionId: 'adjust_prompt_scope',
+        targetSeatId: 'dev-check-devin@streamdonation-pwa',
+        payloadPreview: 'Left',
+        executedAt: new Date(tBase + 70_000).toISOString(),
+        postconditionStatus: 'verified'
+      }
+    ],
+    shiftEvents: [
+      { kind: 'checkpoint', tsMs: tBase + 90_000, title: 'Telemetry checkpoint', detail: 'working=2' },
+      { kind: 'seat_state', tsMs: tBase + 85_000, seatId: 'dev-coder@streamdonation-pwa', title: 'seat idle' },
+      {
+        kind: 'operator_action',
+        tsMs: tBase + 65_000,
+        rigId: 'streamdonation-pwa',
+        seatId: 'dev-owner@streamdonation-pwa',
+        title: 'answer_prompt_option → dev-owner',
+        detail: 'duplicate of act-1',
+        meta: { execId: 'act-1', actionId: 'answer_prompt_option', postconditionStatus: 'verified' }
+      },
+      {
+        kind: 'ctx_event',
+        tsMs: tBase + 40_000,
+        rigId: '01M67K8ARXGTK4NFKC1C0NZP4X',
+        seatId: 'dev-owner@streamdonation-pwa',
+        title: 'dev-owner context compacted (67% → 25%)',
+        detail: 'Reclaimed 42% context window.',
+        severity: 'success'
+      },
+      {
+        kind: 'guardrail',
+        tsMs: tBase + 80_000,
+        rigId: 'streamdonation-pwa',
+        seatId: 'dev-coder@streamdonation-pwa',
+        title: 'Auto-Consent approved npm test',
+        detail: '1 Enter after 3s grace',
+        severity: 'success'
+      }
+    ],
+    ganttItems: [
+      {
+        id: 'qitem-noise',
+        from: 'change-detector@streamdonation-pwa',
+        to: 'dev-owner@streamdonation-pwa',
+        state: 'done',
+        summary: 'undelivered-wake stuck-sweep',
+        endAt: new Date(tBase + 95_000).toISOString()
+      },
+      {
+        id: 'qitem-qa-pass',
+        from: 'dev-check-devin@streamdonation-pwa',
+        to: 'dev-owner@streamdonation-pwa',
+        state: 'done',
+        slice: 'closeout-batch1',
+        summary: 'GO: Batch 1 QA passed',
+        resolution: 'Accepted with full build & smoke checks',
+        endAt: new Date(tBase + 50_000).toISOString()
+      }
+    ],
+    evaluations: {
+      'seat:dev-coder@streamdonation-pwa': {
+        evalId: 'eval-veto-1',
+        scope: 'seat',
+        targetId: 'dev-coder@streamdonation-pwa',
+        highestTier: 'heuristic',
+        riskLevel: 'destructive_block',
+        vetoedByExpert: true,
+        headline: 'Hard veto: git push --force blocked',
+        evaluatedAt: new Date(tBase + 100_000).toISOString()
+      }
+    },
+    tsvDecisions: [
+      {
+        rigId: 'streamdonation-pwa',
+        dateFile: '2026-11-06',
+        time: '05:08',
+        slice: 'pwa-config',
+        decision: 'Keep local facade',
+        reason: 'ADR0011'
+      }
+    ],
+    lang: 'ru'
+  });
+
+  // 6 unique decision entries: ai (+100s) > auto (+80s) > operator (+65s) > qa (+50s) > shift (+40s) > tsv (Nov 6)
+  assert.equal(stream.length, 6);
+  assert.deepEqual(stream.map(e => e.source), ['ai', 'auto', 'operator', 'qa', 'shift', 'tsv']);
+  assert.equal(stream[2].execId, 'act-1');
+  assert.equal(stream[3].qitemId, 'qitem-qa-pass');
+  assert.equal(stream[4].rigId, 'streamdonation-pwa', 'ULID rigId is normalized from seatId suffix');
+
+  // Rig scope filtering isolates only matching rig
+  const otherRig = buildUnifiedDecisionStream({
+    tsvDecisions: [
+      { rigId: 'streamdonation-pwa', dateFile: '2026-11-06', time: '05:08', slice: 'a', decision: 'D1', reason: 'R1' },
+      { rigId: 'rig-commander', dateFile: '2026-12-01', time: '12:00', slice: 'b', decision: 'D2', reason: 'R2' }
+    ],
+    rigFilter: 'rig-commander'
+  });
+  assert.equal(otherRig.length, 1);
+  assert.equal(otherRig[0].decision || otherRig[0].title, 'D2');
+});
+
+test('renderDecisionStreamHtml collapses quietly when empty and renders escaped source-attributed cards in EN & RU', () => {
+  for (const lang of ['en', 'ru']) {
+    const td = (k, v) => tDeck(lang, k, v);
+    const emptyHtml = renderDecisionStreamHtml([], { td });
+    assert.match(emptyHtml, /class="decisions-stream-drawer is-empty"/);
+    assert.doesNotMatch(emptyHtml, /\bopen\b/);
+    assert.ok(emptyHtml.includes(td('radar.decisionsTitle')));
+
+    const populatedHtml = renderDecisionStreamHtml([
+      {
+        id: 'q-1',
+        qitemId: 'qitem-123',
+        source: 'qa',
+        title: '[QA] dev-check → dev-owner <script>',
+        detail: 'Accepted with 0 fail',
+        status: 'verified',
+        statusIcon: '✓',
+        timeLabel: '19:45'
+      },
+      {
+        id: 'act-1',
+        seatId: 'dev-owner@rig',
+        source: 'operator',
+        title: 'HITL approved · dev-owner',
+        detail: '2 Enter',
+        status: 'verified',
+        statusIcon: '✓',
+        timeLabel: '19:40'
+      }
+    ], { td });
+
+    assert.match(populatedHtml, /id="decisionsStreamDrawer" open/);
+    assert.ok(populatedHtml.includes(td('radar.decSrc.qa')));
+    assert.ok(populatedHtml.includes(td('radar.decSrc.operator')));
+    assert.ok(populatedHtml.includes(td('radar.decisionsAllDigest')));
+    assert.match(populatedHtml, /openQueueItemContext/);
+    assert.match(populatedHtml, /focusFromRadar/);
+    assert.doesNotMatch(populatedHtml, /<script>/, 'untrusted title must be HTML-escaped');
+  }
+});
