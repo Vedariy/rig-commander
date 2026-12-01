@@ -1,17 +1,35 @@
 /** Topology views: explicit state/browser adapters plus pure geometry and markup builders. */
 import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, estimateNodeBox } from '../domain/topology-layout.js';
 
+function workingTaskCount(value) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+function workingLabel(count, lang = 'en') {
+  if (count === null) return lang === 'ru' ? 'Работает · число задач неизвестно' : 'Working · task count unknown';
+  const taskWord = lang === 'ru'
+    ? (count % 10 === 1 && count % 100 !== 11 ? 'задача' :
+        count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? 'задачи' : 'задач')
+    : (count === 1 ? 'task' : 'tasks');
+  return `${lang === 'ru' ? 'Работает' : 'Working'} · ${count} ${taskWord}`;
+}
+
+function stateIndicatorKey(agent, deckLang = 'en') {
+  if (agent.state === 'working') return `working:${deckLang}:${workingTaskCount(agent.assignedWorkCount) ?? ''}`;
+  return `${deckLang}:${agent.state}:${agent.activityLabel}:${agent.shellExited ? 1 : 0}:${agent.assignedWorkCount ?? ''}`;
+}
+
+function renderWorkingCardIndicator(count) {
+  return `<span class="heart-anim" aria-hidden="true">❤️</span><span class="working-count">${count ?? ''}</span>`;
+}
+
 export function renderStateIndicatorHtml(agent, { escapeHtml, deckLang = 'en', td }) {
   if (agent.state === 'working') {
-    const rawCount = Number(agent.assignedWorkCount);
-    const hasCount = agent.assignedWorkCount != null && Number.isSafeInteger(rawCount) && rawCount >= 0;
-    const count = hasCount ? rawCount : 0;
-    const taskWord = deckLang === 'ru'
-      ? (count % 10 === 1 && count % 100 !== 11 ? 'задача' :
-          count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? 'задачи' : 'задач')
-      : (count === 1 ? 'task' : 'tasks');
-    const suffix = `${deckLang === 'ru' ? 'Работает' : 'Working'}${hasCount ? ` · ${count} ${taskWord}` : ''}`;
-    return `<span class="heart-anim" aria-hidden="true">♥</span><span>${escapeHtml(suffix)}</span>`;
+    const count = workingTaskCount(agent.assignedWorkCount);
+    const label = count === null ? (deckLang === 'ru' ? 'Работает' : 'Working') : workingLabel(count, deckLang);
+    return `<span class="heart-anim" aria-hidden="true">♥</span><span>${escapeHtml(label)}</span>`;
   }
   if (agent.state === 'idle') {
     return `<span class="zzz-anim" title="${escapeHtml(td ? td('demo.harnessSleeping') : 'Sleeping (idle)')}"><span>Z</span><span>z</span><span>z...</span></span>`;
@@ -160,6 +178,9 @@ export function renderNodeCardHtml(agent, deps) {
     agent.state === 'working' ? 'led-working' :
     agent.state === 'waiting' ? 'led-waiting' : 'led-idle';
 
+  const isWorking = agent.state === 'working';
+  const count = isWorking ? workingTaskCount(agent.assignedWorkCount) : null;
+  const workingTitle = isWorking ? escapeHtml(workingLabel(count, deckLang)) : '';
   const burn = computeBurn(agent, deckLang);
   // Dark Cockpit Color Discipline: RED = strictly P0 HITL only; P1 CTX overheat uses calm amber.
   const displayCtxColor = thermal.tier === 'crit' ? '#f59e0b' : thermal.color;
@@ -186,7 +207,7 @@ export function renderNodeCardHtml(agent, deps) {
         </div>
         <span class="node-dormant-flag" title="${escapeHtml(agent.activityLabel || '')}">${escapeHtml(renderDormantFlagHtml(agent))}</span>
         <span class="${getNodeCtxValClass(thermal)}" title="${escapeHtml(thermal.label || '')}">${escapeHtml(getNodeCtxValText(agent, thermal))}</span>
-        <span class="status-led ${ledClass}" data-seat-id="${escapeHtml(agent.id)}" data-state-key="${escapeHtml(agent.state + ':' + agent.activityLabel + ':' + (agent.shellExited ? 1 : 0))}"${agent.state === 'urgent' ? ` role="button" title="${escapeHtml(td('node.urgentBadgeTip'))}" onmousedown="handleNodeLedMouseDown(event, this)" onclick="handleNodeLedClick(event, this)"` : ''}>${renderStateIndicatorHtml(agent, deps)}</span>
+        <span class="status-led ${ledClass}" data-seat-id="${escapeHtml(agent.id)}" data-state-key="${escapeHtml(stateIndicatorKey(agent, deckLang))}"${isWorking ? ` role="img" aria-label="${workingTitle}" title="${workingTitle}"` : ''}${agent.state === 'urgent' ? ` role="button" title="${escapeHtml(td('node.urgentBadgeTip'))}" onmousedown="handleNodeLedMouseDown(event, this)" onclick="handleNodeLedClick(event, this)"` : ''}>${isWorking ? renderWorkingCardIndicator(count) : renderStateIndicatorHtml(agent, deps)}</span>
       </div>
 
       <div class="node-meta-row">${renderNodeMetaRowHtml(agent, thermal, deps)}</div>
@@ -764,17 +785,32 @@ export function renderTopology(deps) {
       const ledEl = el.querySelector('.status-led');
       if (ledEl) {
         ledEl.className = `status-led ${ledClass}`;
-        if (agent.state === 'urgent') {
-          ledEl.setAttribute('role', 'button');
-          ledEl.setAttribute('title', td('node.urgentBadgeTip'));
-        } else {
-          ledEl.removeAttribute('role');
-          ledEl.removeAttribute('title');
-        }
-        const nextLedHtml = renderStateIndicatorHtml(agent, deps);
-        const ledKey = `${agent.state}:${agent.activityLabel}:${agent.shellExited ? 1 : 0}`;
+        const ledKey = stateIndicatorKey(agent, deckLang);
         if (ledEl.getAttribute('data-state-key') !== ledKey) {
-          ledEl.innerHTML = nextLedHtml;
+          if (agent.state === 'working') {
+            const count = workingTaskCount(agent.assignedWorkCount);
+            const title = workingLabel(count, deckLang);
+            ledEl.setAttribute('role', 'img');
+            ledEl.setAttribute('title', title);
+            ledEl.setAttribute('aria-label', title);
+            const numberEl = ledEl.querySelector('.working-count');
+            if (numberEl) {
+              const text = String(count ?? '');
+              if (numberEl.textContent !== text) numberEl.textContent = text;
+            } else {
+              ledEl.innerHTML = renderWorkingCardIndicator(count);
+            }
+          } else {
+            ledEl.removeAttribute('aria-label');
+            if (agent.state === 'urgent') {
+              ledEl.setAttribute('role', 'button');
+              ledEl.setAttribute('title', td('node.urgentBadgeTip'));
+            } else {
+              ledEl.removeAttribute('role');
+              ledEl.removeAttribute('title');
+            }
+            ledEl.innerHTML = renderStateIndicatorHtml(agent, deps);
+          }
           ledEl.setAttribute('data-state-key', ledKey);
         }
       }

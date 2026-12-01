@@ -363,3 +363,22 @@ test('Swarm clusters render 🐝 SWARM header badge and nodes surface SCHEMA DRI
   );
   includes(unverifiedSpec, 'unverified ver');
 });
+
+test('working card exposes detail on the whole badge and only displays a heart and trusted number', () => {
+  for (const raw of [undefined, null, '', '  ', false, [], 'bad', -1, NaN, Infinity, 1.5,
+                     Number.MAX_SAFE_INTEGER + 1, 0, '1', 25, Number.MAX_SAFE_INTEGER]) {
+    const known = [0, '1', 25, Number.MAX_SAFE_INTEGER].includes(raw);
+    for (const lang of ['en', 'ru']) {
+      const card = renderNodeCardHtml({ ...agents[0], assignedWorkCount: raw }, deps(lang));
+      const badge = card.match(/<span class="status-led led-working"([^>]+)>(.*?)<\/span><\/span>/s);
+      assert.ok(badge);
+      const visible = badge[2].replace(/<[^>]+>/g, '');
+      assert.equal(visible, '❤️' + (known ? String(raw) : ''));
+      const title = badge[1].match(/title="([^"]+)"/)[1];
+      assert.ok(badge[1].includes('aria-label="' + title + '"'));
+      assert.match(title, lang === 'ru' ? /^Работает/ : /^Working/);
+      if (known) assert.ok(title.includes(String(raw)));
+      else assert.match(title, /unknown|неизвестно/);
+    }
+  }
+});

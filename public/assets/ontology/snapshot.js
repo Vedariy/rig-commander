@@ -188,7 +188,7 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
       hasLivePane: liveNode.hasLivePane !== false && liveNode.readOnlyTranscript !== true && !/\(JSONL\)$/i.test(String(liveNode.resolvedSpecName || '')),
       isAttentionRequired: fsm.isAttentionRequired,
       isCalmVisible: fsm.isCalmVisible,
-      assignedWorkCount: liveNode.assignedWorkCount || 0,
+      assignedWorkCount: fsm.state === 'working' ? liveNode.assignedWorkCount ?? null : liveNode.assignedWorkCount || 0,
       inProgressWorkCount: liveNode.inProgressWorkCount || 0,
       pendingWorkCount: liveNode.pendingWorkCount || 0,
       callsIn: traffic.in || 0,

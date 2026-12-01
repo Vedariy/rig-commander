@@ -151,3 +151,12 @@ test('computeModelPools classifies seats exclusively (model-first), respects rig
   assert.equal(term.peakCtx, null);
   assert.equal(term.statusLabel, '1/1 ACTIVE');
 });
+
+test('absent working count stays unknown through live topology projection', () => {
+  for (const value of [undefined, null, 0, 7]) {
+    const node = { canonicalSessionName: 'coder@fixture', agentActivity: { state: 'working' }, assignedWorkCount: value };
+    const seat = buildOntologySnapshot({ nodes: [node] }).seats[0];
+    assert.equal(seat.state, 'working');
+    assert.equal(seat.assignedWorkCount, value ?? null);
+  }
+});

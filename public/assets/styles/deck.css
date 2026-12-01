@@ -2353,6 +2353,17 @@
       transform-origin: center;
     }
 
+    /* Match the card's Parked emoji at the badge's own font size. */
+    .agent-node .led-working .heart-anim {
+      width: auto;
+      height: auto;
+      font-size: inherit;
+      line-height: inherit;
+      color: #ef4444;
+      opacity: 1;
+    }
+    .working-count:empty { display: none; }
+
     @media (prefers-reduced-motion: reduce) {
       .heart-anim { animation: none; }
     }
