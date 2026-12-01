@@ -729,8 +729,11 @@ test('v3.8.1 UX: Top triage button badge, localized modal header badges, Inspect
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const indexHtml = fs.readFileSync(path.join(rootDir, 'openrig/index.html'), 'utf8');
 
-  // 1. Direct top button right next to #btnGuardrails in openrig/index.html
-  assert.match(indexHtml, /id="btnGuardrails"[\s\S]{0,700}<\/button>\s*<button[^>]*id="btnAutoConsentTop"/);
+  // Settings live with the header actions. The separate consent status stays next to the input lock.
+  const center = indexHtml.split('id="headerCenterActions"')[1].split('</div>')[0];
+  assert.match(center, /id="btnConsentSettings"[^>]*onclick="openGuardrailsModal\('auto-consent'\)"/);
+  assert.match(center, /id="btnGuardrails"[^>]*onclick="openGuardrailsModal\(\)"/);
+  assert.match(indexHtml, /id="autoConsentHudRoot"[^>]*><\/div>\s*<button[^>]*id="btnAutoConsentTop"/);
   assert.match(indexHtml, /id="btnAutoConsentTop"[^>]*onclick="openGuardrailsModal\('auto-consent'\)"/);
   assert.match(indexHtml, /data-i18n="autoConsent\.topBtn"/);
   assert.match(indexHtml, /id="btnAutoConsentStateBadge"/);

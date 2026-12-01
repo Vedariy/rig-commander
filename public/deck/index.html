@@ -71,35 +71,61 @@
       </div>
     </div>
 
+    <div id="headerCenterSlot">
+      <div class="header-action-group" id="headerCenterActions">
+        <button type="button" class="header-icon" id="btnFleetAdvisor" onclick="openFleetAdvisorModal('findings')" data-header-label="header.advisor" title="Советник флота" aria-label="Советник флота">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnShiftDigest" onclick="openShiftDigestModal()" data-header-label="header.digest" title="Сводка смены" aria-label="Сводка смены">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg><span id="btnShiftDigestBadge" class="digest-btn-badge" style="display:none;">0</span>
+        </button>
+        <button type="button" class="header-icon" id="btnShareCard" onclick="openShareCardModal()" data-header-label="header.share" title="Карточка дня" aria-label="Карточка дня">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnConsentSettings" onclick="openGuardrailsModal('auto-consent')" data-header-label="header.consent" title="Настройки автоответов" aria-label="Настройки автоответов">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnGuardrails" onclick="openGuardrailsModal()" data-header-label="header.guardrails" title="Защита и Telegram" aria-label="Защита и Telegram">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnMobileQr" onclick="openMobileQrModal()" data-header-label="header.mobileQr" title="QR-код для телефона" aria-label="QR-код для телефона">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnKeyboardHelp" onclick="toggleKeyboardHelpPopover(event)" data-header-label="header.help" title="Горячие клавиши (?)" aria-label="Горячие клавиши (?)" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnCommandPalette" onclick="openCommandPalette()" data-header-label="header.palette" title="Палитра команд (⌘K / Ctrl+K)" aria-label="Палитра команд (⌘K / Ctrl+K)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span id="btnPaletteTriageBadge" class="digest-btn-badge" style="display:none;">0</span>
+        </button>
+        <button type="button" class="header-icon" id="btnRefresh" onclick="refreshTelemetryNow(true)" data-header-label="header.refresh" title="Обновить телеметрию" aria-label="Обновить телеметрию">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+    </div>
+
     <div class="triage-meta topbar-right">
       <div id="autoConsentHudRoot" class="ac-hud-mount"></div>
-      <button class="triage-refresh-btn" id="btnFleetAdvisor" onclick="openFleetAdvisorModal('findings')" style="border-color:rgba(0,240,255,0.45); color:var(--cyan);" title="Аналитика Советника флота (Находки, QA, Бюджет, Топология)">
-        <svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-        <span data-i18n="triage.advisor">Советник флота</span>
-      </button>
-      <button class="triage-refresh-btn" id="btnGuardrails" onclick="openGuardrailsModal()" style="border-color:rgba(0,255,157,0.42); color:#6ee7b7;" title="Budget Circuit-Breaker & Telegram HITL">
-        <svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span data-i18n="guard.btn">Авто-тормоз / TG</span>
-      </button>
       <button type="button" class="triage-refresh-btn ac-top-is-off" id="btnAutoConsentTop" onclick="openGuardrailsModal('auto-consent')" title="Scoped Auto-Consent Policy (Dry-Run / Armed)">⚡ <span class="ac-top-lbl-desktop" data-i18n="autoConsent.topBtn">Авто-согласие</span><span class="ac-top-lbl-mobile" data-i18n="autoConsent.mobileShort">Авто</span><span id="btnAutoConsentStateBadge" class="ac-top-badge is-off">ВЫКЛ</span></button>
       <button type="button" class="triage-refresh-btn fleet-pause-btn" id="btnFleetPause" aria-pressed="false" onclick="toggleFleetPause()" title="Блокировка ввода (Shift+Space): останавливает авто-ответы и запрещает любую отправку команд с пульта">🔒 <span id="btnFleetPauseLabel" data-i18n="hud.pauseFleet">Блок ввода</span><span class="fleet-pause-mobile-lbl" data-i18n="hud.pauseFleetMobile">Блок</span></button>
-      <button class="triage-refresh-btn" id="btnShiftDigest" onclick="openShiftDigestModal()" style="border-color:rgba(251,191,36,0.45); color:#fde68a;" title="Shift Catch-Up / Overnight Digest">
-        <svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        <span data-i18n="digest.btn">Смена</span><span id="btnShiftDigestBadge" class="digest-btn-badge" style="display:none;">0</span>
-      </button>
-      <button class="triage-refresh-btn" id="btnCommandPalette" onclick="openCommandPalette()" style="border-color:rgba(0,240,255,0.42); color:#a5f3fc;" title="Command Palette (⌘K / Ctrl+K)">
-        <svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <span class="palette-kbd">⌘K</span><span id="btnPaletteTriageBadge" class="digest-btn-badge" style="display:none;">0</span>
-      </button>
-      <button class="triage-refresh-btn" id="btnShareCard" onclick="openShareCardModal()" style="border-color:rgba(168,85,247,0.45); color:#e9d5ff;" title="Daily Fleet Receipt // Share Card PNG">
-        📸 <span data-i18n="share.btn">Карточка дня</span>
-      </button>
-      <button class="triage-refresh-btn" id="btnMobileQr" onclick="openMobileQrModal()" style="border-color:rgba(56,189,248,0.45); color:#7dd3fc;" title="Phone QR (Mobile PWA)">
-        📱 <span data-i18n="qr.btn">QR на телефон</span>
-      </button>
-      <button class="triage-refresh-btn" id="btnRefresh" onclick="refreshTelemetryNow(true)" title="Обновить телеметрию">
-        🔄 <span data-i18n="triage.refresh">Обновить</span>
-      </button>
+      <div id="headerViewSlot">
+      <div class="header-action-group" id="headerViewActions">
+        <button type="button" class="header-icon" id="btnCalmMode" onclick="toggleCalmMode()" data-header-label="header.calm" title="Спокойный режим" aria-label="Спокойный режим" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c-2 3-3 6-3 9 0 2.5 1.3 4.5 3 5.5 1.7-1 3-3 3-5.5 0-3-1-6-3-9z"/><path d="M9 14c-2.5-.5-5-2.2-6-5 2.6-.3 5 .8 6.5 2.5"/><path d="M15 14c2.5-.5 5-2.2 6-5-2.6-.3-5 .8-6.5 2.5"/><path d="M5 18.5c2.2.8 4.6 1 7 1s4.8-.2 7-1"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnAudioRadar" onclick="toggleAudioRadar()" data-header-label="header.audio" title="Звук оповещений" aria-label="Звук оповещений" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnFullscreen" onclick="toggleFullscreen()" data-header-label="header.fullscreen" title="Полный экран (F)" aria-label="Полный экран (F)" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnDensityMode" onclick="toggleDensityMode()" data-header-label="header.compact" title="Компактные карточки (D)" aria-label="Компактные карточки (D)" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnHideIdle" onclick="toggleHideIdle()" data-header-label="header.hideIdle" title="Скрыть спящих агентов" aria-label="Скрыть спящих агентов" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      </div>
       <button class="triage-refresh-btn" id="btnCopyStatusCmd" onclick="copyCmd(demoPreset === 'universal' ? 'tmux ls' : 'rig status')" title="tmux ls">
         📋 <span id="btnCopyStatusLabel" data-i18n="cmd.copyTmuxLs">Скопировать tmux ls</span>
       </button>
@@ -112,7 +138,6 @@
       <button class="triage-refresh-btn" id="btnDemoQuest" onclick="toggleDemoQuest()" style="display:none; border-color:rgba(0,240,255,0.55); color:#67e8f9;">
         🎯 <span data-i18n="quest.btn">Миссия 10с</span> <span id="btnDemoQuestCount" style="font-weight:800; color:#00ff9d;">0/3</span>
       </button>
-      <button type="button" class="triage-refresh-btn kbd-help-btn" id="btnKeyboardHelp" aria-expanded="false" aria-label="Keyboard shortcuts and help" onclick="toggleKeyboardHelpPopover(event)" title="Keyboard shortcuts & help (?)">⌨️ <span data-i18n="help.title">Горячие клавиши</span></button>
       <a class="triage-refresh-btn" id="demoBackLink" href="/" hidden style="text-decoration:none; color:#67e8f9;" data-i18n="demo.backToSite">← На сайт</a>
       <button class="triage-refresh-btn" id="btnPwaInstall" onclick="triggerPwaInstall()" style="display:none; border-color:rgba(0,255,157,0.65); color:#6ee7b7;">
         📲 <span data-i18n="pwa.installBtn">Установить</span>
@@ -128,10 +153,7 @@
       </div>
     </div>
     <div class="triage-right-cluster" style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-      <div class="deck-lang-group" id="desktopLangGroup" style="display:inline-flex; background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.28); border-radius:6px; padding:2px; gap:2px;" role="group" aria-label="Language">
-        <button type="button" id="deckLangEn" class="triage-refresh-btn deck-lang-btn" onclick="setDeckLang('en')">EN</button>
-        <button type="button" id="deckLangRu" class="triage-refresh-btn deck-lang-btn" onclick="setDeckLang('ru')">RU</button>
-      </div>
+      <button type="button" id="deckLangToggle" class="triage-refresh-btn deck-lang-btn" onclick="setDeckLang(deckLang === 'en' ? 'ru' : 'en')" data-header-label="header.switchLang" title="Переключить на английский" aria-label="Переключить на английский">RU</button>
     </div>
     <div class="kbd-help-popover" id="keyboardHelpPopover" hidden onclick="event.stopPropagation()"></div>
   </div>
@@ -154,18 +176,6 @@
     </div>
 
     <div class="hud-controls" id="hudControlsBar">
-      <!-- CLUSTER 1: SENSORY & ALARM HYGIENE (tucked in Tools on compact/demo) -->
-      <div class="hud-cluster hud-cluster-sensory">
-        <button class="cyber-btn calm-toggle" id="btnCalmMode" onclick="toggleCalmMode()" data-i18n="hud.calmOff" title="Calm Focus: приглушает спокойные узлы">
-          CALM
-        </button>
-        <button class="cyber-btn audio-toggle" id="btnAudioRadar" onclick="toggleAudioRadar()" data-i18n="hud.audioOff" title="Звуковые алерты для P0/P1">
-          ЗВУК: ВЫКЛ
-        </button>
-      </div>
-
-      <div class="hud-cluster-divider"></div>
-
       <!-- CLUSTER 2: DOMAIN DATA SLICING -->
       <div class="hud-cluster hud-cluster-scope">
         <select id="sliceFilterSelect" class="rig-select slice-select" aria-label="Slice filter" onchange="setSliceFilter(this.value)">
@@ -181,12 +191,6 @@
 
       <!-- CLUSTER 3: WORKSPACE DOCKING & VIEWPORT TOOLS -->
       <div class="hud-cluster hud-cluster-dock" style="margin-left:auto;">
-        <button class="cyber-btn" id="btnHideIdle" onclick="toggleHideIdle()" data-i18n="hud.idleShown" title="Скрыть или показать спящие узлы">
-          СПЯЩИЕ: ВИДНЫ
-        </button>
-        <button class="cyber-btn" id="btnDensityMode" onclick="toggleDensityMode()" data-i18n="hud.fitCompact" title="Компактный / детальный вид карточек узлов">
-          КОМПАКТ
-        </button>
 
         <div class="hud-cluster-subdivider hud-dock-sep"></div>
 
@@ -210,9 +214,6 @@
           <span data-i18n="hud.tour">Тур</span>
         </button>
 
-        <button class="cyber-btn" id="btnFullscreen" onclick="toggleFullscreen()" data-i18n="hud.fullscreen" title="Полный экран (F)">
-          Экран
-        </button>
       </div>
     </div>
   </header>
@@ -1537,7 +1538,11 @@
       const btn = document.getElementById('btnKeyboardHelp');
       if (!pop || !btn) return;
       const nextOpen = pop.hidden;
-      if (nextOpen) renderKeyboardHelpPopover();
+      if (nextOpen) {
+        const tools = btn.closest('details');
+        if (tools) tools.open = false;
+        renderKeyboardHelpPopover();
+      }
       pop.hidden = !nextOpen;
       btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
     }
@@ -1576,8 +1581,7 @@
       summary.textContent = td('demo.tools');
       const body = document.createElement('div');
       body.className = 'triage-tools-body';
-      // Keep Fleet Pause + Auto-Consent + conditional install/update buttons directly in the single 54px bar;
-      // tuck secondary tools (?, 10s Mission, Back to Site, Fullscreen, Rig/Slice filters, etc.) inside Tools.
+      // Keep the independent consent status, input lock and update controls directly accessible.
       const keepDirect = new Set(['btnFleetPause', 'btnAutoConsentTop', 'btnPwaInstall', 'btnReloadStaleTab', 'btnAppUpdate']);
       const scopeSlot = document.getElementById('centerScopeSlot');
       if (scopeSlot) {
@@ -1587,12 +1591,9 @@
         }
       }
       const toolGroups = [
-        { key: 'tools.grpPerceptual', ids: ['btnCalmMode', 'btnAudioRadar', 'btnFullscreen'] },
-        { key: 'tools.grpCognitive',  ids: ['btnDensityMode', 'graphLayoutSwitch', 'btnHideIdle'] },
-        { key: 'tools.grpSaDss',      ids: ['btnFleetAdvisor', 'btnShiftDigest', 'btnShareCard'] },
-        { key: 'tools.grpSettings',   ids: ['btnGuardrails', 'btnKeyboardHelp', 'btnMobileQr', 'btnCopyStatusCmd'] },
-        { key: 'tools.grpLearn',      ids: ['btnSaTour', 'btnDemoQuest', 'linkPassportTool', 'linkGuideTool', 'demoBackLink'] },
-        { key: 'tools.grpGeneral',    ids: ['btnRefresh', 'btnCommandPalette'] }
+        { key: 'tools.grpCognitive', ids: ['graphLayoutSwitch'] },
+        { key: 'tools.grpSettings', ids: ['btnCopyStatusCmd'] },
+        { key: 'tools.grpLearn', ids: ['btnSaTour', 'btnDemoQuest', 'linkPassportTool', 'linkGuideTool', 'demoBackLink'] }
       ];
       const placed = new Set();
       for (const grp of toolGroups) {
@@ -1619,25 +1620,69 @@
       for (const el of [...host.querySelectorAll(':scope > button, :scope > a')]) {
         if (!keepDirect.has(el.id) && !placed.has(el)) body.appendChild(el);
       }
-      // Mobile-only quick items inside Tools drawer (EN|RU language switcher, Auto-Consent, Budget, Preset toggle)
       const mobileQuick = document.createElement('div');
       mobileQuick.className = 'triage-tools-mobile-only';
-      mobileQuick.innerHTML = `
-        <div class="mobile-lang-row" role="group" aria-label="Language">
-          <button type="button" class="triage-refresh-btn mobile-lang-btn" data-mobile-lang="en" onclick="setDeckLang('en')">EN</button>
-          <button type="button" class="triage-refresh-btn mobile-lang-btn" data-mobile-lang="ru" onclick="setDeckLang('ru')">RU</button>
-        </div>
-        <button type="button" class="triage-refresh-btn" onclick="openGuardrailsModal('auto-consent')">⚡ <span data-i18n="autoConsent.topBtn">${escapeHtml(td('autoConsent.topBtn'))}</span></button>
-        ${IS_OFFLINE_DEMO ? `<button type="button" class="triage-refresh-btn" onclick="setDemoPreset(demoPreset === 'universal' ? 'openrig' : 'universal')">⇄ tmux / OpenRig Pod</button>` : ''}
-      `;
       body.prepend(mobileQuick);
-      menu.append(summary, body); host.appendChild(menu);
-      document.querySelectorAll('.mobile-lang-btn[data-mobile-lang]').forEach(btn => {
-        const active = btn.getAttribute('data-mobile-lang') === deckLang;
-        btn.style.background = active ? 'rgba(0,240,255,0.2)' : 'transparent';
-        btn.style.color = active ? '#00f0ff' : '#94a3b8';
-        btn.style.borderColor = active ? 'rgba(0,240,255,0.55)' : 'rgba(148,163,184,0.28)';
-      });
+      menu.append(summary, body);
+      host.appendChild(menu);
+
+      // Reparent the actual controls at each breakpoint, preserving their state and listeners.
+      function moveToToolsWhen(query, id, overflow) {
+        const media = window.matchMedia(query);
+        const control = document.getElementById(id);
+        const home = control.parentElement;
+        const place = () => (media.matches ? overflow : home).appendChild(control);
+        place();
+        media.addEventListener('change', place);
+      }
+      const overflow = document.createElement('div');
+      overflow.className = 'header-overflow';
+      body.prepend(overflow);
+      if (IS_OFFLINE_DEMO) moveToToolsWhen('(max-width: 1839px)', 'demoPresetSwitch', body);
+      moveToToolsWhen('(max-width: 768px)', 'deckLangToggle', mobileQuick);
+
+      const strip = document.getElementById('triageStrip');
+      const brand = strip.querySelector('.topbar-left');
+      const stats = strip.querySelector('.topbar-center');
+      const language = strip.querySelector('.triage-right-cluster');
+      const centerSlot = document.getElementById('headerCenterSlot');
+      const viewSlot = document.getElementById('headerViewSlot');
+      const centerActions = centerSlot.firstElementChild;
+      const viewActions = viewSlot.firstElementChild;
+      const centerWidth = centerActions.offsetWidth;
+      const viewWidth = viewActions.offsetWidth;
+
+      function placeGroup(group, target) {
+        if (group.parentElement === target) return;
+        const focused = group.contains(document.activeElement) && document.activeElement;
+        target.appendChild(group);
+        if (focused) (target === overflow && !menu.open ? summary : focused).focus();
+      }
+
+      function fitHeaderActions() {
+        const style = getComputedStyle(strip);
+        const gap = parseFloat(style.columnGap);
+        const rightGap = parseFloat(getComputedStyle(host).columnGap);
+        // Measure the indispensable header controls independently of either icon group.
+        const fixedRight = host.offsetWidth - (viewActions.parentElement === viewSlot ? viewSlot.offsetWidth + rightGap : 0);
+        const spare = strip.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          - brand.offsetWidth - stats.offsetWidth - language.offsetWidth - fixedRight - 3 * gap;
+        const desktop = window.matchMedia('(min-width: 769px)').matches;
+        const viewsFit = desktop && spare >= viewWidth + rightGap + 2;
+        const allFit = viewsFit && spare >= viewWidth + rightGap + centerWidth + gap + 2;
+        placeGroup(centerActions, allFit ? centerSlot : overflow);
+        placeGroup(viewActions, viewsFit ? viewSlot : overflow);
+      }
+      fitHeaderActions();
+      // Text width can change with language, telemetry, safety state or conditional update buttons.
+      if (typeof ResizeObserver === 'function') {
+        const headerSizes = new ResizeObserver(fitHeaderActions);
+        for (const element of [strip, brand, stats, language, ...host.children]) {
+          if (element !== viewSlot) headerSizes.observe(element);
+        }
+      } else {
+        window.addEventListener('resize', fitHeaderActions);
+      }
       body.addEventListener('click', event => {
         if (event.target.closest('select')) return;
         if (event.target.closest('button, a')) menu.open = false;
@@ -4717,11 +4762,7 @@
       expandedQuietRigs.clear();
       document.body.classList.toggle('calm-mode', calmMode);
       if (!skipPersist) persistDeckPref({ calmMode });
-      const b = document.getElementById('btnCalmMode');
-      if (b) {
-        b.classList.toggle('active', calmMode);
-        b.innerHTML = calmMode ? td('hud.calmOn') : td('hud.calmOff');
-      }
+      document.getElementById('btnCalmMode')?.setAttribute('aria-pressed', String(calmMode));
       renderTopology();
       if (typeof renderDemoQuest === 'function') renderDemoQuest();
     }
@@ -4743,11 +4784,7 @@
     function toggleHideIdle() {
       hideIdleNodes = !hideIdleNodes;
       persistDeckPref({ hideIdleNodes });
-      const b = document.getElementById('btnHideIdle');
-      if (b) {
-        b.classList.toggle('active', hideIdleNodes);
-        b.innerHTML = hideIdleNodes ? td('hud.idleHidden') : td('hud.idleShown');
-      }
+      document.getElementById('btnHideIdle')?.setAttribute('aria-pressed', String(hideIdleNodes));
       renderTopology();
     }
 
@@ -6145,20 +6182,7 @@
       const btn = document.getElementById('btnGuardrails');
       if (!btn || !window.GUARDRAILS_STATE) return;
       const br = window.GUARDRAILS_STATE.breaker || {};
-      const tg = window.GUARDRAILS_STATE.telegram || {};
-      if (br.status === 'tripped') {
-        btn.style.borderColor = '#ff0055';
-        btn.style.color = '#fda4af';
-        btn.style.background = 'rgba(255,0,85,0.18)';
-      } else if (tg.configured) {
-        btn.style.borderColor = '#00f0ff';
-        btn.style.color = '#67e8f9';
-        btn.style.background = 'rgba(0,240,255,0.12)';
-      } else {
-        btn.style.borderColor = 'rgba(0,255,157,0.5)';
-        btn.style.color = '#6ee7b7';
-        btn.style.background = '';
-      }
+      btn.classList.toggle('is-alert', br.status === 'tripped');
     }
 
     let activeGuardrailsTab = 'guardrails'; // 'guardrails' | 'evaluator'
@@ -8359,11 +8383,7 @@
       audioRadarOn = !audioRadarOn;
       persistDeckPref({ audioRadarOn });
       if (audioRadarOn) ensureAudioCtxUnlocked();
-      const b = document.getElementById('btnAudioRadar');
-      if (b) {
-        b.innerHTML = audioRadarOn ? td('hud.audioOn') : td('hud.audioOff');
-        b.classList.toggle('active', audioRadarOn);
-      }
+      document.getElementById('btnAudioRadar')?.setAttribute('aria-pressed', String(audioRadarOn));
       if (audioRadarOn) playBeep([660, 990]);
     }
 
@@ -8548,11 +8568,7 @@
     document.addEventListener('fullscreenchange', () => {
       const isFs = Boolean(document.fullscreenElement);
       document.body.classList.toggle('is-fullscreen', isFs);
-      const btnFs = document.getElementById('btnFullscreen');
-      if (btnFs) {
-        btnFs.textContent = isFs ? td('hud.exitFullscreen') : td('hud.fullscreen');
-        btnFs.classList.toggle('active', isFs);
-      }
+      document.getElementById('btnFullscreen')?.setAttribute('aria-pressed', String(isFs));
       window.requestAnimationFrame(() => renderTopology());
     });
 
@@ -8565,11 +8581,7 @@
 
     function updateDensityUi() {
       const isDetailed = document.body.classList.contains('density-detailed');
-      const btnDensity = document.getElementById('btnDensityMode');
-      if (btnDensity) {
-        btnDensity.innerHTML = isDetailed ? td('hud.fitDetailed') : td('hud.fitCompact');
-        btnDensity.classList.toggle('active', !isDetailed);
-      }
+      document.getElementById('btnDensityMode')?.setAttribute('aria-pressed', String(!isDetailed));
     }
 
     function initDensityMode() {
@@ -9486,22 +9498,12 @@
       document.documentElement.lang = deckLang;
       try { localStorage.setItem('rigcommander_lang', deckLang); } catch {}
 
-      const bEn = document.getElementById('deckLangEn');
-      const bRu = document.getElementById('deckLangRu');
-      if (bEn) {
-        bEn.style.background = deckLang === 'en' ? 'rgba(0,240,255,0.2)' : 'transparent';
-        bEn.style.color = deckLang === 'en' ? '#00f0ff' : '#94a3b8';
+      const language = document.getElementById('deckLangToggle');
+      if (language) language.textContent = deckLang.toUpperCase();
+      for (const button of document.querySelectorAll('[data-header-label]')) {
+        button.title = td(button.dataset.headerLabel);
+        button.setAttribute('aria-label', button.title);
       }
-      if (bRu) {
-        bRu.style.background = deckLang === 'ru' ? 'rgba(0,240,255,0.2)' : 'transparent';
-        bRu.style.color = deckLang === 'ru' ? '#00f0ff' : '#94a3b8';
-      }
-      document.querySelectorAll('.mobile-lang-btn[data-mobile-lang]').forEach(btn => {
-        const active = btn.getAttribute('data-mobile-lang') === deckLang;
-        btn.style.background = active ? 'rgba(0,240,255,0.2)' : 'transparent';
-        btn.style.color = active ? '#00f0ff' : '#94a3b8';
-        btn.style.borderColor = active ? 'rgba(0,240,255,0.55)' : 'rgba(148,163,184,0.28)';
-      });
 
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const k = el.getAttribute('data-i18n');
@@ -9511,12 +9513,6 @@
 
       const sub = document.getElementById('lastSyncSubtitle');
       if (sub && !IS_LIVE) sub.textContent = td(IS_OFFLINE_DEMO ? 'hud.snapshotSub' : 'startup.checking');
-      const btnCalm = document.getElementById('btnCalmMode');
-      if (btnCalm) btnCalm.textContent = calmMode ? td('hud.calmOn') : td('hud.calmOff');
-      const btnAudio = document.getElementById('btnAudioRadar');
-      if (btnAudio) btnAudio.textContent = audioRadarOn ? td('hud.audioOn') : td('hud.audioOff');
-      const btnIdle = document.getElementById('btnHideIdle');
-      if (btnIdle) btnIdle.textContent = hideIdleNodes ? td('hud.idleHidden') : td('hud.idleShown');
       const cTitle = document.getElementById('centerPanelTitle');
       if (cTitle) cTitle.textContent = centerViewMode === 'gantt' ? td('center.ganttTitle') : td('center.graphTitle');
       updateGraphLayoutSwitchUi();
@@ -9808,21 +9804,9 @@
       }
 
       document.body.classList.toggle('calm-mode', calmMode);
-      const bCalm = document.getElementById('btnCalmMode');
-      if (bCalm) {
-        bCalm.classList.toggle('active', calmMode);
-        bCalm.innerHTML = calmMode ? td('hud.calmOn') : td('hud.calmOff');
-      }
-      const bIdle = document.getElementById('btnHideIdle');
-      if (bIdle) {
-        bIdle.classList.toggle('active', hideIdleNodes);
-        bIdle.innerHTML = hideIdleNodes ? td('hud.idleHidden') : td('hud.idleShown');
-      }
-      const bAudio = document.getElementById('btnAudioRadar');
-      if (bAudio) {
-        bAudio.classList.toggle('active', audioRadarOn);
-        bAudio.innerHTML = audioRadarOn ? td('hud.audioOn') : td('hud.audioOff');
-      }
+      document.getElementById('btnCalmMode')?.setAttribute('aria-pressed', String(calmMode));
+      document.getElementById('btnHideIdle')?.setAttribute('aria-pressed', String(hideIdleNodes));
+      document.getElementById('btnAudioRadar')?.setAttribute('aria-pressed', String(audioRadarOn));
       if (audioRadarOn) {
         const unlockOnce = () => {
           ensureAudioCtxUnlocked();
@@ -10721,149 +10705,6 @@
       <span data-i18n="mobile.tabInspector">Инспектор</span>
     </button>
   </nav>
-
-  <!-- FLOATING PHOTOSHOP/FIGMA-STYLE DRAGGABLE SVG ICON TOOL DOCK (Grouped by Human Factors) -->
-  <div class="floating-tool-dock" id="floatingToolDock" role="toolbar" aria-label="Floating tools">
-    <div class="ftd-drag-handle" id="ftdDragHandle" title="Перетащить панель / Drag toolbar">⋮⋮</div>
-    <!-- 1. Perceptual Load: Calm, Audio, Fullscreen -->
-    <div class="ftd-group" aria-label="Perceptual load">
-      <button type="button" class="ftd-btn" id="ftdCalmBtn" onclick="toggleCalmMode(); syncFloatingDockStates();" title="Перцептивная: Calm Focus (спокойное внимание)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c-2 3-3 6-3 9 0 2.5 1.3 4.5 3 5.5 1.7-1 3-3 3-5.5 0-3-1-6-3-9z"/><path d="M9 14c-2.5-.5-5-2.2-6-5 2.6-.3 5 .8 6.5 2.5"/><path d="M15 14c2.5-.5 5-2.2 6-5-2.6-.3-5 .8-6.5 2.5"/><path d="M5 18.5c2.2.8 4.6 1 7 1s4.8-.2 7-1"/></svg>
-      </button>
-      <button type="button" class="ftd-btn" id="ftdAudioBtn" onclick="toggleAudioRadar(); syncFloatingDockStates();" title="Перцептивная: Звук алертов (Audio)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-      </button>
-      <button type="button" class="ftd-btn" id="ftdFullBtn" onclick="toggleFullscreen(); syncFloatingDockStates();" title="Перцептивная: Полный экран (F)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-      </button>
-    </div>
-    <div class="ftd-sep" aria-hidden="true"></div>
-    <!-- 2. Cognitive Load: Compact/Detailed, Idle -->
-    <div class="ftd-group" aria-label="Cognitive load">
-      <button type="button" class="ftd-btn" id="ftdDensityBtn" onclick="toggleDensityMode(); syncFloatingDockStates();" title="Когнитивная: Компакт / Детальный вид">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-      </button>
-      <button type="button" class="ftd-btn" id="ftdIdleBtn" onclick="toggleHideIdle(); syncFloatingDockStates();" title="Когнитивная: Скрыть / показать спящих (Idle)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-      </button>
-    </div>
-    <div class="ftd-sep" aria-hidden="true"></div>
-    <!-- 3. SA & DSS: Fleet Advisor, Shift Catch-Up, Share Card -->
-    <div class="ftd-group" aria-label="SA and decision support">
-      <button type="button" class="ftd-btn is-accent" onclick="openFleetAdvisorModal('findings')" title="SA/DSS: Советник флота (Fleet Advisor)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-      </button>
-      <button type="button" class="ftd-btn is-amber" onclick="openShiftDigestModal()" title="SA/DSS: Сводка смены (Catch-Up)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-      </button>
-      <button type="button" class="ftd-btn" onclick="openShareCardModal()" title="SA/DSS: Карточка дня (Share Card)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>
-      </button>
-    </div>
-    <div class="ftd-sep" aria-hidden="true"></div>
-    <!-- 5. Settings & Guardrails: Auto-Approve, Guardrails/TG, QR, Shortcuts -->
-    <div class="ftd-group" aria-label="Settings and guardrails">
-      <button type="button" class="ftd-btn is-emerald" onclick="openGuardrailsModal('auto-consent')" title="Настройки: Авто-ответы (Auto-Approve)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      </button>
-      <button type="button" class="ftd-btn is-emerald" onclick="openGuardrailsModal()" title="Настройки: Авто-тормоз и Telegram">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      </button>
-      <button type="button" class="ftd-btn is-accent" onclick="openMobileQrModal()" title="Настройки: QR на телефон (PWA)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-      </button>
-      <button type="button" class="ftd-btn" onclick="toggleKeyboardHelpPopover(event)" title="Настройки: Горячие клавиши (?)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
-      </button>
-    </div>
-    <div class="ftd-sep" aria-hidden="true"></div>
-    <!-- 7. General Control: Command Palette, Refresh -->
-    <div class="ftd-group" aria-label="General control">
-      <button type="button" class="ftd-btn is-accent" onclick="openCommandPalette()" title="Управление: Палитра команд (⌘K)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      </button>
-      <button type="button" class="ftd-btn" onclick="refreshTelemetryNow(true)" title="Управление: Обновить телеметрию">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-      </button>
-    </div>
-    <div class="ftd-sep" aria-hidden="true"></div>
-    <button type="button" class="ftd-btn ftd-orient-btn" id="ftdOrientBtn" onclick="toggleFloatingDockOrientation()" title="Горизонтально / вертикально">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 2 21 6 17 10"/><line x1="3" y1="6" x2="21" y2="6"/><polyline points="7 22 3 18 7 14"/><line x1="21" y1="18" x2="3" y2="18"/></svg>
-    </button>
-    <button type="button" class="ftd-btn" id="ftdCollapseBtn" onclick="toggleFloatingDockCollapse()" title="Свернуть / развернуть панель инструментов">—</button>
-  </div>
-
-  <script>
-    window.syncFloatingDockStates = function syncFloatingDockStates() {
-      const toggle = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('is-active', Boolean(on)); };
-      toggle('ftdCalmBtn', document.body.classList.contains('calm-mode') || document.getElementById('btnCalmMode')?.classList.contains('active'));
-      toggle('ftdAudioBtn', document.getElementById('btnAudioRadar')?.classList.contains('active'));
-      toggle('ftdFullBtn', Boolean(document.fullscreenElement) || document.body.classList.contains('is-fullscreen'));
-      toggle('ftdDensityBtn', document.body.classList.contains('compact-mode') || document.getElementById('btnDensityMode')?.classList.contains('active'));
-      toggle('ftdIdleBtn', document.body.classList.contains('hide-idle-mode') || document.getElementById('btnHideIdle')?.classList.contains('active'));
-    };
-    setTimeout(() => window.syncFloatingDockStates?.(), 800);
-  </script>
-
-  <script>
-    (function initFloatingToolDock() {
-      const STORAGE_KEY = 'rc.floatingDock.v1';
-      const dock = document.getElementById('floatingToolDock');
-      const handle = document.getElementById('ftdDragHandle');
-      const collapseBtn = document.getElementById('ftdCollapseBtn');
-      if (!dock) return;
-      const isDemoPath = /\/demo(?:\/|$)|\/deck(?:\/|$)/i.test(window.location.pathname || '');
-      let state = { collapsed: isDemoPath, vertical: false, x: null, y: null };
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        if (saved && typeof saved === 'object') state = { ...state, ...saved };
-      } catch {}
-      const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} };
-      const apply = () => {
-        dock.classList.toggle('is-collapsed', Boolean(state.collapsed));
-        dock.classList.toggle('is-vertical', Boolean(state.vertical));
-        if (collapseBtn) collapseBtn.textContent = state.collapsed ? '🧰' : '—';
-        if (typeof state.x === 'number' && typeof state.y === 'number') {
-          const maxX = Math.max(8, window.innerWidth - 64);
-          const maxY = Math.max(56, window.innerHeight - 48);
-          dock.classList.add('is-dragged');
-          dock.style.left = Math.min(maxX, Math.max(8, state.x)) + 'px';
-          dock.style.top = Math.min(maxY, Math.max(56, state.y)) + 'px';
-          dock.style.bottom = 'auto';
-        }
-      };
-      window.toggleFloatingDockCollapse = () => { state.collapsed = !state.collapsed; apply(); save(); };
-      window.toggleFloatingDockOrientation = () => { state.vertical = !state.vertical; apply(); save(); };
-      if (handle) {
-        let dragging = false, offX = 0, offY = 0;
-        handle.addEventListener('pointerdown', (e) => {
-          dragging = true;
-          const r = dock.getBoundingClientRect();
-          offX = e.clientX - r.left;
-          offY = e.clientY - r.top;
-          dock.classList.add('is-dragging', 'is-dragged');
-          dock.style.bottom = 'auto';
-          dock.style.left = r.left + 'px';
-          dock.style.top = r.top + 'px';
-          handle.setPointerCapture?.(e.pointerId);
-        });
-        window.addEventListener('pointermove', (e) => {
-          if (!dragging) return;
-          state.x = Math.max(8, Math.min(window.innerWidth - dock.offsetWidth - 8, e.clientX - offX));
-          state.y = Math.max(56, Math.min(window.innerHeight - dock.offsetHeight - 8, e.clientY - offY));
-          dock.style.left = state.x + 'px';
-          dock.style.top = state.y + 'px';
-        });
-        window.addEventListener('pointerup', () => {
-          if (!dragging) return;
-          dragging = false;
-          dock.classList.remove('is-dragging');
-          save();
-        });
-      }
-      apply();
-    })();
-  </script>
 
   <script type="module">
     import * as RigDomain from '/assets/domain/index.js';
