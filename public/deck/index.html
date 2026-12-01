@@ -31,7 +31,7 @@
   <style>
     html[data-deck-mode="live"]:not([data-startup-ready]) #mainLayout { visibility: hidden; }
     html[data-deck-mode="live"]:not([data-startup-ready]) #hudHeader, html[data-deck-mode="live"]:not([data-startup-ready]) #triageBadge, html[data-deck-mode="live"]:not([data-startup-ready]) #finopsPillWrap, html[data-deck-mode="live"]:not([data-startup-ready]) #triageCardsContainer { visibility: hidden; }
-    html[data-deck-mode="demo"] #startupRoot { display:none; }
+    html[data-deck-mode="demo"] #startupRoot { display:none !important; }
   </style>
 </head>
 <body>
@@ -44,7 +44,7 @@
           <span class="brand-orb" aria-hidden="true">💠</span>
           <span id="deckBrandTitle" class="topbar-brand-name">RIGCOMMANDER</span>
         </a>
-        <span class="live-dot" id="liveConnectionBadge">Проверяем подключение / Checking connection</span>
+        <button type="button" class="live-dot live-conn-pill" id="liveConnectionBadge" aria-haspopup="dialog" aria-expanded="false" aria-controls="startupRoot">Проверяем подключение / Checking connection</button>
         <span class="read-only-badge" id="readOnlyModeBadge" hidden data-i18n="hud.readOnlyBadge" title="Read-only mode (--read-only): zero terminal writes or mutations">🔒 READ-ONLY</span>
         <div class="hud-segmented-group demo-preset-switch" id="demoPresetSwitch" hidden role="group" aria-label="Demo fleet mode">
           <button type="button" class="hud-segment-btn active" id="btnPresetOpenRig" onclick="setDemoPreset('openrig')" data-i18n="preset.openrig">Флот (OpenRig)</button>
@@ -164,7 +164,7 @@
     <div class="kbd-help-popover" id="keyboardHelpPopover" hidden onclick="event.stopPropagation()"></div>
   </div>
 
-  <section id="startupRoot" class="startup-banner" aria-live="polite"><strong>Проверяем подключение / Checking connection</strong></section>
+  <section id="startupRoot" class="startup-banner startup-popover" role="region" aria-label="Connection status" aria-live="polite"><strong>Проверяем подключение / Checking connection</strong></section>
 
   <!-- SECONDARY WORKSPACE CONTROLS HOST (Folded into Tools menu on unified single-row bar) -->
   <header class="hud-header" id="hudHeader">
@@ -1263,11 +1263,18 @@
     }
     function updateStartupPresentation() {
       if (IS_OFFLINE_DEMO) return;
-      const stale = startupUi?.state.phase === 'stale';
       const layout = document.getElementById('mainLayout');
       if (layout) layout.inert = !startupTelemetryFresh;
       const badge = document.getElementById('liveConnectionBadge');
-      if (badge) { badge.textContent = td(stale ? 'startup.stale' : startupTelemetryFresh ? 'startup.bridgeReply' : startupUi?.state.phase === 'unavailable' ? 'startup.telemetryUnavailable' : startupUi?.state.phase === 'offline' ? 'startup.bridgeDown' : 'startup.checking'); badge.classList.toggle('offline', !startupTelemetryFresh); }
+      if (badge) {
+        const pill = typeof StartupView !== 'undefined' && typeof StartupView.formatStartupPill === 'function'
+          ? StartupView.formatStartupPill(startupUi?.state, { td, telemetryFresh: startupTelemetryFresh })
+          : { tone: startupTelemetryFresh ? 'live' : 'checking', label: td(startupTelemetryFresh ? 'startup.bridgeReply' : 'startup.checking'), title: td('startup.checking') };
+        badge.dataset.tone = pill.tone;
+        badge.title = pill.title;
+        badge.classList.toggle('offline', pill.tone !== 'live');
+        badge.innerHTML = `<span class="live-conn-dot" aria-hidden="true"></span><span class="live-conn-text">${escapeHtml(pill.label)}</span><span class="live-conn-caret" aria-hidden="true">▾</span>`;
+      }
       if (!startupUsageKnown || !startupTelemetryFresh) { const pill = document.getElementById('finopsPillText'); if (pill) pill.textContent = td('startup.state.unknown') + ' · CTX —'; }
       if (!startupTelemetryFresh || !AGENTS.length) { const triage = document.getElementById('triageBadge'); if (triage) { triage.textContent = td('startup.state.unknown'); triage.style.color = '#94a3b8'; triage.style.borderColor = '#334155'; } }
     }
@@ -1498,6 +1505,9 @@
       if (badge) {
         badge.textContent = td('demo.sandboxBadge');
         badge.classList.remove('offline');
+        badge.removeAttribute('aria-haspopup');
+        badge.removeAttribute('aria-expanded');
+        badge.disabled = true;
       }
       const sub = document.getElementById('lastSyncSubtitle');
       if (sub) sub.textContent = demoPreset === 'universal' ? td('preset.universalSub') : td('demo.sandboxSubtitle');
@@ -9575,7 +9585,7 @@
 
     function setDeckLang(lang, skipRerender = false) {
       deckLang = lang === 'en' ? 'en' : 'ru';
-      resilienceUi?.render(); startupUi?.render();
+      resilienceUi?.render(); startupUi?.render(); updateStartupPresentation();
       document.documentElement.lang = deckLang;
       try { localStorage.setItem('rigcommander_lang', deckLang); } catch {}
 
@@ -9924,10 +9934,16 @@
       updateRigPicker();
       if (!IS_OFFLINE_DEMO) {
         let storage = null; try { storage = sessionStorage; } catch {}
-        startupUi = StartupView.createStartupController({ root: document.getElementById('startupRoot'), td, origin: location.origin, storage,
+        startupUi = StartupView.createStartupController({
+          root: document.getElementById('startupRoot'),
+          trigger: document.getElementById('liveConnectionBadge'),
+          td, origin: location.origin, storage,
           autoCollapseDelayMs: 4000,
+          hoverExpandDelayMs: 5000,
           retry: async () => { telemetryConsecutiveFailures = 0; telemetrySseFailures = 0; await Promise.all([refreshTelemetryNow(true), resilienceUi?.refresh()]); restartTelemetryPolling(); },
-          recovery: () => resilienceUi?.openProbe() });
+          recovery: () => resilienceUi?.openProbe()
+        });
+        updateStartupPresentation();
       }
       const initialPreset = (() => {
         try {
