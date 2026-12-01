@@ -20,6 +20,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Live-First Startup Flow & Honest Lifecycle Separation:**
   - Replaced premature sample seeding on live entry with a 7-stage diagnostic startup strip (`Browser → Bridge → Daemon → Discovery → Registry → History → Recovery`), per-tab allowlisted metadata retention, and automatic 4-second collapse once live telemetry connects.
   - Separated `disconnected` / `detached` / `exited` / `recoverable` / `intentionallyStopped` seats from live panes (`hasLivePane: false`), displaying historical context as retained samples without triggering live critical alerts, and prioritizing live connected seats for default initial selection.
+- **Dark Cockpit Single-Row `48 px` Command Bar & Unified Exception Slot:**
+  - Consolidated the multi-bar top chrome (`~210 px`, 22+ competing controls) into a single `48 px` 3-zone Dark Cockpit bar (System Truth & Exceptions · Command Palette `⌘K` + Perceptual View Capsule · Safety & Tools Menu).
+  - Enforced pre-attentive color hygiene: eliminated false-red signals on the historical Shift Catch-Up counter, idle Auto-Consent `Stop Auto` button, and normal Guardrails state, reserving crimson strictly for active P0 HITL, active countdown/capped auto-consent, offline bridge, and tripped circuit breakers.
+  - Converted the permanent 7-stage startup banner into an anchored opaque slide-left drawer triggered by `[● Live · rigs/seats ▾]`, with a 4-second live hold, hover-to-pause, >5-second hover expansion to viewport height, and 3-second smooth slide-out with zero vertical layout shift on the graph.
+  - Routed partial rig outages (`rig_down`), control-plane queue hygiene, and tripped Circuit-Breaker alerts (`🛡️ TRIPPED` / `🛡️ СТОП-КРАН`) into a unified topbar Exception Slot, keeping a full-width outage bar strictly for `daemon_down`.
+- **Devin CLI Arrow-Navigated HITL Detection & Paced Tmux Delivery:**
+  - Extended live terminal HITL prompt parsing to recognize Devin CLI's unnumbered cursor-navigated permission dialogs (`❭ Allow / Yes, and allow all ... / Deny` + `↑↓ select · ←→ 1-2 scope · ↵ confirm · esc cancel`, wide and narrow wrapped panes) and `Requesting write/read/shell access` headers.
+  - Generated cursor-relative keystrokes (`Enter`, paced `Down Enter` / `Up Enter`, and drift-safe `Escape`), guarded `config.json` persistence with 2-click confirmation, and kept Auto-Consent conservative (escalating Devin CLI sandbox scope changes to human P0 HITL).
 - **Fleet Multi-Rig Picker, Unified Header Icons & Graph Polish:**
   - Replaced single-rig `<select>` with a checkbox-based **Multi-Rig Selector** (`All Rigs` / explicit subset / empty scope) using a native popover with keyboard navigation, outside-click preservation, and union filtering across Graph, Gantt, Wait Radar, and Inspector.
   - Relocated the floating bottom tool dock into compact unified inline header action icons with responsive Tools overflow.
@@ -28,7 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed & Verified
 - Updated PWA Service Worker cache version (`rigcommander-pwa-v3.14.4`) and aligned `network-first` static asset comments.
 - Trimmed `skills/rig-commander-mission-control/references/operator-runbook.md` within the 200-line progressive-disclosure budget.
-- Expanded automated test suite to **465 / 465 passing tests** (`npm test`) with `npm run audit:exposure` passing cleanly.
+- Expanded automated test suite to **469 / 469 passing tests** (`npm test`) with `npm run audit:exposure` passing cleanly.
 
 ---
 
