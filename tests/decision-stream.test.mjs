@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import * as RigDomain from '../openrig/assets/domain/index.js';
+import * as RigOntology from '../openrig/assets/ontology/index.js';
+import * as RadarView from '../openrig/assets/ui/radar-view.js';
 import { buildUnifiedDecisionStream } from '../openrig/assets/domain/decision-stream.js';
 import { renderDecisionStreamHtml } from '../openrig/assets/ui/radar-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
@@ -161,4 +166,49 @@ test('renderDecisionStreamHtml collapses quietly when empty and renders escaped 
     assert.match(populatedHtml, /focusFromRadar/);
     assert.doesNotMatch(populatedHtml, /<script>/, 'untrusted title must be HTML-escaped');
   }
+});
+
+test('openrig/index.html renderWaitRadarAndDecisions runs cleanly against real LIVE_QITEMS and LIVE_GANTT without ReferenceError', async () => {
+  const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const dom = new Map();
+  const makeEl = (id) => {
+    if (!dom.has(id)) {
+      dom.set(id, {
+        id, innerHTML: '', textContent: '', hidden: false, style: {}, dataset: {},
+        classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+        setAttribute() {}, getAttribute: () => null
+      });
+    }
+    return dom.get(id);
+  };
+  const sandbox = {
+    console,
+    location: { pathname: '/', search: '', protocol: 'http:', port: '7441', hostname: '127.0.0.1', origin: 'http://127.0.0.1:7441' },
+    navigator: { language: 'ru' },
+    localStorage: { getItem: () => null, setItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: {
+      addEventListener() {},
+      getElementById: (id) => makeEl(id),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      documentElement: { lang: 'ru', dataset: {} },
+      body: { classList: { toggle() {}, contains: () => false } }
+    },
+    addEventListener() {},
+    requestAnimationFrame() {},
+    setTimeout() {},
+    clearTimeout() {},
+    RadarView,
+    ...RigDomain,
+    ...RigOntology
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(script, sandbox);
+  sandbox.window.LIVE_GANTT = [{ id: 'qitem-qa-1', from: 'dev-check@rig', to: 'dev-owner@rig', state: 'done', slice: 's1', summary: 'QA pass', resolution: 'PASS', endAt: new Date().toISOString() }];
+  assert.doesNotThrow(() => vm.runInContext('renderWaitRadarAndDecisions()', sandbox));
+  assert.match(dom.get('decisionsListContainer').innerHTML, /id="decisionsStreamDrawer"/);
+  assert.match(dom.get('decisionsListContainer').innerHTML, /qitem-qa-1/);
 });

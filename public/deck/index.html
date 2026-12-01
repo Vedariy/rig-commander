@@ -2578,8 +2578,8 @@
         ? buildUnifiedDecisionStream({
             actionAudit: (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.actionRecords) || [],
             shiftEvents: window.LIVE_SHIFT_DECISIONS || [],
-            queueItems: QUEUE_ITEMS || [],
-            ganttItems: GANTT_ITEMS || [],
+            queueItems: LIVE_QITEMS || [],
+            ganttItems: window.LIVE_GANTT || [],
             evaluations: (window.LIVE_EVALUATOR_SUMMARY && window.LIVE_EVALUATOR_SUMMARY.latestByKey) || [],
             tsvDecisions: RECENT_DECISIONS || [],
             rigFilter: currentRigFilter,
@@ -4254,8 +4254,9 @@
         if (modalSeatId && !(tmuxStreamConnected && tmuxStreamSeat === modalSeatId)) fetchModalCapture();
         telemetryConsecutiveFailures = 0;
         updateStartupPresentation();
-      } catch {
+      } catch (err) {
         if (startupFetch.signal.aborted && startupFetch.controller.signal.reason !== 'timeout') return;
+        if (startupBridgeReplied) console.error('RigCommander telemetry render/parse error:', err);
         telemetryConsecutiveFailures += 1;
         startupTelemetryFresh = false;
         startupUi?.offline(startupBridgeReplied ? 'telemetryUnavailable' : 'bridgeDown');
