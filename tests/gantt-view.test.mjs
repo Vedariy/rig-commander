@@ -199,3 +199,22 @@ test('Offline Gantt fixture uses injected clock/fleet and localized summaries', 
   assert.notEqual(en[0].summary, ru[0].summary);
   assert.equal(model(en).allWindowSpans.length, 12);
 });
+
+test('Slice 7 Dark Cockpit Gantt calms completed spans/steps, uses cyan NOW line, and omits empty KPI legend', () => {
+  const m = model(), d = deps('en');
+  const timelineHtml = renderGantt(m, d);
+  assert.ok(timelineHtml.includes('data-span-state="done"'));
+  assert.ok(timelineHtml.includes('data-span-state="anomaly"'));
+  assert.ok(timelineHtml.includes('fill-opacity="0.46"'), 'completed normal spans must rest calmly at 0.46 opacity');
+  assert.ok(timelineHtml.includes('class="gantt-now-line"'));
+  assert.ok(!timelineHtml.includes('#ff2a6d'), 'NOW marker must not use P0 crimson #ff2a6d');
+
+  const seqHtml = renderGantt(m, { ...d, ganttMode: 'sequence', ganttFocusChain: 'slice:alpha' });
+  assert.ok(seqHtml.includes('data-step-state="done"'));
+  assert.ok(seqHtml.includes('data-step-state="anomaly"'));
+
+  const emptyKpi = renderGanttKpiStrip(model([]).kpis, d);
+  assert.ok(!emptyKpi.includes('gantt-kpi-legend'), 'empty KPI strip should hide static legend');
+  const nonEmptyKpi = renderGanttKpiStrip(m.kpis, d);
+  assert.ok(nonEmptyKpi.includes('gantt-kpi-legend'));
+});

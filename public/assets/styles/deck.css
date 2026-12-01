@@ -1817,8 +1817,8 @@
       gap: 8px;
       flex-wrap: wrap;
       padding: 5px 9px;
-      background: rgba(8, 14, 28, 0.86);
-      border: 1px solid rgba(56, 189, 248, 0.16);
+      background: rgba(7, 13, 25, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.14);
       border-radius: 7px;
       font-family: var(--font-mono);
       font-size: 10px;
@@ -1837,17 +1837,17 @@
     }
     .gantt-ratio-track {
       width: 72px;
-      height: 6px;
+      height: 5px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.2);
+      background: rgba(148, 163, 184, 0.16);
       overflow: hidden;
       display: inline-flex;
     }
-    .gantt-ratio-wait { background: #f59e0b; height: 100%; }
-    .gantt-ratio-work { background: #00ff9d; height: 100%; }
+    .gantt-ratio-wait { background: rgba(245, 158, 11, 0.72); height: 100%; }
+    .gantt-ratio-work { background: rgba(56, 189, 248, 0.78); height: 100%; }
     .gantt-bottleneck-btn {
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.42);
       color: #fde68a;
       font-family: var(--font-mono);
       font-size: 10px;
@@ -1862,7 +1862,7 @@
       white-space: nowrap;
     }
     .gantt-bottleneck-btn:hover {
-      background: rgba(245, 158, 11, 0.28);
+      background: rgba(245, 158, 11, 0.24);
       border-color: #fbbf24;
       color: #fff;
     }
@@ -1870,9 +1870,10 @@
       display: inline-flex;
       gap: 9px;
       align-items: center;
-      color: #94a3b8;
+      color: #64748b;
       font-size: 9.5px;
       flex-wrap: wrap;
+      opacity: 0.85;
     }
     .gantt-kpi-legend i {
       display: inline-block;
@@ -1887,12 +1888,16 @@
       min-height: 0;
       overflow: auto;
       position: relative;
-      border: 1px solid rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(148, 163, 184, 0.12);
       border-radius: 7px;
       background: rgba(4, 9, 20, 0.65);
     }
     .gantt-body svg { display: block; }
     .gantt-body .g-chain { cursor: pointer; transition: opacity 0.15s ease; }
+    .gantt-body .g-chain[data-span-state="done"]:hover .g-work-bar,
+    .gantt-body .g-chain[data-span-state="done"].is-selected .g-work-bar {
+      fill-opacity: 0.88 !important;
+    }
     .gantt-body .g-chain.is-selected rect { stroke: #fff !important; stroke-width: 2 !important; }
     .gantt-empty { font-family: var(--font-mono); font-size: 12px; color: #64748b; padding: 30px 10px; text-align: center; }
 
@@ -1903,11 +1908,11 @@
       pointer-events: none;
       display: none;
       max-width: 330px;
-      background: rgba(6, 12, 26, 0.97);
-      border: 1px solid rgba(0, 240, 255, 0.48);
+      background: rgba(6, 12, 24, 0.97);
+      border: 1px solid rgba(56, 189, 248, 0.36);
       border-radius: 8px;
       padding: 8px 10px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), 0 0 14px rgba(0, 240, 255, 0.18);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
       font-family: var(--font-mono);
       font-size: 10.5px;
       color: #e2e8f0;
@@ -1920,9 +1925,9 @@
     .gantt-span-detail {
       display: none;
       flex: 0 0 auto;
-      background: linear-gradient(90deg, rgba(14, 24, 46, 0.96), rgba(8, 15, 30, 0.96));
-      border: 1px solid rgba(0, 240, 255, 0.34);
-      border-left: 3px solid var(--span-color, var(--cyan));
+      background: rgba(9, 16, 30, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-left: 3px solid var(--span-color, #38bdf8);
       border-radius: 7px;
       padding: 7px 10px;
       font-family: var(--font-mono);
@@ -1971,9 +1976,9 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      background: rgba(12, 20, 38, 0.9);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      color: #cbd5e1;
+      background: rgba(10, 17, 32, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #94a3b8;
       font-family: var(--font-mono);
       font-size: 10px;
       font-weight: 700;
@@ -1983,14 +1988,13 @@
       transition: all 0.15s ease;
     }
     .gantt-seq-pill:hover {
-      border-color: var(--cyan);
-      color: #fff;
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e2e8f0;
     }
     .gantt-seq-pill.active {
-      background: rgba(0, 240, 255, 0.16);
-      border-color: var(--cyan);
-      color: #fff;
-      box-shadow: 0 0 10px rgba(0, 240, 255, 0.22);
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #f8fafc;
     }
     .gantt-seq-meta {
       display: flex;
@@ -2002,13 +2006,16 @@
       font-size: 10px;
       color: #94a3b8;
       padding: 4px 8px;
-      background: rgba(15, 23, 42, 0.58);
+      background: rgba(10, 17, 32, 0.62);
       border-radius: 6px;
       border: 1px solid rgba(148, 163, 184, 0.14);
     }
-    .gantt-seq-step { cursor: pointer; }
-    .gantt-seq-step:hover .seq-step-bg { fill: rgba(56, 189, 248, 0.09); }
-    .gantt-seq-step.is-selected .seq-step-bg { fill: rgba(0, 240, 255, 0.13); stroke: rgba(0, 240, 255, 0.55); stroke-width: 1; }
+    .gantt-seq-step { cursor: pointer; transition: opacity 0.15s ease; }
+    .gantt-seq-step[data-step-state="done"] { opacity: 0.78; }
+    .gantt-seq-step[data-step-state="done"]:hover,
+    .gantt-seq-step[data-step-state="done"].is-selected { opacity: 1; }
+    .gantt-seq-step:hover .seq-step-bg { fill: rgba(56, 189, 248, 0.08); }
+    .gantt-seq-step.is-selected .seq-step-bg { fill: rgba(56, 189, 248, 0.12); stroke: rgba(56, 189, 248, 0.45); stroke-width: 1; }
 
     .wait-group-badge {
       display: inline-flex;
@@ -3118,19 +3125,71 @@
       position: absolute;
       top: 12px;
       left: 12px;
-      width: 340px;
+      width: 348px;
       max-width: calc(100% - 24px);
-      max-height: min(300px, calc(100% - 24px));
+      max-height: min(320px, calc(100% - 24px));
       overflow-y: auto;
-      background: rgba(3, 8, 20, 0.96);
-      border: 1px solid var(--cyan);
-      border-left: 4px solid var(--emerald);
+      background: rgba(6, 12, 24, 0.97);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-left: 3px solid rgba(56, 189, 248, 0.65);
       border-radius: 9px;
-      padding: 11px 13px;
+      padding: 10px 12px;
       z-index: 60;
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.88), 0 0 20px rgba(0, 240, 255, 0.28);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
       backdrop-filter: blur(10px);
       display: none;
+    }
+    .xray-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #f8fafc;
+      gap: 8px;
+    }
+    .xray-subhead {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #94a3b8;
+      margin-top: 3px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .xray-close-btn {
+      padding: 1px 6px;
+      font-size: 10px;
+      border-color: rgba(148, 163, 184, 0.28);
+      color: #94a3b8;
+    }
+    .xray-env-card {
+      padding: 8px 10px;
+      margin-top: 7px;
+      border-left-width: 3px;
+      border-left-style: solid;
+      transition: opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .xray-env-card.is-done {
+      background: rgba(10, 17, 32, 0.56);
+      border-color: rgba(148, 163, 184, 0.16);
+      opacity: 0.82;
+    }
+    .xray-env-card.is-done:hover {
+      opacity: 1;
+      background: rgba(15, 23, 42, 0.82);
+    }
+    .xray-env-card.is-live {
+      background: rgba(8, 22, 34, 0.86);
+      border-color: rgba(52, 211, 153, 0.24);
+    }
+    .xray-env-card.is-blocked {
+      background: rgba(28, 18, 12, 0.72);
+      border-color: rgba(251, 146, 60, 0.26);
     }
 
     .edge-group {

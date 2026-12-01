@@ -1190,10 +1190,14 @@ export function renderEdgeXray(edge, {
   });
 
   const stateColor = (st, live) =>
-    live || st === 'in-progress' ? '#00ff9d' :
+    live || st === 'in-progress' ? '#34d399' :
     st === 'canceled' ? '#fda4af' :
     st === 'blocked' ? '#fb923c' :
-    st === 'pending' ? '#fbbf24' : '#7dd3fc';
+    st === 'pending' ? '#fbbf24' : '#64748b';
+
+  const cardStateClass = (st, live) =>
+    live || st === 'in-progress' ? 'is-live' :
+    (st === 'blocked' || st === 'pending' || st === 'canceled') ? 'is-blocked' : 'is-done';
 
   const cardsHtml = envelopes.map(env => {
     const lead = env.lead;
@@ -1203,6 +1207,8 @@ export function renderEdgeXray(edge, {
     const leadAge = ageLabel(lead.updatedAt || lead.createdAt);
     const leadShortId = String(lead.id || '').slice(-8);
     const leadSummary = lead.summary || td('xray.emptySummary', { id: leadShortId || '—' });
+    const cardState = cardStateClass(lead.state, env.hasLive);
+    const isQuietDone = cardState === 'is-done';
 
     const timelineHtml = isExpanded ? `
       <div class="env-history-timeline">
@@ -1229,41 +1235,44 @@ export function renderEdgeXray(edge, {
     ` : '';
 
     return `
-      <div class="insp-stat" style="padding:8px 10px; margin-top:7px; border-left:3px solid ${stateColor(lead.state, env.hasLive)};${hasHistory ? ' cursor:pointer;' : ''}"${hasHistory ? ` data-env-key="${escapeHtml(env.key)}" onclick="event.stopPropagation(); toggleXrayEnvelope(this.getAttribute('data-env-key'))" title="${escapeHtml(td('xray.historyHint'))}"` : ''}>
+      <div class="insp-stat xray-env-card ${cardState}" data-xray-state="${cardState}" style="border-left-color:${stateColor(lead.state, env.hasLive)};${hasHistory ? ' cursor:pointer;' : ''}"${hasHistory ? ` data-env-key="${escapeHtml(env.key)}" onclick="event.stopPropagation(); toggleXrayEnvelope(this.getAttribute('data-env-key'))" title="${escapeHtml(td('xray.historyHint'))}"` : ''}>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-family:var(--font-mono); font-size:10.5px; font-weight:700; flex-wrap:wrap;">
-          <span style="color:var(--cyan);">${escapeHtml(shortSeat(lead.from))} ▶ ${escapeHtml(shortSeat(lead.to))}</span>
+          <span style="color:${isQuietDone ? '#cbd5e1' : '#7dd3fc'};">${escapeHtml(shortSeat(lead.from))} ▶ ${escapeHtml(shortSeat(lead.to))}</span>
           <span style="display:flex; align-items:center; gap:5px;">
-            <span style="color:${stateColor(lead.state, env.hasLive)};">${env.hasLive ? '🟢 ' : ''}${escapeHtml(lead.state)}</span>
+            <span style="color:${stateColor(lead.state, env.hasLive)};">${env.hasLive ? '● ' : ''}${escapeHtml(lead.state)}</span>
             ${leadTs ? `<span style="color:#94a3b8; font-weight:500;">${escapeHtml(leadTs)}${leadAge ? ` · ${escapeHtml(leadAge)}` : ''}</span>` : ''}
           </span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap;">
-          <span style="font-family:var(--font-mono); font-size:10.5px; color:#fcd34d;">
+          <span style="font-family:var(--font-mono); font-size:10.5px; color:${isQuietDone ? '#94a3b8' : '#fde68a'};">
             ${env.slice ? `🏷️ ${escapeHtml(env.slice)}` : `📨 #${escapeHtml(leadShortId || 'qitem')}`}
           </span>
           <span style="display:flex; align-items:center; gap:5px;">
             ${hasHistory ? `<span class="env-history-toggle ${isExpanded ? 'open' : ''}">📜 ${td('xray.eventsCount', { n: env.events.length })} ${isExpanded ? '▴' : '▾'}</span>` : ''}
-            ${lead.id ? `<button type="button" class="env-copy-btn" style="border-color:rgba(56,189,248,0.48); color:#7dd3fc;" title="${escapeHtml(td('ctx.openTip'))}" data-qid="${escapeHtml(lead.id)}" onclick="event.stopPropagation(); openQueueItemContext(this.getAttribute('data-qid'))">${escapeHtml(td('ctx.openBtn'))}</button>` : ''}
+            ${lead.id ? `<button type="button" class="env-copy-btn" style="border-color:rgba(56,189,248,0.34); color:#7dd3fc;" title="${escapeHtml(td('ctx.openTip'))}" data-qid="${escapeHtml(lead.id)}" onclick="event.stopPropagation(); openQueueItemContext(this.getAttribute('data-qid'))">${escapeHtml(td('ctx.openBtn'))}</button>` : ''}
             ${lead.id ? `<button type="button" class="env-copy-btn" title="rig queue show ${escapeHtml(lead.id)} --full" data-cmd="${escapeHtml('rig queue show ' + lead.id + ' --full')}" onclick="event.stopPropagation(); copyCmd(this.getAttribute('data-cmd'))">${CMD_COPY_LABEL_HTML}</button>` : ''}
           </span>
         </div>
         ${renderContextBadgesHtml(lead)}
-        <div style="font-size:11.5px; color:#cbd5e1; line-height:1.38; margin-top:4px;">${escapeHtml(leadSummary).slice(0, 320)}</div>
+        <div style="font-size:11.5px; color:${isQuietDone ? '#94a3b8' : '#cbd5e1'}; line-height:1.38; margin-top:4px;">${escapeHtml(leadSummary).slice(0, 320)}</div>
         ${timelineHtml}
       </div>
     `;
   }).join('');
 
+  const hasAnyLive = Boolean(edge.liveActive) || envelopes.some(e => e.hasLive);
   return `
-    <div style="display:flex; justify-content:space-between; align-items:center; font-family:var(--font-mono); font-size:12px; font-weight:800; color:#fff; gap:8px;">
-      <span>${td('xray.title')}</span>
+    <div class="xray-head">
+      <span class="xray-head-title">${td('xray.title')}</span>
       <span style="display:flex; align-items:center; gap:6px;">
         <button type="button" class="widget-hint" data-hint-key="hint.xray" aria-label="Info">?</button>
-        <button class="action-pill" onclick="closeEdgeXray()">✕</button>
+        <button type="button" class="action-pill xray-close-btn" onclick="closeEdgeXray()">✕</button>
       </span>
     </div>
-    <div style="font-family:var(--font-mono); font-size:11px; color:#94a3b8; margin-top:3px;">
-      ${escapeHtml(shortSeat(edge.from))} ⇄ ${escapeHtml(shortSeat(edge.to))} • ${td('xray.totalCalls')} <b style="color:#00ff9d">${edge.calls || 0}</b>
+    <div class="xray-subhead">
+      <span>${escapeHtml(shortSeat(edge.from))} ⇄ ${escapeHtml(shortSeat(edge.to))}</span>
+      <span style="color:#64748b;">•</span>
+      <span>${td('xray.totalCalls')} <b style="color:${hasAnyLive ? '#6ee7b7' : '#e2e8f0'}">${edge.calls || 0}</b></span>
     </div>
     ${envelopes.length ? cardsHtml : `<div style="font-size:11.5px; color:#94a3b8; margin-top:6px;">${td('xray.noHistory')}</div>`}
   `;

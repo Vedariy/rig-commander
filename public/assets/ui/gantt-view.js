@@ -51,7 +51,7 @@ export function applyGanttFocus(doc, { ganttHoverChain, ganttFocusChain }) {
   });
   body.querySelectorAll('.g-handoff-link').forEach(p => {
     const isMatch = active && p.getAttribute('data-chain') === active;
-    p.style.opacity = active ? (isMatch ? '0.92' : '0.06') : '0.24';
+    p.style.opacity = active ? (isMatch ? '0.92' : '0.06') : '0.14';
   });
 }
 
@@ -106,10 +106,10 @@ export function renderGanttSpanDetail(sp, {
         <button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-chain="${escapeHtml(sp.chain)}" onclick="setGanttFocus(ganttFocusChain === this.getAttribute('data-chain') ? null : this.getAttribute('data-chain'))">${escapeHtml(isFocused ? td('gantt.spanClearChain') : td('gantt.spanFocusChain'))}</button>
         ${hasSeat ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-seat="${escapeHtml(sp.to)}" onclick="focusSeatDiagnosis(this.getAttribute('data-seat'))">${escapeHtml(td('gantt.spanFocusSeat'))}</button>` : ''}
         ${hasSeat ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-seat="${escapeHtml(sp.to)}" onclick="openTerminalModal(this.getAttribute('data-seat'))">${escapeHtml(td('gantt.spanScreen'))}</button>` : ''}
-        <button type="button" class="action-pill" style="padding:2px 7px; font-size:10px; border-color:rgba(168,85,247,0.48); color:#e9d5ff;" data-slice="${escapeHtml(sp.slice || sp.chain)}" onclick="runAiEvaluation('slice', this.getAttribute('data-slice'), 'system2')">${escapeHtml(td('eval.ganttAnalyzeS2'))}</button>
-        ${sp.id ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px; border-color:rgba(56,189,248,0.48); color:#7dd3fc;" data-qid="${escapeHtml(sp.id)}" title="${escapeHtml(td('ctx.openTip'))}" onclick="openQueueItemContext(this.getAttribute('data-qid'))">${escapeHtml(td('ctx.openBtn'))}</button>` : ''}
+        <button type="button" class="action-pill" style="padding:2px 7px; font-size:10px; border-color:rgba(168,85,247,0.32); color:#d8b4fe;" data-slice="${escapeHtml(sp.slice || sp.chain)}" onclick="runAiEvaluation('slice', this.getAttribute('data-slice'), 'system2')">${escapeHtml(td('eval.ganttAnalyzeS2'))}</button>
+        ${sp.id ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px; border-color:rgba(56,189,248,0.36); color:#7dd3fc;" data-qid="${escapeHtml(sp.id)}" title="${escapeHtml(td('ctx.openTip'))}" onclick="openQueueItemContext(this.getAttribute('data-qid'))">${escapeHtml(td('ctx.openBtn'))}</button>` : ''}
         ${showCmd ? `<button type="button" class="env-copy-btn" data-cmd="${escapeHtml(showCmd)}" title="${escapeHtml(showCmd)}" onclick="copyCmd(this.getAttribute('data-cmd'))">${CMD_COPY_LABEL_HTML}</button>` : ''}
-        <button type="button" class="action-pill" style="padding:2px 6px; font-size:10px; border-color:rgba(148,163,184,0.3); color:#94a3b8;" onclick="selectGanttSpan(null)">✕</button>
+        <button type="button" class="action-pill" style="padding:2px 6px; font-size:10px; border-color:rgba(148,163,184,0.24); color:#94a3b8;" onclick="selectGanttSpan(null)">✕</button>
       </div>
     </div>
     ${renderContextBadgesHtml(sp)}
@@ -129,22 +129,28 @@ export function renderGanttKpiStrip(kpis, { deckLang, td, escapeHtml, shortSeat 
     ? `<span style="color:#fb923c; font-weight:700;">🪃 ${escapeHtml(td('gantt.kpiBounces'))} <b>${kpis.qaBounceCount}</b></span>`
     : '';
 
+  const waitColor = kpis.waitPct >= 35 ? '#fbbf24' : '#94a3b8';
+  const workColor = kpis.visibleSpans > 0 ? '#7dd3fc' : '#64748b';
+  const legendHtml = kpis.visibleSpans > 0 ? `
+    <span class="gantt-kpi-legend">
+      <span><i style="background:repeating-linear-gradient(45deg, rgba(148,163,184,0.5) 0 3px, transparent 3px 6px); border:1px solid rgba(148,163,184,0.45);"></i>${escapeHtml(td('gantt.legWait'))}</span>
+      <span><i style="background:rgba(56,189,248,0.82);"></i>${escapeHtml(td('gantt.legWork'))}</span>
+      <span><i style="background:transparent; border:1.5px solid #f59e0b;"></i>${escapeHtml(td('gantt.legLong'))}</span>
+    </span>
+  ` : '';
+
   return `
     <div class="gantt-kpi-left">
       <span>${escapeHtml(td('gantt.kpiTasks'))} <b>${kpis.visibleSpans}</b> <span style="color:#64748b;">(${kpis.chainCount})</span></span>
       <span class="gantt-ratio-wrap" title="${escapeHtml(`${td('gantt.kpiWait')} ${dur(kpis.totalWaitMs)} / ${td('gantt.kpiWork')} ${dur(kpis.totalWorkMs)}`)}">
-        <span style="color:#fbbf24;">⏳ ${kpis.waitPct}%</span>
+        <span style="color:${waitColor};">⏳ ${kpis.waitPct}%</span>
         <span class="gantt-ratio-track"><span class="gantt-ratio-wait" style="width:${kpis.waitPct}%"></span><span class="gantt-ratio-work" style="width:${kpis.workPct}%"></span></span>
-        <span style="color:#6ee7b7;">⚡ ${kpis.workPct}%</span>
+        <span style="color:${workColor};">⚡ ${kpis.workPct}%</span>
       </span>
       ${topBtn}
       ${bounceBadge}
     </div>
-    <span class="gantt-kpi-legend">
-      <span><i style="background:repeating-linear-gradient(45deg, rgba(148,163,184,0.55) 0 3px, transparent 3px 6px); border:1px solid rgba(148,163,184,0.6);"></i>${escapeHtml(td('gantt.legWait'))}</span>
-      <span><i style="background:#38bdf8;"></i>${escapeHtml(td('gantt.legWork'))}</span>
-      <span><i style="background:transparent; border:2px solid #f59e0b;"></i>${escapeHtml(td('gantt.legLong'))}</span>
-    </span>
+    ${legendHtml}
   `;
 }
 
@@ -190,9 +196,9 @@ export function renderHandoffSequenceView(allWindowSpans, {
     const label = ((ag && ag.icon) ? `${ag.icon} ` : '') + (title.length > 20 ? title.slice(0, 19) + '…' : title);
     const boxW = Math.min(168, Math.max(96, label.length * 7.2 + 18));
     headerSvg += `
-      <line x1="${cx}" y1="${HEAD_H - 6}" x2="${cx}" y2="${H - 8}" stroke="rgba(148,163,184,0.2)" stroke-dasharray="4 4" />
-      <rect x="${cx - boxW / 2}" y="6" width="${boxW}" height="28" rx="6" fill="rgba(14,23,42,0.95)" stroke="${seatId === selectedAgentId ? '#00f0ff' : 'rgba(56,189,248,0.38)'}" stroke-width="1.2" />
-      <text x="${cx}" y="24" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="700" font-family="var(--font-mono)">${escapeHtml(label)}</text>
+      <line x1="${cx}" y1="${HEAD_H - 6}" x2="${cx}" y2="${H - 8}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="4 4" />
+      <rect x="${cx - boxW / 2}" y="6" width="${boxW}" height="28" rx="6" fill="rgba(10,17,32,0.94)" stroke="${seatId === selectedAgentId ? '#38bdf8' : 'rgba(148,163,184,0.28)'}" stroke-width="1.2" />
+      <text x="${cx}" y="24" text-anchor="middle" fill="${seatId === selectedAgentId ? '#f8fafc' : '#cbd5e1'}" font-size="10.5" font-weight="700" font-family="var(--font-mono)">${escapeHtml(label)}</text>
     `;
   });
 
@@ -204,15 +210,17 @@ export function renderHandoffSequenceView(allWindowSpans, {
     const x2 = colX(st.toIdx);
     const isSelf = st.fromIdx === st.toIdx;
     const isSel = ganttSelectedSpanId === st.id;
-    const strokeCol = st.isBounceBack ? '#fb923c' : (st.isOpen ? '#00ff9d' : seq.activeColor);
+    const stepState = st.isBounceBack || st.isLongWait ? 'anomaly' : (st.isOpen ? 'open' : 'done');
+    const strokeCol = st.isBounceBack ? '#fb923c' : (st.isOpen ? '#00ff9d' : (stepState === 'done' ? '#64748b' : seq.activeColor));
+    const strokeOp = stepState === 'done' ? '0.68' : '0.96';
     const markerId = st.isBounceBack ? 'seqArrWarn' : (st.isOpen ? 'seqArrLive' : 'seqArrCyan');
 
     let arrowSvg = '';
     if (isSelf) {
-      arrowSvg = `<path d="M ${x1} ${yArrow - 6} C ${x1 + 48} ${yArrow - 6}, ${x1 + 48} ${yArrow + 12}, ${x1 + 4} ${yArrow + 12}" fill="none" stroke="${strokeCol}" stroke-width="2" marker-end="url(#${markerId})" />`;
+      arrowSvg = `<path d="M ${x1} ${yArrow - 6} C ${x1 + 48} ${yArrow - 6}, ${x1 + 48} ${yArrow + 12}, ${x1 + 4} ${yArrow + 12}" fill="none" stroke="${strokeCol}" stroke-opacity="${strokeOp}" stroke-width="${stepState === 'done' ? 1.6 : 2}" marker-end="url(#${markerId})" />`;
     } else {
       const dir = x2 > x1 ? 1 : -1;
-      arrowSvg = `<line x1="${x1 + dir * 4}" y1="${yArrow}" x2="${x2 - dir * 8}" y2="${yArrow}" stroke="${strokeCol}" stroke-width="${st.isBounceBack ? 2.4 : 2}" ${st.isBounceBack ? 'stroke-dasharray="6 4"' : ''} marker-end="url(#${markerId})" />`;
+      arrowSvg = `<line x1="${x1 + dir * 4}" y1="${yArrow}" x2="${x2 - dir * 8}" y2="${yArrow}" stroke="${strokeCol}" stroke-opacity="${strokeOp}" stroke-width="${st.isBounceBack ? 2.4 : (stepState === 'done' ? 1.6 : 2)}" ${st.isBounceBack ? 'stroke-dasharray="6 4"' : ''} marker-end="url(#${markerId})" />`;
     }
 
     const midX = isSelf ? (x1 + 56) : (x1 + x2) / 2;
@@ -231,17 +239,17 @@ export function renderHandoffSequenceView(allWindowSpans, {
     const pillX = Math.max(12, Math.min(W - pillW - 12, midX - pillW / 2));
 
     stepsSvg += `
-      <g class="gantt-seq-step ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(st.id)}" data-chain="${escapeHtml(st.chain)}" data-seat="${escapeHtml(st.to)}"
+      <g class="gantt-seq-step ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(st.id)}" data-step-state="${stepState}" data-chain="${escapeHtml(st.chain)}" data-seat="${escapeHtml(st.to)}"
          onmouseenter="ganttHover(this.getAttribute('data-chain'), this.getAttribute('data-span-id'), event)"
          onmousemove="ganttMoveTip(event)"
          onmouseleave="ganttHover(null, '')"
          onclick="selectGanttSpan(this.getAttribute('data-span-id')); if (this.getAttribute('data-seat') && AGENTS.some(a => a.id === this.getAttribute('data-seat'))) selectAgent(this.getAttribute('data-seat'));">
-        <rect class="seq-step-bg" x="6" y="${yTop + 2}" width="${W - 12}" height="${STEP_H - 4}" rx="6" fill="${idx % 2 === 0 ? 'rgba(15,23,42,0.34)' : 'transparent'}" />
-        <circle cx="${x1}" cy="${yArrow}" r="3.5" fill="${strokeCol}" />
+        <rect class="seq-step-bg" x="6" y="${yTop + 2}" width="${W - 12}" height="${STEP_H - 4}" rx="6" fill="${idx % 2 === 0 ? 'rgba(15,23,42,0.26)' : 'transparent'}" />
+        <circle cx="${x1}" cy="${yArrow}" r="${stepState === 'done' ? '2.8' : '3.5'}" fill="${strokeCol}" fill-opacity="${strokeOp}" />
         ${arrowSvg}
-        <rect x="${pillX}" y="${yTop + 5}" width="${pillW}" height="17" rx="4" fill="rgba(6,12,26,0.95)" stroke="${st.isLongWait || st.isBounceBack ? '#f59e0b' : 'rgba(148,163,184,0.32)'}" stroke-width="1" />
-        <text x="${pillX + pillW / 2}" y="${yTop + 16.5}" text-anchor="middle" fill="${st.isBounceBack ? '#fdba74' : (st.isLongWait ? '#fde68a' : '#e2e8f0')}" font-size="9.5" font-weight="700" font-family="var(--font-mono)">${escapeHtml(metaLine)}</text>
-        <text x="${Math.max(16, Math.min(W - 16, midX))}" y="${yTop + 39}" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="var(--font-sans)">${escapeHtml(sumClip)}${String(st.summary || '').length > 74 ? '…' : ''}</text>
+        <rect x="${pillX}" y="${yTop + 5}" width="${pillW}" height="17" rx="4" fill="rgba(6,12,24,0.95)" stroke="${st.isLongWait || st.isBounceBack ? 'rgba(245,158,11,0.72)' : (st.isOpen ? 'rgba(52,211,153,0.45)' : 'rgba(148,163,184,0.22)')}" stroke-width="1" />
+        <text x="${pillX + pillW / 2}" y="${yTop + 16.5}" text-anchor="middle" fill="${st.isBounceBack ? '#fdba74' : (st.isLongWait ? '#fde68a' : (st.isOpen ? '#e2e8f0' : '#cbd5e1'))}" font-size="9.5" font-weight="700" font-family="var(--font-mono)">${escapeHtml(metaLine)}</text>
+        <text x="${Math.max(16, Math.min(W - 16, midX))}" y="${yTop + 39}" text-anchor="middle" fill="${stepState === 'done' ? '#8596ad' : '#94a3b8'}" font-size="10.5" font-family="var(--font-sans)">${escapeHtml(sumClip)}${String(st.summary || '').length > 74 ? '…' : ''}</text>
       </g>
     `;
   });
@@ -367,12 +375,16 @@ export function renderGantt(model, deps) {
       const xk1 = Math.max(xOf(sp.endT), xw1 + 3);
       spanCoordsById.set(sp.id, { xStart: xw0, xEnd: xk1, yMid: barY + BAR / 2, sp });
 
+      const spanState = sp.isBounceBack || sp.isLongWait ? 'anomaly' : (sp.isOpen ? 'open' : 'done');
+      const isCalmDone = spanState === 'done';
       let g = '';
       if (xw1 - xw0 >= 1.5) {
-        g += `<rect x="${xw0}" y="${barY + 3}" width="${Math.max(2, xw1 - xw0)}" height="${BAR - 6}" rx="2" fill="url(#ganttWaitHatch)" stroke="${sp.isLongWait ? '#f59e0b' : 'rgba(148,163,184,0.35)'}" stroke-width="${sp.isLongWait ? '1.8' : '1'}" />`;
+        g += `<rect x="${xw0}" y="${barY + 3}" width="${Math.max(2, xw1 - xw0)}" height="${BAR - 6}" rx="2" fill="url(#ganttWaitHatch)" stroke="${sp.isLongWait ? '#f59e0b' : 'rgba(148,163,184,0.28)'}" stroke-width="${sp.isLongWait ? '1.8' : '1'}" />`;
       }
       if (sp.workMs > 0 || !sp.isOpen || Number.isFinite(sp.claimed)) {
-        g += `<rect x="${xw1}" y="${barY}" width="${Math.max(3, xk1 - xw1)}" height="${BAR}" rx="3.5" fill="${sp.color}" fill-opacity="${sp.isOpen ? 0.96 : 0.84}" stroke="${sp.isBounceBack ? '#fb923c' : (sp.isLongWait ? '#f59e0b' : '#060e1e')}" stroke-width="${sp.isBounceBack || sp.isLongWait ? '1.8' : '1'}" />`;
+        const barOpacity = sp.isOpen ? 0.94 : (spanState === 'anomaly' ? 0.86 : 0.46);
+        const barStroke = sp.isBounceBack ? '#fb923c' : (sp.isLongWait ? '#f59e0b' : (isCalmDone ? 'rgba(148,163,184,0.24)' : '#060e1e'));
+        g += `<rect class="g-work-bar" x="${xw1}" y="${barY}" width="${Math.max(3, xk1 - xw1)}" height="${BAR}" rx="3.5" fill="${sp.color}" fill-opacity="${barOpacity}" stroke="${barStroke}" stroke-width="${sp.isBounceBack || sp.isLongWait ? '1.8' : '1'}" />`;
         if (sp.isOpen) {
           g += `<rect x="${xk1 - 3}" y="${barY}" width="3" height="${BAR}" fill="#fff" fill-opacity="0.88"><animate attributeName="fill-opacity" values="0.9;0.2;0.9" dur="1.6s" repeatCount="indefinite"/></rect>`;
         }
@@ -385,7 +397,7 @@ export function renderGantt(model, deps) {
       if (barW > 46 && innerLabel) {
         const maxChars = Math.floor((barW - 8) / 6.2);
         const txt = innerLabel.length > maxChars ? innerLabel.slice(0, Math.max(1, maxChars - 1)) + '…' : innerLabel;
-        g += `<text x="${xw1 + 5}" y="${barY + BAR / 2 + 3.5}" fill="#060e1e" font-size="9.5" font-weight="800" font-family="var(--font-mono)" pointer-events="none">${escapeHtml(txt)}</text>`;
+        g += `<text x="${xw1 + 5}" y="${barY + BAR / 2 + 3.5}" fill="${isCalmDone ? '#e2e8f0' : '#060e1e'}" font-size="9.5" font-weight="${isCalmDone ? 700 : 800}" font-family="var(--font-mono)" pointer-events="none">${escapeHtml(txt)}</text>`;
       }
       if (sp.isBounceBack && barW <= 46) {
         g += `<text x="${xk1 + 2}" y="${barY + BAR / 2 + 3.5}" font-size="10" pointer-events="none">🪃</text>`;
@@ -393,7 +405,7 @@ export function renderGantt(model, deps) {
 
       g += `<rect x="${xw0}" y="${barY - 2}" width="${Math.max(8, xk1 - xw0)}" height="${BAR + 4}" fill="transparent" />`;
       const isSel = ganttSelectedSpanId === sp.id;
-      chainsSvg += `<g class="g-chain ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(sp.id)}" data-chain="${escapeHtml(sp.chain)}" data-seat="${escapeHtml(sp.to)}" onmouseenter="ganttHover(this.getAttribute('data-chain'), this.getAttribute('data-span-id'), event)" onmousemove="ganttMoveTip(event)" onmouseleave="ganttHover(null, '')" onclick="ganttClick(this, event)">${g}</g>`;
+      chainsSvg += `<g class="g-chain ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(sp.id)}" data-span-state="${spanState}" data-chain="${escapeHtml(sp.chain)}" data-seat="${escapeHtml(sp.to)}" onmouseenter="ganttHover(this.getAttribute('data-chain'), this.getAttribute('data-span-id'), event)" onmousemove="ganttMoveTip(event)" onmouseleave="ganttHover(null, '')" onclick="ganttClick(this, event)">${g}</g>`;
     }
   });
 
@@ -415,7 +427,7 @@ export function renderGantt(model, deps) {
         const ay = a.yMid;
         const bx = b.xStart;
         const by = b.yMid;
-        handoffsSvg += `<path class="g-handoff-link" data-chain="${escapeHtml(chain)}" d="M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${(ax + 12).toFixed(1)} ${ay.toFixed(1)}, ${(bx - 12).toFixed(1)} ${by.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}" fill="none" stroke="${list[i].color}" stroke-width="1.3" opacity="0.24" marker-end="url(#ganttArrow)" pointer-events="none" />`;
+        handoffsSvg += `<path class="g-handoff-link" data-chain="${escapeHtml(chain)}" d="M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${(ax + 12).toFixed(1)} ${ay.toFixed(1)}, ${(bx - 12).toFixed(1)} ${by.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}" fill="none" stroke="${list[i].color}" stroke-width="1.2" opacity="0.14" marker-end="url(#ganttArrow)" pointer-events="none" />`;
       }
     }
   }
@@ -424,20 +436,20 @@ export function renderGantt(model, deps) {
     <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
       <defs>
         <pattern id="ganttWaitHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="rgba(148,163,184,0.08)" />
-          <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(148,163,184,0.55)" stroke-width="2" />
+          <rect width="6" height="6" fill="rgba(148,163,184,0.06)" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(148,163,184,0.48)" stroke-width="2" />
         </pattern>
         <marker id="ganttArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#cbd5e1" />
         </marker>
       </defs>
       ${laneRows}
-      <line x1="${LABEL}" y1="${TOP - 4}" x2="${LABEL}" y2="${H}" stroke="rgba(56,189,248,0.25)" />
+      <line x1="${LABEL}" y1="${TOP - 4}" x2="${LABEL}" y2="${H}" stroke="rgba(148,163,184,0.18)" />
       ${ticks}
       ${handoffsSvg}
       ${chainsSvg}
-      <line x1="${nowX}" y1="${TOP - 6}" x2="${nowX}" y2="${H}" stroke="#ff2a6d" stroke-width="1.2" stroke-dasharray="3 3" />
-      <text x="${nowX - 4}" y="${TOP - 9}" fill="#ff2a6d" font-size="10" font-weight="700" text-anchor="end" font-family="var(--font-mono)">${td('gantt.now')}</text>
+      <line class="gantt-now-line" x1="${nowX}" y1="${TOP - 6}" x2="${nowX}" y2="${H}" stroke="rgba(0,240,255,0.68)" stroke-width="1.2" stroke-dasharray="3 3" />
+      <text class="gantt-now-label" x="${nowX - 4}" y="${TOP - 9}" fill="#7dd3fc" font-size="10" font-weight="700" text-anchor="end" font-family="var(--font-mono)">${td('gantt.now')}</text>
     </svg>
   `;
 }

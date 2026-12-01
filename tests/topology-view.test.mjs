@@ -441,3 +441,24 @@ test('Slice 6 Dark Cockpit Graph tags cross-rig static edges, hides resting idle
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
   assert.match(indexHtml, /<span id="activeFilterLabel" hidden><\/span>/);
 });
+
+test('Slice 7 Dark Cockpit Route X-Ray differentiates live/blocked/done envelope cards and avoids noisy emerald chrome', () => {
+  const pairKey = 'owner@rig <-> qa@rig';
+  const html = renderEdgeXray({ ...edge, liveActive: false, calls: 3 }, deps('ru', {
+    pairEnvelopes: {
+      [pairKey]: [
+        { id: 'q-done', from: edge.from, to: edge.to, slice: 'done-slice', state: 'done', summary: 'Completed', updatedAt: '2026-11-25T10:00:00Z' },
+        { id: 'q-blk', from: edge.from, to: edge.to, slice: 'blk-slice', state: 'blocked', summary: 'Waiting on review', updatedAt: '2026-11-25T11:00:00Z' }
+      ]
+    },
+    openQueue: [
+      { qitemId: 'q-live', sourceSession: edge.from, destinationSession: edge.to, state: 'in-progress', summary: 'Active work', tsUpdated: '2026-11-25T12:00:00Z', tags: ['slice:live-slice'] }
+    ]
+  }));
+  assert.ok(html.includes('xray-env-card is-live'));
+  assert.ok(html.includes('xray-env-card is-blocked'));
+  assert.ok(html.includes('xray-env-card is-done'));
+  assert.ok(html.includes('xray-head'));
+  assert.ok(html.includes('xray-close-btn'));
+  assert.ok(!html.includes('🟢'), 'live state should use clean bullet dot instead of noisy green circle emoji');
+});
