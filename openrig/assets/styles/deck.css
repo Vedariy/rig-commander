@@ -9920,6 +9920,45 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   cursor: pointer;
   text-align: left;
 }
+.insp-truth-bar-btn.is-nominal-compact {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.65);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+.insp-truth-bar-btn.is-nominal-compact:hover {
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #e2e8f0;
+}
+.insp-status-strip[hidden] {
+  display: none !important;
+}
+.eval-bar-row.is-quiet-inline {
+  padding: 0;
+  margin: -2px 0;
+  background: transparent;
+  border: none;
+}
+.eval-bar-row.is-quiet-inline .diag-ai-summary {
+  padding: 1px 6px;
+  font-size: 9.5px;
+  color: #64748b;
+  border-color: rgba(148, 163, 184, 0.16);
+  background: transparent;
+}
+.eval-bar-row.is-quiet-inline .diag-ai-summary:hover {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.34);
+}
 .insp-truth-chips {
   display: flex;
   flex-wrap: wrap;
@@ -10063,6 +10102,24 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
 .insp-verdict-card.is-urgent {
   border-color: rgba(244, 63, 94, 0.55);
   background: rgba(30, 11, 22, 0.45);
+}
+.insp-verdict-card.is-compact-nominal {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-color: rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.48);
+  font-size: 11px;
+}
+.insp-verdict-compact-dot {
+  color: #6ee7b7;
+  font-size: 9px;
+  flex-shrink: 0;
+}
+.insp-verdict-card.is-compact-blocking {
+  padding: 5px 8px;
+  gap: 3px;
 }
 .insp-verdict-row {
   display: flex;

@@ -157,14 +157,8 @@ export function renderWarningSignsHtml(ctx, agent) {
   }
 
   if (chips.length === 0) {
-    if (agent.state === 'urgent' || agent.state === 'unknown' || agent.hasLivePane === false) return '';
-    const td = ctx.td || ((k) => k);
-    return `
-      <div class="insp-signals-strip">
-        <span style="color:#6ee7b7;" title="${escapeHtml(td('insp.seatNominalTip'))}">🛡️ ${escapeHtml(td('insp.seatNominal'))}</span>
-        <span>🔄 ${compCount} ${deckLang === 'en' ? 'swaps' : 'свап.'}${isCoder ? ` • 🪃 Avg ${agent.reworkAvg || 1.0}` : ''}</span>
-      </div>
-    `;
+    // Dark Cockpit Management-by-Exception: nominal 0-warning seats emit zero chrome noise.
+    return '';
   }
 
   return `<div class="insp-signals-strip has-warn">${chips.join('<span style="opacity:0.35;">·</span>')}</div>`;
@@ -592,12 +586,17 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
     </details>
   `;
   if (findings.length === 0) {
+    const isEvalActive = Boolean(s1Busy || s2Busy || evalVerdictHtml);
+    const relevantFleetFindings = fleetFindings.filter(f =>
+      Array.isArray(f?.metrics?.affectedSeats) && f.metrics.affectedSeats.includes(agent.id)
+    );
+    const scopedFleetHintHtml = renderFleetSignalHintHtml(ctx, relevantFleetFindings);
     return `
-      <div class="eval-bar-row" id="inspEvalMiniBar">
+      <div class="eval-bar-row${isEvalActive ? '' : ' is-quiet-inline'}" id="inspEvalMiniBar">
         ${evalDetailsHtml}
       </div>
       ${evalVerdictHtml}
-      ${fleetHintHtml}
+      ${scopedFleetHintHtml}
     `;
   }
 
@@ -842,6 +841,31 @@ export function renderExecutiveVerdictHtml(ctx, agent, model) {
     ? `<div class="insp-ctx-calm-hint">${escapeHtml(td('insp.ctxHotCalmHint'))}</div>`
     : '';
 
+  const hasBlockers = Array.isArray(verdict.blockingSeats) && verdict.blockingSeats.length > 0;
+  // Dark Cockpit: collapse calm nominal "Do not intervene" verdicts so live TMUX gets priority vertical space.
+  if (verdict.tone === 'calm' && verdict.doNotIntervene && !rec && !ctxHotCalmHtml) {
+    if (!hasBlockers) {
+      return `
+        <div class="insp-verdict-card is-calm is-compact-nominal" id="inspExecutiveVerdictCard" title="${escapeHtml(verdict.now)}">
+          <span class="insp-verdict-compact-dot" aria-hidden="true">●</span>
+          <span class="insp-verdict-val is-calm-decision">${escapeHtml(verdict.decision)}</span>
+        </div>
+      `;
+    }
+    return `
+      <div class="insp-verdict-card is-calm is-compact-blocking" id="inspExecutiveVerdictCard" title="${escapeHtml(verdict.now)}">
+        <div class="insp-verdict-row">
+          <span class="insp-verdict-lbl">${escapeHtml(td('insp.verdictImpact'))}</span>
+          <span class="insp-verdict-val">${blockingHtml}</span>
+        </div>
+        <div class="insp-verdict-row">
+          <span class="insp-verdict-lbl">${escapeHtml(td('insp.verdictDecision'))}</span>
+          <span class="insp-verdict-val is-calm-decision">${escapeHtml(verdict.decision)}</span>
+        </div>
+      </div>
+    `;
+  }
+
   return `
     ${recoveryHtml}
     <div class="insp-verdict-card ${toneCls}" id="inspExecutiveVerdictCard">
@@ -957,8 +981,9 @@ function renderStickyInspectorChrome(document, ctx, agent, model, meta) {
   const stickySummaryEl = document.getElementById('inspStickySeatSummary');
   if (stickySummaryEl && agent) {
     const rigSlug = extractSeatRig(agent.id);
-    const shortDisplay = shortSeat(agent.id) || getNodeDisplayTitle(agent);
-    const showRigTag = Boolean(rigSlug && !shortDisplay.includes(`(${rigSlug})`) && !shortDisplay.endsWith(`@${rigSlug}`));
+    const shortDisplay = String(agent.id || '').includes('@')
+      ? String(agent.id).split('@')[0]
+      : (shortSeat(agent.id) || getNodeDisplayTitle(agent));
     const stateToneCls = model.lifecycleState === 'working'
       ? 'is-working'
       : (model.lifecycleState === 'waiting_human' || model.lifecycleState === 'blind' ? 'is-urgent' : 'is-warn');
@@ -967,29 +992,12 @@ function renderStickyInspectorChrome(document, ctx, agent, model, meta) {
       const sym = proof.status === 'ok' ? '✓' : (proof.status === 'fail' ? '✕' : '!');
       return `<span class="insp-proof-chip ${cls}" title="${escapeHtml(proof.detail)}"><span>${sym}</span><span>${escapeHtml(lbl)}</span></span>`;
     };
-    const stickyHtml = `
-      <div class="insp-sticky-card">
-        <div class="insp-sticky-top">
-          <div class="insp-sticky-id">
-            <div class="insp-sticky-name-row" title="${escapeHtml(agent.id)}">
-              <span class="insp-sticky-short">${escapeHtml(shortDisplay)}</span>
-              ${showRigTag ? `<span class="insp-sticky-rig">@${escapeHtml(rigSlug)}</span>` : ''}
-            </div>
-            <div class="insp-sticky-role">${escapeHtml(formatRoleForRig(agent.role))}</div>
-          </div>
-          <div class="insp-sticky-actions">
-            <button type="button" class="action-pill insp-copy-attach-btn" style="padding:3px 8px; font-size:10px; min-height:26px;" data-seat="${escapeHtml(agent.id)}" data-cmd="${escapeHtml(meta.attachCmd)}" title="${escapeHtml(meta.attachCmd)}" onclick="attachSeatInTerminal(this.getAttribute('data-seat'), this.getAttribute('data-cmd'))">${escapeHtml(meta.attachBtnLabel)}</button>
-            ${meta.isSwarmSeat ? '' : `<button type="button" class="env-copy-btn" style="min-height:26px; padding:2px 6px;" title="${escapeHtml(meta.attachCmd)}" data-cmd="${escapeHtml(meta.attachCmd)}" onclick="copyCmd(this.getAttribute('data-cmd'))">${CMD_COPY_LABEL_HTML}</button>`}
-          </div>
-        </div>
-        <div class="insp-sticky-state-row">
-          <span class="insp-honest-state-pill ${stateToneCls}">${escapeHtml(td('insp.state.' + model.lifecycleState))}</span>
-          <span class="insp-sticky-meta-right">
-            <span class="insp-sticky-harness" title="${escapeHtml(meta.harnessLabel)}">${escapeHtml(meta.harnessLabel)}</span>
-            <span class="insp-sticky-clock">(${escapeHtml(meta.lastActStr)})</span>
-          </span>
-        </div>
-        <button type="button" class="insp-truth-bar-btn" onclick="toggleInspectorTruth()" aria-expanded="${inspectorTruthOpen ? 'true' : 'false'}">
+    const allTruthOk = ['seat', 'process', 'session', 'telemetry'].every(k => model.truth[k]?.status === 'ok');
+    const compactTruthPillHtml = (allTruthOk && !inspectorTruthOpen)
+      ? `<button type="button" class="insp-truth-bar-btn is-nominal-compact" onclick="toggleInspectorTruth()" aria-expanded="false" title="${escapeHtml(td('insp.proofAllOkTip'))}">✓ ${escapeHtml(td('insp.proofAllOk'))} <span class="insp-truth-caret">▾</span></button>`
+      : '';
+    const expandedTruthRowHtml = (!allTruthOk || inspectorTruthOpen)
+      ? `<button type="button" class="insp-truth-bar-btn" onclick="toggleInspectorTruth()" aria-expanded="${inspectorTruthOpen ? 'true' : 'false'}">
           <span class="insp-truth-chips">
             ${proofChip(td('insp.proofSeat'), model.truth.seat)}
             ${proofChip(td('insp.proofProc'), model.truth.process)}
@@ -997,7 +1005,31 @@ function renderStickyInspectorChrome(document, ctx, agent, model, meta) {
             ${proofChip(td('insp.proofTelem'), model.truth.telemetry)}
           </span>
           <span class="insp-truth-caret">${inspectorTruthOpen ? '▴' : '▾'}</span>
-        </button>
+        </button>`
+      : '';
+    const stickyHtml = `
+      <div class="insp-sticky-card">
+        <div class="insp-sticky-top">
+          <div class="insp-sticky-id">
+            <div class="insp-sticky-name-row" title="${escapeHtml(agent.id)}">
+              <span class="insp-sticky-short">${escapeHtml(shortDisplay)}</span>
+              ${rigSlug ? `<span class="insp-sticky-role">· ${escapeHtml(formatRoleForRig(agent.role))}</span>` : `<span class="insp-sticky-role">${escapeHtml(formatRoleForRig(agent.role))}</span>`}
+            </div>
+          </div>
+          <div class="insp-sticky-actions">
+            <button type="button" class="action-pill insp-copy-attach-btn" style="padding:3px 8px; font-size:10px; min-height:24px;" data-seat="${escapeHtml(agent.id)}" data-cmd="${escapeHtml(meta.attachCmd)}" title="${escapeHtml(meta.attachCmd)}" onclick="attachSeatInTerminal(this.getAttribute('data-seat'), this.getAttribute('data-cmd'))">${escapeHtml(meta.attachBtnLabel)}</button>
+            ${meta.isSwarmSeat ? '' : `<button type="button" class="env-copy-btn" style="min-height:24px; padding:2px 6px;" title="${escapeHtml(meta.attachCmd)}" data-cmd="${escapeHtml(meta.attachCmd)}" onclick="copyCmd(this.getAttribute('data-cmd'))">${CMD_COPY_LABEL_HTML}</button>`}
+          </div>
+        </div>
+        <div class="insp-sticky-state-row">
+          <span class="insp-honest-state-pill ${stateToneCls}">${escapeHtml(td('insp.state.' + model.lifecycleState))}</span>
+          <span class="insp-sticky-meta-right">
+            <span class="insp-sticky-harness" title="${escapeHtml(meta.harnessLabel)}">${escapeHtml(meta.harnessLabel)}</span>
+            ${meta.lastActStr ? `<span class="insp-sticky-clock">${escapeHtml(meta.lastActStr)}</span>` : ''}
+            ${compactTruthPillHtml}
+          </span>
+        </div>
+        ${expandedTruthRowHtml}
         ${inspectorTruthOpen ? `
           <div class="insp-truth-drawer">
             <div class="insp-truth-explain">${escapeHtml(td('insp.truthExplain'))}</div>
@@ -1088,10 +1120,11 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
   const headerBadge = document.getElementById('selectedNodeHeaderBadge');
   if (headerBadge) {
     headerBadge.textContent = ctx.useStickyInspectorChrome
-      ? `◎ ${(extractSeatRig(agent.id) || getNodeDisplayTitle(agent)).toUpperCase()}`
+      ? `@${extractSeatRig(agent.id) || getNodeDisplayTitle(agent)}`
       : `◎ ${td('insp.selected', { name: getNodeDisplayTitle(agent).toUpperCase() })}`;
-    headerBadge.style.color = '#7dd3fc';
-    headerBadge.style.borderColor = 'rgba(0, 240, 255, 0.55)';
+    headerBadge.style.color = ctx.useStickyInspectorChrome ? '#94a3b8' : '#7dd3fc';
+    headerBadge.style.borderColor = ctx.useStickyInspectorChrome ? 'rgba(148, 163, 184, 0.28)' : 'rgba(0, 240, 255, 0.55)';
+    headerBadge.style.background = ctx.useStickyInspectorChrome ? 'rgba(15, 23, 42, 0.7)' : 'rgba(0, 240, 255, 0.1)';
   }
 
   const lastActStr = agent.lastActivityAt
@@ -1214,9 +1247,21 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
       }, { statusElId: 'cmdSendStatus', style: 'padding:2px 7px; font-size:10px; min-height:22px;' })
     : '';
 
+  const hasContextMetrics = Boolean(
+    typeof agent.ctxPct === 'number' ||
+    Number.isFinite(agent.retainedCtxPct) ||
+    agent.schemaDrift ||
+    Boolean(driftBadgeHtml) ||
+    showInlineCompact ||
+    model.truth.staleSample ||
+    !ctx.useStickyInspectorChrome
+  );
+
   if (canPatchInPlace) {
     // --- SURGICAL IN-PLACE DOM PATCHING (Preserves input focus, text selection, scroll) ---
     existingCard.style.borderColor = '';
+    const elCtxStrip = document.getElementById('inspContextStrip');
+    if (elCtxStrip) elCtxStrip.hidden = !hasContextMetrics;
 
     const elAct = document.getElementById('inspValActivity');
     if (elAct) {
@@ -1381,7 +1426,7 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
         ${inlineIdentityHtml}
 
         <!-- SA Level 1: Context & Freshness Pulse Strip -->
-        <div class="insp-status-strip${agent.state === 'urgent' && hasTopInlineHitl ? ' is-compact-hitl' : ''}" style="background:rgba(15,23,42,0.62); border:1px solid rgba(56,189,248,0.18); border-radius:6px; padding:5px 8px; display:flex; flex-direction:column; gap:4px;">
+        <div id="inspContextStrip" class="insp-status-strip${agent.state === 'urgent' && hasTopInlineHitl ? ' is-compact-hitl' : ''}"${hasContextMetrics ? '' : ' hidden'} style="background:rgba(15,23,42,0.62); border:1px solid rgba(56,189,248,0.18); border-radius:6px; padding:5px 8px; display:flex; flex-direction:column; gap:4px;">
           ${ctx.useStickyInspectorChrome ? (driftBadgeHtml ? `<div style="display:flex; justify-content:flex-end;"><span id="inspValDriftBadge" data-cache-key="${escapeHtml(driftBadgeHtml)}">${driftBadgeHtml}</span></div>` : `<span id="inspValDriftBadge" data-cache-key="" hidden></span>`) : `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div id="inspValActivity" class="${agent.state === 'urgent' ? 'insp-act-pill is-urgent' : 'insp-act-pill'}" style="display:flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:${agent.state === 'urgent' ? '#fecdd3' : agent.state === 'working' ? '#6ee7b7' : '#7dd3fc'};">

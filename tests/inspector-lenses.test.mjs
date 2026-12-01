@@ -416,3 +416,70 @@ test('HITL stale/shift guards, /new continuity guard, degraded evaluator pill, a
   assert.doesNotMatch(degradedCard, /eval-risk-pill is-safe/);
   assert.match(degradedCard, /Tier 0 · offline/);
 });
+
+test('Slice 5 Dark Cockpit Seat Inspector collapses nominal noise and expands automatically on anomalies (EN & RU)', () => {
+  for (const lang of ['en', 'ru']) {
+    const { doc, getEl } = makeStickyDom();
+    const healthyDevin = {
+      id: 'dev-check-devin@streamdonation-pwa',
+      shortName: 'dev-check-devin',
+      role: 'QA',
+      state: 'working',
+      harness: 'devin-swe2',
+      model: 'swe-2-high',
+      ctxPct: null,
+      icon: '🧪',
+      cwd: 'qa'
+    };
+    const unrelatedFleetStorm = {
+      code: 'QUEUE_ZOMBIE_STORM',
+      severity: 'p1_high',
+      shortTitle: 'Queue storm (4 opgate)',
+      metrics: { affectedSeats: ['other-seat@other-rig'] },
+      actionPlan: { kind: 'open_hygiene_crash_cart', actionId: 'hygiene-plan-queue' }
+    };
+    renderInspectorAndScorecards(doc, {
+      ...baseCtx(lang),
+      agents: [healthyDevin],
+      selectedAgentId: healthyDevin.id,
+      useStickyInspectorChrome: true,
+      intelligence: { allFindings: [unrelatedFleetStorm] },
+      tmuxStreamConnected: true,
+      tmuxStreamSeat: healthyDevin.id,
+      captureMetaBySeat: { [healthyDevin.id]: { capturedAtMs: Date.now() } },
+      lastScreenBySeat: { [healthyDevin.id]: 'running checks...' }
+    }, true);
+
+    const stickyHtml = getEl('inspStickySeatSummary').innerHTML;
+    const bodyHtml = getEl('nodeInspector').innerHTML;
+
+    // 1. Clean non-duplicated seat name and collapsed 4/4 nominal proof pill (zero 4-chip green garland)
+    assert.match(stickyHtml, /class="insp-sticky-short">dev-check-devin</);
+    assert.match(stickyHtml, /class="insp-truth-bar-btn is-nominal-compact"/);
+    assert.ok(stickyHtml.includes(tDeck(lang, 'insp.proofAllOk')));
+    assert.doesNotMatch(stickyHtml, /class="insp-proof-chip/);
+    assert.equal(getEl('selectedNodeHeaderBadge').textContent, '@streamdonation-pwa');
+
+    // 2. Empty context strip hidden when ctxPct is null; nominal verdict collapsed to 1-row calm pill
+    assert.match(bodyHtml, /id="inspContextStrip"[^>]* hidden/);
+    assert.match(bodyHtml, /class="insp-verdict-card is-calm is-compact-nominal"/);
+
+    // 3. Zero-warning seat emits empty warning strip, quiet inline evaluator bar, and omits unrelated fleet storm
+    assert.match(bodyHtml, /id="inspWarningSignsGrid"[^>]*><\/div>/);
+    assert.match(bodyHtml, /class="eval-bar-row is-quiet-inline" id="inspEvalMiniBar"/);
+    assert.doesNotMatch(bodyHtml, /class="insp-fleet-hint-row"/);
+
+    // 4. Any truth warning (e.g. stale watchdog sample) automatically expands all 4 proof chips
+    const { doc: warnDoc, getEl: getWarnEl } = makeStickyDom();
+    renderInspectorAndScorecards(warnDoc, {
+      ...baseCtx(lang),
+      agents: [healthyDevin],
+      selectedAgentId: healthyDevin.id,
+      useStickyInspectorChrome: true,
+      lastScreenBySeat: { [healthyDevin.id]: "Context watch 01M6 can't read dev-check-devin's context use (its last sample is 10 or more minutes old)" }
+    }, true);
+    const warnStickyHtml = getWarnEl('inspStickySeatSummary').innerHTML;
+    assert.doesNotMatch(warnStickyHtml, /is-nominal-compact/);
+    assert.match(warnStickyHtml, /class="insp-proof-chip is-warn"/);
+  }
+});
