@@ -1258,6 +1258,9 @@
       z-index: 2;
     }
 
+    /* Compact cards can expand below a canvas whose layout already fits. */
+    body:not(.density-detailed) .canvas-wrap { overflow-y: auto; }
+
     .canvas-wrap.has-rig-clusters,
     .canvas-wrap.has-canvas-scroll { overflow: auto; }
     .rig-cluster-zone { pointer-events: none; }

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { renderTopology, renderTopologyEdgesHtml } from '../openrig/assets/ui/topology-view.js';
 
-function fixture(fresh = false) {
-  const agents = ['owner', 'coder', 'check'].map(name => ({ id: `${name}@fixture`, shortName: name, state: 'working', x: 50, y: 50, ctxPct: 20 }));
+function fixture(fresh = false, checkRig = 'fixture', names = ['owner', 'coder', 'check']) {
+  const agents = names.map(name => ({ id: `${name}@${['check', 'operator'].includes(name) ? checkRig : 'fixture'}`, shortName: name, state: 'working', x: 50, y: 50, ctxPct: 20 }));
   const classList = { contains: () => false, toggle() {} };
   const nodes = agents.map(a => {
     const attrs = { 'data-agent-id': a.id, 'data-activity-tier': 'active' };
@@ -63,4 +63,50 @@ test('compact hover and selected expansion preserve measured layout and collapse
     assert.equal(nodes[0].style['--node-anchor-half-height'], '33px');
     assert.equal(nodes[0].style['--node-collapsed-width'], '336px');
   }
+});
+
+test('one active rig keeps distinct All and filtered titles with their measured compact widths', () => {
+  const { deps, agents, nodes } = fixture();
+  const agent = agents[2], node = nodes[2];
+  const name = { textContent: 'check (QA)' };
+  const widths = { 'check (QA)': 177.65625, check: 165.96875 };
+  deps.getNodeDisplayTitle = a => a === agent && deps.currentRigFilter === 'all' ? 'check (QA)' : a.shortName;
+  node.querySelector = selector => selector === '.node-name' ? name : null;
+  node.getBoundingClientRect = () => deps.selectedAgentId === agent.id
+    ? { width: 192, height: 152.9375 }
+    : { width: widths[name.textContent], height: 95 };
+  node.cloneNode = () => ({
+    style: {}, classList: { remove() {} }, remove() {}, offsetWidth: 166, offsetHeight: 95,
+    getBoundingClientRect: () => ({ width: widths[name.textContent], height: 95 })
+  });
+  node.parentElement = { appendChild() {} };
+
+  renderTopology(deps);
+  deps.selectedAgentId = agent.id;
+  for (const [filter, title] of [['fixture', 'check'], ['all', 'check (QA)']]) {
+    deps.currentRigFilter = filter;
+    renderTopology(deps);
+    assert.equal(name.textContent, title);
+    assert.equal(node.style['--node-collapsed-width'], widths[title] + 'px');
+    assert.equal(node.style['--node-anchor-half-height'], '47.5px');
+    const cached = deps.viewState.collapsedNodeBoxes.get(agent.id);
+    assert.deepEqual([cached.title, cached.width, cached.height], [title, widths[title], 95]);
+  }
+});
+
+test('a returning rig is measured at its current tier before selection lays it out again', () => {
+  const { deps, agents, nodes } = fixture(false, 'quality', ['owner', 'coder', 'check', 'operator']);
+  const operator = agents[3], node = nodes[3];
+  operator.state = 'idle';
+  node.getBoundingClientRect = () => node.getAttribute('data-activity-tier') === 'dormant'
+    ? { width: 105.75, height: 26.5 } : { width: 180.25, height: 64.25 };
+  deps.currentRigFilter = 'fixture';
+  renderTopology(deps);
+  assert.equal(node.style.display, 'none');
+  deps.currentRigFilter = 'all';
+  renderTopology(deps);
+  const firstPositions = agents.map(({ x, y }) => [x, y]);
+  deps.selectedAgentId = agents[0].id;
+  renderTopology(deps);
+  assert.deepEqual(agents.map(({ x, y }) => [x, y]), firstPositions);
 });

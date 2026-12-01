@@ -1,5 +1,5 @@
 /** Topology views: explicit state/browser adapters plus pure geometry and markup builders. */
-import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, estimateNodeBox } from '../domain/topology-layout.js';
+import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, classifyNodeActivityTier, estimateNodeBox } from '../domain/topology-layout.js';
 
 function workingTaskCount(value) {
   if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
@@ -459,6 +459,28 @@ export function renderQuietClustersPillHtml(minimizedClusters = [], { td, escape
   return `<span class="quiet-clusters-label">${escapeHtml(td('graph.quietClustersLabel', { count: clusters.length }))}</span>${chips}<button type="button" class="quiet-expand-btn" onclick="expandAllQuietRigs()">${escapeHtml(td('graph.expandAllQuiet'))}</button>`;
 }
 
+// A selected or hovered card has an explicit width and extra rows. On a cache
+// miss, measure its collapsed presentation without disturbing the live card.
+function measureCompactBox(el, expanded, title, tier) {
+  if (el.offsetWidth <= 30 || el.offsetHeight <= 16) return null;
+  const probe = expanded ? el.cloneNode?.(true) : null;
+  if (expanded && !probe) return null;
+  if (probe) {
+    probe.classList.remove('selected');
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    el.parentElement.appendChild(probe);
+  }
+  try {
+    const node = probe || el;
+    const rect = node.getBoundingClientRect?.();
+    return { width: rect?.width || node.offsetWidth, height: rect?.height || node.offsetHeight,
+      title, tier, detailed: false };
+  } finally {
+    probe?.remove();
+  }
+}
+
 export function renderTopology(deps) {
   const { doc, browser, viewState, agents: AGENTS, edges: EDGES, isEdgeInSlice,
     hoveredAgentId, currentSliceFilter, currentRigFilter, hideIdleNodes, selectedAgentId,
@@ -564,13 +586,13 @@ export function renderTopology(deps) {
     quietPill.classList.toggle('visible', quietRes.minimizedClusters.length > 0);
   }
 
+  const { tiers: visibleTiers, activeNodes } = classifyNodeActivityTier(visibleAgents, EDGES, {
+    recentActiveIds, useHysteresis: graphLayoutMode === 'dynamic'
+  });
   const activeRigIds = new Set();
-  for (const a of visibleAgents) {
-    const isAct = a.state === 'working' || a.state === 'urgent' || activeEndpointIds.has(a.id) || (graphLayoutMode === 'dynamic' && recentActiveIds.has(a.id));
-    if (isAct) {
-      const idStr = String(a.id || '');
-      activeRigIds.add(idStr.includes('@') ? idStr.slice(idStr.lastIndexOf('@') + 1) : 'local');
-    }
+  for (const agent of activeNodes) {
+    const id = String(agent.id || '');
+    activeRigIds.add(id.includes('@') ? id.slice(id.lastIndexOf('@') + 1) : 'local');
   }
   const useCompactClusterTitle = currentRigFilter === 'all' && activeRigIds.size >= 2;
   const resolveCardTitle = (agent) => {
@@ -588,37 +610,39 @@ export function renderTopology(deps) {
   const visibleById = new Map(visibleAgents.map(a => [a.id, a]));
   const densityChanged = viewState.lastDetailed !== undefined && viewState.lastDetailed !== isDetailed;
   viewState.lastDetailed = isDetailed;
-  if (!densityChanged) {
+  if (!densityChanged || !isDetailed) {
     nodesLayer.querySelectorAll('.agent-node').forEach(domEl => {
       const aid = domEl.getAttribute('data-agent-id');
-      if (!aid || domEl.style.display === 'none') return;
       const ag = visibleById.get(aid);
       if (!ag) return;
+      // Returning rigs need their real compact boxes for this layout pass.
+      if (domEl.style.display === 'none') domEl.style.display = '';
       const nameEl = domEl.querySelector('.node-name');
       const expectedTitle = resolveCardTitle(ag);
-      // Ignore stale DOM measurements when rig filter or title just changed!
-      if (nameEl && nameEl.textContent !== expectedTitle) return;
-      const tier = domEl.getAttribute('data-activity-tier') || 'active';
+      if (nameEl && nameEl.textContent !== expectedTitle) {
+        if (isDetailed) return;
+        nameEl.textContent = expectedTitle;
+      }
+      const tier = visibleTiers[aid];
+      if (domEl.getAttribute('data-activity-tier') !== tier) domEl.setAttribute('data-activity-tier', tier);
       const expanded = !isDetailed && (aid === hoveredAgentId || aid === selectedAgentId ||
         domEl.classList.contains('selected') || domEl.matches?.(':hover'));
       const cached = collapsedBoxes.get(aid);
-      if (expanded) {
-        const box = cached && cached.title === expectedTitle && cached.tier === tier && !cached.detailed
-          ? cached : { ...estimateNodeBox(ag, tier), title: expectedTitle, tier, detailed: false };
-        measuredBoxes[aid] = box;
-        collapsedBoxes.set(aid, box);
-        return;
-      }
-      if (domEl.offsetWidth > 30 && domEl.offsetHeight > 16) {
-        const rect = !isDetailed ? domEl.getBoundingClientRect?.() : null;
+      if (!isDetailed) {
+        const box = expanded && cached?.title === expectedTitle && cached.tier === tier
+          ? cached : measureCompactBox(domEl, expanded, expectedTitle, tier);
+        if (box) {
+          measuredBoxes[aid] = box;
+          collapsedBoxes.set(aid, box);
+        }
+      } else if (domEl.offsetWidth > 30 && domEl.offsetHeight > 16) {
         measuredBoxes[aid] = {
-          width: rect?.width || domEl.offsetWidth,
-          height: rect?.height || domEl.offsetHeight,
+          width: domEl.offsetWidth,
+          height: domEl.offsetHeight,
           title: expectedTitle,
           tier,
-          detailed: isDetailed
+          detailed: true
         };
-        collapsedBoxes.set(aid, measuredBoxes[aid]);
       }
     });
   }
@@ -827,7 +851,7 @@ export function renderTopology(deps) {
       const stripRigInCard = Boolean((currentRigFilter && currentRigFilter !== 'all') || clustered);
       const nameEl = el.querySelector('.node-name');
       if (nameEl) {
-        const baseTitle = getNodeDisplayTitle(agent);
+        const baseTitle = resolveCardTitle(agent);
         const nextTitle = stripRigInCard ? stripRigSuffixFromText(baseTitle, agent) : baseTitle;
         if (nameEl.textContent !== nextTitle) {
           nameEl.textContent = nextTitle;
@@ -896,13 +920,13 @@ export function renderTopology(deps) {
     if (!isDetailed) {
       const expanded = aid === hoveredAgentId || aid === selectedAgentId ||
         domEl.classList.contains('selected') || domEl.matches?.(':hover');
-      if (!expanded && domEl.offsetWidth > 30 && domEl.offsetHeight > 16) {
-        const rect = domEl.getBoundingClientRect?.();
-        collapsedBoxes.set(aid, { width: rect?.width || domEl.offsetWidth, height: rect?.height || domEl.offsetHeight,
-          tier: layoutResult.tiers[aid] || 'active', detailed: false, title: resolveCardTitle(nodeMap[aid]) });
-      }
-      const collapsed = collapsedBoxes.get(aid) ||
-        estimateNodeBox(nodeMap[aid], layoutResult.tiers[aid] || 'active');
+      const tier = layoutResult.tiers[aid] || 'active';
+      const title = resolveCardTitle(nodeMap[aid]);
+      const cached = collapsedBoxes.get(aid);
+      const box = expanded && cached?.title === title && cached.tier === tier
+        ? cached : measureCompactBox(domEl, expanded, title, tier);
+      if (box) collapsedBoxes.set(aid, box);
+      const collapsed = box || estimateNodeBox(nodeMap[aid], tier);
       domEl.style.setProperty('--node-anchor-half-height', `${collapsed.height / 2}px`);
       domEl.style.setProperty('--node-collapsed-width', `${collapsed.width}px`);
     }
