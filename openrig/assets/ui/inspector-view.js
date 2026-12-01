@@ -740,7 +740,7 @@ function formatAgentHarnessLabel(ctx, agent) {
     }
   }
   if (harness === 'antigravity') harness = 'agy';
-  if (!model || model === harness) return harness;
+  if (!model || model === 'terminal' || model === harness) return harness;
   return `${harness} • ${model}`;
 }
 

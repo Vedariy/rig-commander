@@ -218,6 +218,17 @@ async function executeSeatKeyAction(seatId, keyStroke, actionId = '', evalId = n
  * 1) Catches terminal/agy/Gemini confirmation prompts where daemon still reports 'working'.
  * 2) Demotes false 'working' terminal seats (e.g. Antigravity CLI idle at empty prompt with 0 queue work) to 'idle'.
  */
+// Observation provenance only: this key never authorizes or redirects terminal input.
+function terminalProbeIdentity(node) {
+  const identity = node?.identityVerdict;
+  const e = identity?.evidence;
+  if (identity?.verdict !== 'verified' || identity.nodeId !== node?.nodeId ||
+      identity.sessionName !== node?.canonicalSessionName || !/^%\d+$/.test(e?.registeredPane || '') ||
+      !Number.isSafeInteger(e?.observedPid) || e.observedPid < 1) return null;
+  return JSON.stringify([node.nodeId, node.canonicalSessionName, node.runtime,
+    node.handoverAt, e.registeredPane, e.observedPanePid, e.observedPid]);
+}
+
 function applyTerminalPromptProbes(nodes, probeResultsBySeat) {
   if (!Array.isArray(nodes) || !probeResultsBySeat) return nodes;
   return nodes.map(node => {
@@ -225,24 +236,23 @@ function applyTerminalPromptProbes(nodes, probeResultsBySeat) {
     if (!seatId) return node;
     const probe = probeResultsBySeat instanceof Map ? probeResultsBySeat.get(seatId) : probeResultsBySeat[seatId];
     if (!probe) return node;
+    const identityKey = terminalProbeIdentity(node);
+    if (probe.observationUnavailable || (probe.identityKey && probe.identityKey !== identityKey)) {
+      return node.runtime === 'terminal' ? { ...node, detectedHarness: null, detectedModel: null } : node;
+    }
     const curNeeds = (node.activityState && node.activityState.needsInput && node.activityState.needsInput.count) || 0;
     const curDisp = (node.activityState && node.activityState.display) || '';
 
     // Enrich terminal-hosted seats (e.g. Antigravity CLI) with detected harness & model when missing
     const enrichIdentity = (base) => {
       if (base.runtime !== 'terminal') return base;
-      const nextHarness = (!base.detectedHarness && probe.harness && probe.harness !== 'generic')
-        ? probe.harness
-        : base.detectedHarness;
-      const nextModel = (!base.model && probe.detectedModel)
-        ? probe.detectedModel
-        : base.model;
-      if (nextHarness === base.detectedHarness && nextModel === base.model) return base;
-      return {
-        ...base,
-        ...(nextHarness ? { detectedHarness: nextHarness } : {}),
-        ...(nextModel ? { model: nextModel } : {})
-      };
+      const current = identityKey && probe.identityKey === identityKey;
+      const nextHarness = current && ['antigravity', 'claude-code', 'codex', 'pi'].includes(probe.harness)
+        ? probe.harness : null;
+      const nextModel = current && typeof probe.detectedModel === 'string' && probe.detectedModel.trim()
+        ? probe.detectedModel.trim() : null;
+      // Screen observations replace earlier observations, never native fields.
+      return { ...base, detectedHarness: nextHarness, detectedModel: nextModel };
     };
 
     if (probe.blocked) {
@@ -364,11 +374,12 @@ function refreshTerminalProbesBackground(staleCandidates) {
         shellExited: Boolean(verdict.shellExited),
         reason: verdict.reason,
         harness: verdict.harness,
-        detectedModel: verdict.detectedModel || ''
+        detectedModel: verdict.detectedModel || '',
+        identityKey: terminalProbeIdentity(n)
       };
       boundedMapSet(terminalPromptProbeCache, seatId, entry, MAX_GUIDANCE_CACHE);
     } catch {
-      // non-blocking probe failure
+      boundedMapSet(terminalPromptProbeCache, seatId, { ts: Date.now(), identityKey: terminalProbeIdentity(n), observationUnavailable: true }, MAX_GUIDANCE_CACHE);
     }
   }).finally(() => {
     terminalPromptProbeInFlight = null;
@@ -423,9 +434,14 @@ async function enrichOpenRigTerminalPrompts(nodes, { allowBackgroundSWR = true }
       (n.agentActivity && n.agentActivity.state === 'running');
     const seatTtlMs = isHotSeat ? TERMINAL_PROMPT_PROBE_ACTIVE_TTL_MS : TERMINAL_PROMPT_PROBE_TTL_MS;
     const cached = terminalPromptProbeCache.get(seatId);
+    if (cached && cached.identityKey !== terminalProbeIdentity(n)) {
+      staleCandidates.push(n);
+      probeMap.set(seatId, { observationUnavailable: true });
+      continue;
+    }
     if (cached && now - cached.ts < TERMINAL_PROMPT_PROBE_STALE_MAX_MS) {
       cachedCount++;
-      if (cached.blocked || cached.working || cached.idleAtPrompt || cached.shellExited || (n.runtime === 'terminal' && (cached.detectedModel || (cached.harness && cached.harness !== 'generic')))) {
+      if (cached.observationUnavailable || cached.blocked || cached.working || cached.idleAtPrompt || cached.shellExited || (n.runtime === 'terminal' && cached.harness)) {
         probeMap.set(seatId, cached);
       }
       if (now - cached.ts >= seatTtlMs) {
@@ -443,7 +459,7 @@ async function enrichOpenRigTerminalPrompts(nodes, { allowBackgroundSWR = true }
       await bg;
       for (const n of staleCandidates) {
         const entry = terminalPromptProbeCache.get(n.canonicalSessionName);
-        if (entry && (entry.blocked || entry.working || entry.idleAtPrompt || entry.shellExited || (n.runtime === 'terminal' && (entry.detectedModel || (entry.harness && entry.harness !== 'generic'))))) {
+        if (entry && (entry.observationUnavailable || entry.blocked || entry.working || entry.idleAtPrompt || entry.shellExited || (n.runtime === 'terminal' && entry.harness))) {
           probeMap.set(n.canonicalSessionName, entry);
         }
       }

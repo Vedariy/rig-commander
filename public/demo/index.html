@@ -3839,7 +3839,8 @@
             target.usage = sess.usage;
             target.model = sess.model;
             if (sess.effort) target.effort = sess.effort;
-            if (liveNode.detectedHarness) target.detectedHarness = liveNode.detectedHarness;
+            target.detectedHarness = liveNode.detectedHarness || null;
+            target.detectedModel = liveNode.detectedModel || null;
 
             // Project Seat
             target.harness = seat.harness;

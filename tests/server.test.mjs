@@ -386,10 +386,14 @@ test('applyTerminalPromptProbes enriches terminal seats with detectedHarness and
     ['dev-check@rig-commander', { blocked: false, working: true, idleAtPrompt: false, harness: 'antigravity', detectedModel: 'Gemini 4 Neon (xhigh)' }],
     ['dev-coder@rig-commander', { blocked: false, working: false, idleAtPrompt: true, harness: 'codex', detectedModel: 'GPT-6.1-Sol' }]
   ]);
+  nodes[0].nodeId = 'fixture-checker';
+  nodes[0].identityVerdict = { nodeId: 'fixture-checker', verdict: 'verified', sessionName: nodes[0].canonicalSessionName, evidence: { registeredPane: '%77', observedPid: 202 } };
+  probes.get(nodes[0].canonicalSessionName).identityKey = JSON.stringify(['fixture-checker', nodes[0].canonicalSessionName, 'terminal', null, '%77', null, 202]);
   const out = applyTerminalPromptProbes(nodes, probes);
   assert.equal(out[0].activityState.display, 'working');
   assert.equal(out[0].detectedHarness, 'antigravity');
-  assert.equal(out[0].model, 'Gemini 4 Neon (xhigh)');
+  assert.equal(out[0].model, null);
+  assert.equal(out[0].detectedModel, 'Gemini 4 Neon (xhigh)');
   assert.equal(out[1].model, 'gpt-6.1-sol');
   assert.equal(out[1].detectedHarness, undefined);
 });

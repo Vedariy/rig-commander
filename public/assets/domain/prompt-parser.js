@@ -433,7 +433,7 @@ export function classifyTerminalScreen(screenText, hint = '') {
   const lowerHint = String(hint || '').toLowerCase();
 
   let harness = 'generic';
-  if (/antigravity cli|accept-edits mode|gemini \d|tab amend/i.test(raw) || lowerHint.includes('agy') || lowerHint === 'terminal') {
+  if (/antigravity cli|accept-edits mode|gemini \d|tab amend/i.test(raw) || lowerHint.includes('agy')) {
     harness = 'antigravity';
   } else if (/ask codex to do anything|tell codex what to do/i.test(raw) || lowerHint.includes('codex')) {
     harness = 'codex';
