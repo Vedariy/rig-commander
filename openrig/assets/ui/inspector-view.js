@@ -1,3 +1,4 @@
+import { tDeck } from '../domain/i18n.js';
 import { seatInRigScope } from '../domain/rig-scope.js';
 /** Inspector, queue scorecards and context lineage. The deck supplies current state on each render. */
 import { getHitlPromptPresentation, detectLiveHitlPrompt, classifyTerminalScreen } from '../domain/prompt-parser.js';
@@ -52,6 +53,7 @@ export function renderCurrentTaskHtml(ctx, agent) {
     totalCount = myTasks.length;
   }
 
+  const disconnected = agent.operationalState === 'disconnected';
   if (activeTask) {
     const sliceTag = activeTask.slice || '';
     const fromShort = activeTask.from ? shortSeat(activeTask.from) : '';
@@ -59,7 +61,7 @@ export function renderCurrentTaskHtml(ctx, agent) {
     return `
       <div style="background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.28); border-radius:6px; padding:7px 9px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
-          <span style="font-family:var(--font-mono); font-size:10px; font-weight:800; color:#38bdf8; letter-spacing:0.4px;">🎯 ${deckLang === 'en' ? 'CURRENT TASK' : 'ЧЕМ ЗАНЯТ СЕЙЧАС'}${extra}</span>
+          <span style="font-family:var(--font-mono); font-size:10px; font-weight:800; color:#38bdf8; letter-spacing:0.4px;">🎯 ${disconnected ? tDeck(deckLang, 'insp.assignedTask') : deckLang === 'en' ? 'CURRENT TASK' : 'ЧЕМ ЗАНЯТ СЕЙЧАС'}${extra}</span>
           ${sliceTag ? `<span style="font-family:var(--font-mono); font-size:10px; color:#7dd3fc; background:rgba(56,189,248,0.14); padding:1px 6px; border-radius:4px; max-width:165px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(sliceTag)}">${escapeHtml(sliceTag)}</span>` : ''}
         </div>
         <div style="font-size:11.5px; color:#e2e8f0; line-height:1.35;">${escapeHtml(activeTask.summary || (deckLang === 'en' ? 'Task in progress' : 'Задача в работе'))}</div>
@@ -99,6 +101,14 @@ export function renderCurrentTaskHtml(ctx, agent) {
     `;
   }
 
+  if (agent.parkedData?.heldCount > 0) {
+    return `<div class="insp-signals-strip">${escapeHtml(tDeck(deckLang, 'insp.heldWork', { count: agent.parkedData.heldCount }))}</div>`;
+  }
+  if (disconnected || agent.state === 'unknown' || agent.hasLivePane === false) {
+    const key = disconnected ? 'insp.noActiveSession' : 'insp.activityUnknown';
+    return `<div class="insp-signals-strip">${escapeHtml(tDeck(deckLang, key))}</div>`;
+  }
+
   const blast = computeBlastRadius(agent, queueItems, ctx.openQueue, resolveSeatIdByShort);
   if (blast.inboundItems.length > 0) {
     return `
@@ -119,7 +129,7 @@ export function renderCurrentTaskHtml(ctx, agent) {
 
   return `
     <div style="background:rgba(15,23,42,0.5); border:1px solid rgba(148,163,184,0.16); border-radius:6px; padding:6px 9px; display:flex; justify-content:space-between; align-items:center;">
-      <span style="font-family:var(--font-mono); font-size:10.5px; color:#94a3b8;">${deckLang === 'en' ? 'Idle · no active inbound task' : 'Свободен · нет активной входящей задачи'}</span>
+      <span style="font-family:var(--font-mono); font-size:10.5px; color:#94a3b8;">${deckLang === 'en' ? 'Waiting for work · no active inbound task' : 'Ожидает задачу · нет активной входящей задачи'}</span>
       ${agent.assignedWorkCount ? `<span style="font-family:var(--font-mono); font-size:10.5px; color:#7dd3fc;">${deckLang === 'en' ? 'queued:' : 'в очереди:'} ${agent.assignedWorkCount}</span>` : ''}
     </div>
   `;
@@ -147,7 +157,7 @@ export function renderWarningSignsHtml(ctx, agent) {
   }
 
   if (chips.length === 0) {
-    if (agent.state === 'urgent') return '';
+    if (agent.state === 'urgent' || agent.state === 'unknown' || agent.hasLivePane === false) return '';
     const td = ctx.td || ((k) => k);
     return `
       <div class="insp-signals-strip">
@@ -393,7 +403,7 @@ export function renderHarnessQuickKeys(ctx, agent, statusElId = 'cmdSendStatus')
   const { td, escapeHtml, lastScreenBySeat, liveScreenCapture, selectedAgentId } = ctx;
   if (!agent) return '';
   const screenText = lastScreenBySeat[agent.id] || (agent.id === selectedAgentId ? liveScreenCapture : '');
-  const contextualActions = getSeatContextualActions(agent, screenText);
+  const contextualActions = agent.operationalState === 'disconnected' ? [] : getSeatContextualActions(agent, screenText);
   const manualActions = getManualHarnessActions(agent);
   const contextualHtml = contextualActions.map(a => renderOntologyActionBtn(ctx, a, { statusElId })).join('');
   const manualHtml = manualActions.map(a => renderOntologyActionBtn(ctx, a, { statusElId })).join('');
@@ -727,6 +737,7 @@ function formatSeatUsageMeta(agent, deckLang) {
 function formatAgentHarnessLabel(ctx, agent) {
   const { lastScreenBySeat, liveScreenCapture, selectedAgentId } = ctx;
   if (!agent) return '';
+  if (agent.operationalState === 'disconnected' || agent.state === 'unknown') return '';
   let harness = String(agent.detectedHarness || agent.harness || 'agent').trim();
   let model = String(agent.model || '').trim();
   if (!model || model === 'terminal' || harness === 'terminal') {
@@ -1048,17 +1059,21 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
 
   const lastActStr = agent.lastActivityAt
     ? new Date(agent.lastActivityAt).toLocaleTimeString('ru-RU')
-    : 'live';
+    : agent.state === 'unknown' || agent.hasLivePane === false ? '' : 'live';
   const exactTokensLine = agent.ctxUsedTokens && agent.ctxWindowSize
     ? `${agent.ctxUsedTokens.toLocaleString('ru-RU')} / ${agent.ctxWindowSize.toLocaleString('ru-RU')} tok`
     : thermal.label;
   const isSwarmSeat = Boolean(agent.capabilities && agent.capabilities.canSendKeys === false && agent.capabilities.readOnlyBoard === true);
   const attachCmd = isSwarmSeat ? '/swarm board' : (agent.tmuxAttachCommand || `rig capture ${agent.id} --lines 40`);
   const showBurnInline = (typeof agent.ctxPct === 'number' && agent.ctxPct >= 60) || computeBurn(agent, deckLang).perHour > 0;
+  const contextLabel = agent.schemaDrift ? td('drift.unknownMetrics')
+    : Number.isFinite(agent.retainedCtxPct) ? td('insp.retainedContext', { pct: agent.retainedCtxPct })
+    : thermal.label + (showBurnInline ? ' • ' + computeBurn(agent, deckLang).label : '');
+  const contextTitle = Number.isFinite(agent.retainedCtxPct) ? contextLabel : exactTokensLine;
   const quickKeysHtml = isSwarmSeat ? '' : renderHarnessQuickKeys(ctx, agent, 'cmdSendStatus');
   const diagHtmlNow = renderSeatDiagnosisHtml(ctx, agent);
   const hasTopInlineHitl = Boolean(diagHtmlNow && diagHtmlNow.includes('id="inspDiagInlineHitl"'));
-  const optionsHtml = (isSwarmSeat || hasTopInlineHitl)
+  const optionsHtml = (isSwarmSeat || hasTopInlineHitl || agent.operationalState === 'disconnected')
     ? ''
     : renderInteractivePromptOptionsHtml(ctx, agent.id, lastScreenBySeat[agent.id] || '');
   const attachBtnLabel = isSwarmSeat ? td('swarm.copyBoardBtn') : td('insp.copyAttachBtn');
@@ -1078,17 +1093,15 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     return `${metaLine ? `${metaLine}\n${'─'.repeat(Math.min(48, Math.max(16, metaLine.length)))}\n` : ''}${tailText}`;
   };
   const screenOrSwarmTitle = isSwarmSeat ? `🐝 ${escapeHtml(td('swarm.boardTailTitle'))}` : '🖥️ TMUX';
-  const screenOrSwarmText = isSwarmSeat ? renderSwarmBoardBody() : liveScreenCapture;
+  const screenOrSwarmText = isSwarmSeat ? renderSwarmBoardBody() : agent.operationalState === 'disconnected' ? td('insp.noTerminal') : liveScreenCapture;
 
   const model = buildSeatInspectorModel(ctx, agent, lastScreenBySeat[agent.id] || screenOrSwarmText || '');
   const verdictHtmlNow = renderExecutiveVerdictHtml(ctx, agent, model);
   const catchupHtmlNow = renderCatchUpHtml(ctx, agent, model.catchupEvents);
-  const staleCtxSuffix = (!agent.schemaDrift && model.truth.staleSample)
+  const staleCtxSuffix = (!agent.schemaDrift && !Number.isFinite(agent.retainedCtxPct) && model.truth.staleSample)
     ? ` · ⚠ ${td('insp.ctxStaleBadge')}`
     : '';
-  const ctxLabelText = agent.schemaDrift
-    ? td('drift.unknownMetrics')
-    : `${thermal.label}${showBurnInline ? ' • ' + computeBurn(agent, deckLang).label : ''}${staleCtxSuffix}`;
+  const ctxLabelText = `${contextLabel}${staleCtxSuffix}`;
 
   // Precompute Queue & QA scope models so lens badges in Sticky Chrome are exact
   const scopedQueueInput = currentRigFilter === 'all'
@@ -1173,12 +1186,13 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
       const isUrg = agent.state === 'urgent';
       elAct.className = isUrg ? 'insp-act-pill is-urgent' : 'insp-act-pill';
       elAct.style.color = isUrg ? '#fecdd3' : (agent.state === 'working' ? '#6ee7b7' : '#7dd3fc');
-      elAct.innerHTML = `${renderStateIndicatorHtml(agent)} <span style="font-size:10.5px; color:${isUrg ? '#ffe4e6' : '#94a3b8'}; font-weight:500;">(${lastActStr})</span>`;
+      elAct.innerHTML = `${renderStateIndicatorHtml(agent)} <span style="font-size:10.5px; color:${isUrg ? '#ffe4e6' : '#94a3b8'}; font-weight:500;">${lastActStr ? '(' + lastActStr + ')' : ''}</span>`;
     }
 
     const elHarness = document.getElementById('inspValHarness');
     if (elHarness) {
       const harnessLbl = formatAgentHarnessLabel(ctx, agent);
+      elHarness.hidden = !harnessLbl;
       elHarness.textContent = harnessLbl;
       elHarness.title = harnessLbl;
     }
@@ -1188,12 +1202,16 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
       elDrift.setAttribute('data-cache-key', driftBadgeHtml);
     }
 
+    const streamBadge = document.getElementById('inspTmuxStreamBadge');
+    if (streamBadge) streamBadge.style.display = tmuxStreamConnected && tmuxStreamSeat === agent.id &&
+      agent.operationalState !== 'disconnected' ? 'inline-flex' : 'none';
+
     const elCtx = document.getElementById('inspValContext');
     if (elCtx) {
       const isCritCtx = thermal.tier === 'crit' || model.truth.staleSample;
       elCtx.className = isCritCtx ? 'insp-ctx-pill is-crit' : 'insp-ctx-pill';
       elCtx.style.color = isCritCtx ? '#fde68a' : thermal.color;
-      elCtx.title = exactTokensLine;
+      elCtx.title = contextTitle;
       elCtx.textContent = ctxLabelText;
     }
 
@@ -1330,10 +1348,10 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
           ${ctx.useStickyInspectorChrome ? (driftBadgeHtml ? `<div style="display:flex; justify-content:flex-end;"><span id="inspValDriftBadge" data-cache-key="${escapeHtml(driftBadgeHtml)}">${driftBadgeHtml}</span></div>` : `<span id="inspValDriftBadge" data-cache-key="" hidden></span>`) : `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div id="inspValActivity" class="${agent.state === 'urgent' ? 'insp-act-pill is-urgent' : 'insp-act-pill'}" style="display:flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:${agent.state === 'urgent' ? '#fecdd3' : agent.state === 'working' ? '#6ee7b7' : '#7dd3fc'};">
-              ${renderStateIndicatorHtml(agent)} <span style="font-size:10.5px; color:${agent.state === 'urgent' ? '#ffe4e6' : '#94a3b8'}; font-weight:500;">(${lastActStr})</span>
+              ${renderStateIndicatorHtml(agent)} <span style="font-size:10.5px; color:${agent.state === 'urgent' ? '#ffe4e6' : '#94a3b8'}; font-weight:500;">${lastActStr ? '(' + lastActStr + ')' : ''}</span>
             </div>
             <span style="display:inline-flex; align-items:center; gap:4px; max-width:100%; flex-wrap:wrap; justify-content:flex-end;">
-              <span id="inspValHarness" style="font-family:var(--font-mono); font-size:10.5px; color:#e9d5ff; background:rgba(168,85,247,0.12); border:1px solid rgba(168,85,247,0.25); padding:1px 6px; border-radius:4px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(formatAgentHarnessLabel(ctx, agent))}">${escapeHtml(formatAgentHarnessLabel(ctx, agent))}</span>
+              <span id="inspValHarness" ${formatAgentHarnessLabel(ctx, agent) ? '' : 'hidden'} style="font-family:var(--font-mono); font-size:10.5px; color:#e9d5ff; background:rgba(168,85,247,0.12); border:1px solid rgba(168,85,247,0.25); padding:1px 6px; border-radius:4px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(formatAgentHarnessLabel(ctx, agent))}">${escapeHtml(formatAgentHarnessLabel(ctx, agent))}</span>
               <span id="inspValDriftBadge" data-cache-key="${escapeHtml(driftBadgeHtml)}">${driftBadgeHtml}</span>
             </span>
           </div>`}
@@ -1342,7 +1360,7 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
               <div id="inspCtxBarFill" style="width:${thermal.pct}%; height:100%; background:${(thermal.tier === 'crit' || model.truth.staleSample) ? '#f59e0b' : thermal.color}; transition:width 0.3s ease;"></div>
               <div style="position:absolute; top:0; bottom:0; left:80%; width:1px; background:rgba(245,158,11,0.55);" title="80%"></div>
             </div>
-            <span id="inspValContext" class="${(thermal.tier === 'crit' || model.truth.staleSample) ? 'insp-ctx-pill is-crit' : 'insp-ctx-pill'}" style="font-family:var(--font-mono); font-size:10.5px; font-weight:700; color:${(thermal.tier === 'crit' || model.truth.staleSample) ? '#fde68a' : thermal.color}; max-width:100%; white-space:normal; line-height:1.35; overflow-wrap:anywhere;" title="${exactTokensLine}">${escapeHtml(ctxLabelText)}</span>
+            <span id="inspValContext" class="${(thermal.tier === 'crit' || model.truth.staleSample) ? 'insp-ctx-pill is-crit' : 'insp-ctx-pill'}" style="font-family:var(--font-mono); font-size:10.5px; font-weight:700; color:${(thermal.tier === 'crit' || model.truth.staleSample) ? '#fde68a' : thermal.color}; max-width:100%; white-space:normal; line-height:1.35; overflow-wrap:anywhere;" title="${escapeHtml(contextTitle)}">${escapeHtml(ctxLabelText)}</span>
             <span id="inspCtxQuickCompactSlot" data-cache-key="${escapeHtml(inlineCompactHtml)}" style="display:inline-flex; align-items:center; flex-shrink:0;">${inlineCompactHtml}</span>
           </div>
         </div>
@@ -1369,7 +1387,7 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
 
         <details class="insp-raw-tmux-disclosure"${(agent.state === 'urgent' && hasTopInlineHitl && !isSwarmSeat) ? '' : ' open'}>
           <summary class="insp-raw-tmux-summary">
-            <span style="display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font-weight:700;">${(agent.state === 'urgent' && hasTopInlineHitl && !isSwarmSeat) ? escapeHtml(td('insp.rawTmuxSummary')) : screenOrSwarmTitle} ${isSwarmSeat ? '' : `<span id="inspTmuxStreamBadge" class="tmux-stream-pill" style="display:${tmuxStreamConnected && tmuxStreamSeat === agent.id ? 'inline-flex' : 'none'};" title="${escapeHtml(td('sse.streamTip'))}">${escapeHtml(td('sse.streamLive'))}</span>`}</span>
+            <span style="display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font-weight:700;">${(agent.state === 'urgent' && hasTopInlineHitl && !isSwarmSeat) ? escapeHtml(td('insp.rawTmuxSummary')) : screenOrSwarmTitle} ${isSwarmSeat ? '' : `<span id="inspTmuxStreamBadge" class="tmux-stream-pill" style="display:${tmuxStreamConnected && tmuxStreamSeat === agent.id && agent.operationalState !== 'disconnected' ? 'inline-flex' : 'none'};" title="${escapeHtml(td('sse.streamTip'))}">${escapeHtml(td('sse.streamLive'))}</span>`}</span>
             ${(isSwarmSeat || agent.state === 'urgent') ? '' : `<span style="display:flex; gap:4px; flex-shrink:0; align-items:center;" onclick="event.stopPropagation()">
               <button class="action-pill tmux-hdr-btn" type="button" title="${escapeHtml(td('insp.retryCaptureBtn'))}" onclick="fetchTerminalCapture(selectedAgentId, false)">🔄</button>
               <button class="action-pill tmux-hdr-btn" type="button" id="btnAutoFollow" onclick="toggleAutoFollow()">${autoFollow ? td('insp.autoFollowOn') : td('insp.autoFollowOff')}</button>

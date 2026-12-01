@@ -41,6 +41,28 @@ export function updateContextHistory(prevHistory, ctxPct, nowMs = Date.now()) {
   return history;
 }
 
+const disconnectedStates = new Set(['detached', 'disconnected', 'stopped']);
+
+function isDisconnected(node) {
+  return disconnectedStates.has(node?.lifecycleState) || disconnectedStates.has(node?.sessionStatus);
+}
+
+function hasPane(node) {
+  return !isDisconnected(node) && node.hasLivePane !== false && node.readOnlyTranscript !== true &&
+    !/\(JSONL\)$/i.test(String(node.resolvedSpecName || ''));
+}
+
+// Once a timestamped sample is older than the fresh observation window, keep it
+// for display without feeding current-context alerts, burn estimates or actions.
+const FRESH_CONTEXT_MS = 15 * 60_000;
+
+function isRetainedContext(node, usage, nowMs) {
+  if (!hasPane(node) || usage.stale === true) return true;
+  if (!usage.sampledAt) return /transcript|jsonl/i.test(usage.source || '');
+  const age = nowMs - Date.parse(usage.sampledAt);
+  return !Number.isFinite(age) || age < 0 || age > FRESH_CONTEXT_MS;
+}
+
 /**
  * Classifies a live daemon node + parked metadata, preserving unknown telemetry.
  */
@@ -61,7 +83,11 @@ export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
   let activityLabel = state === 'unknown' ? 'UNKNOWN' : liveNode && liveNode.needsAttention ? '🔵 IDLE (ATTN)' : '🔵 IDLE';
   let parkedReason = '';
 
-  if (isTerminalBlocked) {
+  if (isDisconnected(liveNode)) {
+    state = 'unknown';
+    operationalState = 'disconnected';
+    activityLabel = 'DISCONNECTED';
+  } else if (isTerminalBlocked) {
     state = 'urgent';
     operationalState = 'urgent';
     activityLabel = `🚨 NEEDS INPUT${needsInputReason ? ` (${needsInputReason})` : ''}`;
@@ -83,8 +109,7 @@ export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
     activityLabel = `🟠 ЗАДАЧИ (${assignedWorkCount})`;
   }
 
-  const isReadOnlyTranscript = liveNode.hasLivePane === false || liveNode.readOnlyTranscript === true || /\(JSONL\)$/i.test(String(liveNode.resolvedSpecName || ''));
-  const isHotCtx = !isReadOnlyTranscript && typeof ctxPct === 'number' && ctxPct >= CONTEXT_CRIT_PCT;
+  const isHotCtx = hasPane(liveNode) && typeof ctxPct === 'number' && ctxPct >= CONTEXT_CRIT_PCT;
   const isAttentionRequired = Boolean(state === 'urgent' || isParked || isHotCtx);
   const isCalmVisible = Boolean(isAttentionRequired || state === 'working');
 
@@ -156,9 +181,11 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
     if (!shouldIncludeLiveNode(liveNode)) continue;
     const seatId = liveNode.canonicalSessionName;
     const cu = liveNode.contextUsage || null;
-    const ctxPct = cu && typeof cu.usedPercentage === 'number' ? cu.usedPercentage : null;
+    const sampledPct = Number.isFinite(cu?.usedPercentage) ? cu.usedPercentage : null;
+    const retained = sampledPct !== null && isRetainedContext(liveNode, cu, nowMs);
+    const ctxPct = retained ? null : sampledPct;
     const ctxWindowSize = (cu && cu.contextWindowSize) || 475000;
-    const ctxUsedTokens = cu ? (cu.usedTokens || cu.totalInputTokens || null) : null;
+    const ctxUsedTokens = cu ? (cu.usedTokens ?? cu.totalInputTokens ?? null) : null;
     const parkedData = parkedSeats[seatId] || null;
     const fsm = classifySeatOperationalState(liveNode, parkedData, ctxPct);
 
@@ -186,7 +213,8 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
       parkedReason: fsm.parkedReason,
       parkedData,
       shellExited: Boolean(liveNode && liveNode.shellExited),
-      hasLivePane: liveNode.hasLivePane !== false && liveNode.readOnlyTranscript !== true && !/\(JSONL\)$/i.test(String(liveNode.resolvedSpecName || '')),
+      lifecycleState: liveNode.lifecycleState || null,
+      hasLivePane: hasPane(liveNode),
       isAttentionRequired: fsm.isAttentionRequired,
       isCalmVisible: fsm.isCalmVisible,
       assignedWorkCount: fsm.state === 'working' ? liveNode.assignedWorkCount ?? null : liveNode.assignedWorkCount || 0,
@@ -214,6 +242,7 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
       ctxPct,
       ctxWindowSize,
       ctxUsedTokens,
+      retainedCtxPct: retained ? sampledPct : null,
       ctxSource: (cu && cu.source) || null,
       ctxSampledAt: (cu && cu.sampledAt) || null,
       ctxHistory,

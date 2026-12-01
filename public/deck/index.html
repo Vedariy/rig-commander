@@ -2250,7 +2250,7 @@
         icon: icon,
         harness: liveNode.runtime || 'codex',
         model: modelName,
-        ctxPct: (liveNode.contextUsage && liveNode.contextUsage.usedPercentage) || null,
+        ctxPct: liveNode.contextUsage?.usedPercentage ?? null,
         ctxWindowSize: (liveNode.contextUsage && liveNode.contextUsage.contextWindowSize) || 475000,
         state: 'idle',
         isAnomaly: false,
@@ -3479,6 +3479,10 @@
       if (!seatId || !inCurrentRig(seatId)) return;
       const box = document.getElementById('tmuxScreenBox');
       const targetAgent = AGENTS.find(x => x.id === seatId);
+      if (targetAgent?.operationalState === 'disconnected') {
+        if (selectedAgentId === seatId) InspectorView.updateTerminalScreen(box, td('insp.noTerminal'));
+        return;
+      }
       if (targetAgent && (targetAgent.hasLivePane === false || /\(JSONL\)$/i.test(String(targetAgent.role || '')))) {
         liveScreenCapture = deckLang === 'en'
           ? `📄 Archived JSONL session (${seatId}) — no live tmux pane attached.\nOnly historical token/context telemetry is available.`
@@ -3492,12 +3496,12 @@
         const res = await deckFetch(`/api/capture?seat=${encodeURIComponent(seatId)}&lines=72`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        if (selectedAgentId !== seatId) return;
+        if (selectedAgentId !== seatId || targetAgent?.operationalState === 'disconnected') return;
         liveScreenCapture = data.screen || '(Пустой экран терминала)';
         lastScreenBySeat[seatId] = liveScreenCapture;
         recordSeatCaptureMeta(seatId, liveScreenCapture);
       } catch {
-        if (selectedAgentId !== seatId) return;
+        if (selectedAgentId !== seatId || targetAgent?.operationalState === 'disconnected') return;
         liveScreenCapture = getDemoTerminalCapture(seatId);
         lastScreenBySeat[seatId] = liveScreenCapture;
         recordSeatCaptureMeta(seatId, liveScreenCapture);
@@ -3580,7 +3584,8 @@
 
     function updateTmuxStreamBadgeUi() {
       const inspBadge = document.getElementById('inspTmuxStreamBadge');
-      const inspActive = Boolean(tmuxStreamConnected && tmuxStreamSeat && tmuxStreamSeat === selectedAgentId);
+      const streamSeat = AGENTS.find(a => a.id === tmuxStreamSeat);
+      const inspActive = Boolean(tmuxStreamConnected && tmuxStreamSeat === selectedAgentId && streamSeat && streamSeat.operationalState !== 'disconnected');
       if (inspBadge) {
         inspBadge.textContent = td('sse.streamLive');
         inspBadge.title = td('sse.streamTip');
@@ -3597,6 +3602,8 @@
     }
 
     function applyIncomingTmuxScreen(seatId, screenText) {
+      const curAgent = AGENTS.find(x => x.id === seatId);
+      if (curAgent?.operationalState === 'disconnected') return;
       const text = typeof screenText === 'string' && screenText.length > 0 ? screenText : '(Пустой экран терминала)';
       lastScreenBySeat[seatId] = text;
       recordSeatCaptureMeta(seatId, text);
@@ -3605,7 +3612,6 @@
         liveScreenCapture = text;
         const box = document.getElementById('tmuxScreenBox');
         InspectorView.updateTerminalScreen(box, text);
-        const curAgent = AGENTS.find(x => x.id === seatId);
         if (curAgent && curAgent.state === 'urgent') {
           const elDiag = document.getElementById('inspSeatDiagnosis');
           if (elDiag) {
@@ -3935,6 +3941,7 @@
 
             // Project OccupantSession
             target.ctxPct = sess.ctxPct;
+            target.retainedCtxPct = sess.retainedCtxPct;
             target.ctxWindowSize = sess.ctxWindowSize;
             target.ctxUsedTokens = sess.ctxUsedTokens;
             target.ctxSource = sess.ctxSource;
@@ -3953,6 +3960,12 @@
             // Project Seat
             target.harness = seat.harness;
             target.state = seat.state;
+            if (seat.operationalState === 'disconnected') {
+              delete lastScreenBySeat[target.id];
+              if (selectedAgentId === target.id) liveScreenCapture = '';
+            }
+            target.operationalState = seat.operationalState;
+            target.lifecycleState = seat.lifecycleState;
             target.activityLabel = seat.activityLabel;
             target.needsInputCount = seat.needsInputCount;
             target.needsInputReason = seat.needsInputReason;

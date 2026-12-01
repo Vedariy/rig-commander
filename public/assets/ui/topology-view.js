@@ -1,3 +1,4 @@
+import { tDeck } from '../domain/i18n.js';
 import { singleRigScope, seatInRigScope } from '../domain/rig-scope.js';
 /** Topology views: explicit state/browser adapters plus pure geometry and markup builders. */
 import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, classifyNodeActivityTier, estimateNodeBox } from '../domain/topology-layout.js';
@@ -27,6 +28,7 @@ function renderWorkingCardIndicator(count) {
 }
 
 export function renderStateIndicatorHtml(agent, { escapeHtml, deckLang = 'en', td }) {
+  if (agent.operationalState === 'disconnected') return `<span>${tDeck(deckLang, 'insp.disconnected')}</span>`;
   if (agent.state === 'working') {
     const count = workingTaskCount(agent.assignedWorkCount);
     const label = count === null ? (deckLang === 'ru' ? 'Работает' : 'Working') : workingLabel(count, deckLang);
@@ -59,7 +61,8 @@ export function getNodeThermalFillGrad(ctxPct) {
   return 'linear-gradient(90deg, rgba(167, 139, 250, 0.10), rgba(167, 139, 250, 0.02))';
 }
 
-export function getNodeCtxValText(agent, thermal) {
+export function getNodeCtxValText(agent, thermal, lang = 'en') {
+  if (Number.isFinite(agent.retainedCtxPct)) return tDeck(lang, 'insp.retainedContext', { pct: agent.retainedCtxPct });
   if (typeof agent.ctxPct !== 'number' || !Number.isFinite(agent.ctxPct)) return '';
   const pct = Math.min(100, Math.max(0, Math.round(agent.ctxPct)));
   return thermal.tier === 'crit' ? `${pct}%!` : `${pct}%`;
@@ -103,7 +106,7 @@ export function renderNodeMetaRowHtml(agent, thermal, { shortSeat, td, deckLang,
 export function renderNodeSpecMetaHtml(agent, burn, { deckLang, escapeHtml }) {
   const parts = [];
   const harness = String(agent.harness || '').trim();
-  const model = String(agent.model || '').trim();
+  const model = agent.operationalState === 'disconnected' ? '' : String(agent.model || '').trim();
   if (harness) {
     parts.push(`<span class="spec-harness">${escapeHtml(harness)}</span>`);
   }
@@ -162,6 +165,7 @@ export function renderNodeCardHtml(agent, deps) {
     hoveredAgentId, connectedNodeIds, layoutResult, computeBurn, deckLang,
     getNodeDisplayTitle, escapeHtml, td, buildThermalCurveSvgHtml } = deps;
   const thermal = getContextThermal(agent.ctxPct, agent.ctxWindowSize);
+  if (Number.isFinite(agent.retainedCtxPct)) thermal.label = getNodeCtxValText(agent, thermal, deckLang);
   const isSelected = agent.id === selectedAgentId;
   const isRigMatch = seatInRigScope(currentRigFilter, agent.id);
   const isHidden = collapsedIdleIds.has(agent.id) || !isRigMatch;
@@ -207,7 +211,7 @@ export function renderNodeCardHtml(agent, deps) {
           </div>
         </div>
         <span class="node-dormant-flag" title="${escapeHtml(agent.activityLabel || '')}">${escapeHtml(renderDormantFlagHtml(agent))}</span>
-        <span class="${getNodeCtxValClass(thermal)}" title="${escapeHtml(thermal.label || '')}">${escapeHtml(getNodeCtxValText(agent, thermal))}</span>
+        <span class="${getNodeCtxValClass(thermal)}" title="${escapeHtml(thermal.label || '')}">${escapeHtml(getNodeCtxValText(agent, thermal, deckLang))}</span>
         <span class="status-led ${ledClass}" data-seat-id="${escapeHtml(agent.id)}" data-state-key="${escapeHtml(stateIndicatorKey(agent, deckLang))}"${isWorking ? ` role="img" aria-label="${workingTitle}" title="${workingTitle}"` : ''}${agent.state === 'urgent' ? ` role="button" title="${escapeHtml(td('node.urgentBadgeTip'))}" onmousedown="handleNodeLedMouseDown(event, this)" onclick="handleNodeLedClick(event, this)"` : ''}>${isWorking ? renderWorkingCardIndicator(count) : renderStateIndicatorHtml(agent, deps)}</span>
       </div>
 
@@ -219,7 +223,7 @@ export function renderNodeCardHtml(agent, deps) {
         <div class="ctx-header">
           <span class="ctx-thermal-label" style="color:${displayCtxColor}; font-weight:700;">${thermal.label}</span>
           ${(agent.hasLivePane === false || /\(JSONL\)$/i.test(String(agent.role || '')))
-            ? `<span style="color:#64748b; font-size:10px;">JSONL</span>`
+            ? (agent.operationalState === 'disconnected' ? '' : '<span style="color:#64748b; font-size:10px;">JSONL</span>')
             : `<span style="color:#94a3b8;" title="${escapeHtml(td('demo.queueTraffic'))}">${escapeHtml(td('demo.queueTraffic'))}: 📥${agent.callsIn} / 📤${agent.callsOut}</span>`}
         </div>
         <div class="ctx-bar-bg">
@@ -784,6 +788,7 @@ export function renderTopology(deps) {
       el.style.display = isHidden ? 'none' : '';
       if (isHidden) return;
       const thermal = getContextThermal(agent.ctxPct, agent.ctxWindowSize);
+      if (Number.isFinite(agent.retainedCtxPct)) thermal.label = getNodeCtxValText(agent, thermal, deckLang);
       const isSelected = agent.id === selectedAgentId;
       const isDimmed = Boolean(shouldDimByContext && !connectedNodeIds.has(agent.id));
       const calmClass = agent.isAnomaly ? 'calm-anomaly' : 'calm-normal';
@@ -893,7 +898,7 @@ export function renderTopology(deps) {
       const ctxValEl = el.querySelector('.node-ctx-val');
       if (ctxValEl) {
         ctxValEl.className = getNodeCtxValClass(thermal);
-        const nextCtxTxt = getNodeCtxValText(agent, thermal);
+        const nextCtxTxt = getNodeCtxValText(agent, thermal, deckLang);
         if (ctxValEl.textContent !== nextCtxTxt) ctxValEl.textContent = nextCtxTxt;
         ctxValEl.title = thermal.label || '';
       }
