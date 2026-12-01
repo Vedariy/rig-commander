@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.15.2] - 2026-12-01
+
+### Added & Improved
+- **Devin CLI Scope Stepper & Multi-Harness Idle / Model Parity (`openrig/assets/domain/prompt-parser.js`, `openrig/assets/ui/inspector-view.js`, `openrig/server.mjs`):**
+  - Added live permission-scope extraction (`← ◼◼ → <scope>` and `←→ 1-2 scope`) and a compact `.hitl-scope-stepper` control strip (`← Narrower` / `Wider →` · `← Уже` / `Шире →`) above arrow-navigated HITL options, dispatching `Left` / `Right` (`adjust_prompt_scope`) with fast step responsiveness while retaining the 5-second double-click safety guard on session-scoped `Allow` grants.
+  - Added full Devin CLI idle/autonomous terminal screen classification (`❭ Ask Devin to build features...`, `SWE-2 High · autonomous`, `ctrl+o to expand edits`), live model detection (`SWE-2 High`), and clean-vs-dirty input box detection.
+- **Consolidated `36 px` Bottom Dock & Compact Retained-Context Badges (`openrig/assets/ui/topology-view.js`, `openrig/index.html`, `openrig/assets/styles/deck.css`):**
+  - Unified `Quiet Clusters` (now an upward-opening popover with escaped rig chips and one-click `Expand all`) and collapsible `Slice Swimlanes` into a single `36 px` `#centerBottomBar` dock to maximize graph canvas height.
+  - Replaced verbose retained-context text on compact topology node cards with concise `~pct%` `.pill-retained` badges paired with full localized hover tooltips.
+- **Thermal Curve Embedded in `/compact` Controls (`openrig/assets/ui/inspector-view.js`, `openrig/assets/styles/deck.css`):**
+  - Embedded each seat's live exponential context thermal curve directly inside `compact_context` and `manual_compact` buttons, clipped horizontally to the seat's current context fill percentage.
+
+### Fixed & Verified
+- Updated Architecture & Security Passport (`landing/passport.html`, `public/passport/index.html`, `openrig/passport.html`) and PWA Service Worker cache version (`rigcommander-pwa-v3.15.2`).
+- Expanded automated test suite to **478 / 478 passing tests** across **59 test suites** (`npm test`) with `npm run audit:exposure` passing cleanly.
+
+---
+
 ## [3.15.1] - 2026-12-01
 
 ### Added & Improved
