@@ -1,3 +1,4 @@
+import { seatInRigScope, rigScopeLabel } from './rig-scope.js';
 /**
  * Viral Daily Fleet Receipt / Share Card Generator (Pure Domain Module, 0 deps).
  * Builds a clean 1200x630 SVG trophy card (exportable to crisp PNG via Canvas)
@@ -80,7 +81,7 @@ export function buildShareCardModel({
   const isEn = lang !== 'ru';
   const scopedAgents = (Array.isArray(agents) ? agents : []).filter(a => {
     if (!a || !a.id) return false;
-    return !rigFilter || rigFilter === 'all' || String(a.id).endsWith('@' + rigFilter);
+    return seatInRigScope(rigFilter, a.id);
   });
 
   const totals = (finopsReport && finopsReport.totals) || {
@@ -127,7 +128,7 @@ export function buildShareCardModel({
 
   const rigLabel = anonymize
     ? (rigFilter && rigFilter !== 'all' ? 'private-fleet' : 'multi-rig-fleet')
-    : (rigFilter && rigFilter !== 'all' ? rigFilter : (isEn ? 'ALL RIGS' : 'ВСЕ РИГИ'));
+    : (rigFilter && rigFilter !== 'all' ? rigScopeLabel(rigFilter) : (isEn ? 'ALL RIGS' : 'ВСЕ РИГИ'));
 
   const d = new Date(nowMs);
   const dateStr = d.toISOString().slice(0, 10);
@@ -145,7 +146,7 @@ export function buildShareCardModel({
   const tStart = nowMs - winMs;
   const scopedGantt = (Array.isArray(ganttItems) ? ganttItems : []).filter(it => {
     if (!it || !it.to) return false;
-    if (rigFilter && rigFilter !== 'all' && !String(it.to).endsWith('@' + rigFilter)) return false;
+    if (rigFilter && rigFilter !== 'all' && !seatInRigScope(rigFilter, it.to)) return false;
     const end = it.endAt ? Date.parse(it.endAt) : nowMs;
     return Number.isFinite(end) && end >= tStart;
   });
@@ -281,7 +282,7 @@ export function buildShareCardModel({
     seatCount: scopedAgents.length,
     workingCount,
     taskCount,
-    healthScore: Math.round(Number(healthScore) || 85),
+    healthScore: healthScore == null ? null : Math.round(healthScore),
     totals,
     savingsPositive,
     roiMultiplier,
@@ -440,7 +441,7 @@ export function renderShareCardSvg(model) {
 
   <!-- HEADER -->
   <text x="44" y="64" fill="#f8fafc" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="28" font-weight="800">💠 RIGCOMMANDER // ${escXml(m.headline)}</text>
-  <text x="44" y="92" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13"><tspan fill="#67e8f9" font-weight="700">📅 ${escXml(m.periodBadge || m.dateStr)}</tspan>  •  ${escXml(m.rigLabel)}  •  ${m.seatCount} ${escXml(isEn ? 'SEATS' : 'УЗЛОВ')}  •  ${m.taskCount} ${escXml(isEn ? 'HANDOFFS' : 'ПЕРЕДАЧ')}  •  HEALTH ${m.healthScore}%</text>
+  <text x="44" y="92" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13"><tspan fill="#67e8f9" font-weight="700">📅 ${escXml(m.periodBadge || m.dateStr)}</tspan>  •  ${escXml(m.rigLabel)}  •  ${m.seatCount} ${escXml(isEn ? 'SEATS' : 'УЗЛОВ')}  •  ${m.taskCount} ${escXml(isEn ? 'HANDOFFS' : 'ПЕРЕДАЧ')}  •  HEALTH ${m.healthScore == null ? '—' : m.healthScore + '%'}</text>
 
   <rect x="944" y="42" width="212" height="40" rx="20" fill="${saveBg}" stroke="${saveColor}" stroke-width="1.5"/>
   <text x="1050" y="67" text-anchor="middle" fill="${saveColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="800">${escXml(roiPill)}</text>

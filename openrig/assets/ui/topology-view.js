@@ -1,3 +1,4 @@
+import { singleRigScope, seatInRigScope } from '../domain/rig-scope.js';
 /** Topology views: explicit state/browser adapters plus pure geometry and markup builders. */
 import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, classifyNodeActivityTier, estimateNodeBox } from '../domain/topology-layout.js';
 
@@ -162,13 +163,13 @@ export function renderNodeCardHtml(agent, deps) {
     getNodeDisplayTitle, escapeHtml, td, buildThermalCurveSvgHtml } = deps;
   const thermal = getContextThermal(agent.ctxPct, agent.ctxWindowSize);
   const isSelected = agent.id === selectedAgentId;
-  const isRigMatch = currentRigFilter === 'all' || agent.id.endsWith('@' + currentRigFilter);
+  const isRigMatch = seatInRigScope(currentRigFilter, agent.id);
   const isHidden = collapsedIdleIds.has(agent.id) || !isRigMatch;
   const isDimmed = Boolean(hoveredAgentId && !connectedNodeIds.has(agent.id));
   const calmClass = agent.isAnomaly ? 'calm-anomaly' : 'calm-normal';
   const tier = layoutResult.tiers[agent.id] || 'active';
   const benchEdge = layoutResult.benchEdgeById[agent.id] || '';
-  const stripRig = Boolean((currentRigFilter && currentRigFilter !== 'all') || (layoutResult.rigClusters && layoutResult.rigClusters.length >= 2));
+  const stripRig = Boolean(singleRigScope(currentRigFilter) || (layoutResult.rigClusters && layoutResult.rigClusters.length >= 2));
   const rawDisplayTitle = getNodeDisplayTitle(agent);
   const displayTitle = stripRig ? stripRigSuffixFromText(rawDisplayTitle, agent) : rawDisplayTitle;
   const displayRole = stripRig ? stripRigSuffixFromText(agent.role, agent) : String(agent.role || '');
@@ -290,7 +291,7 @@ export function renderTopologyEdgesHtml({
   const visibleNodeBoxes = [];
   for (const [id, node] of Object.entries(nodeMap || {})) {
     if (!node || collapsedIdleIds.has(id)) continue;
-    if (currentRigFilter !== 'all' && !id.endsWith('@' + currentRigFilter)) continue;
+    if (!seatInRigScope(currentRigFilter, id)) continue;
     const sz = boxSizes[id] || { hw: 100, hh: 32 };
     visibleNodeBoxes.push({ id, cx: (node.x / 100) * cw, cy: (node.y / 100) * ch + (sz.cyOffset || 0), hw: sz.hw, hh: sz.hh });
   }
@@ -301,7 +302,7 @@ export function renderTopologyEdgesHtml({
     const n2 = nodeMap[edge.to];
     if (!n1 || !n2) return false;
     if (collapsedIdleIds.has(edge.from) || collapsedIdleIds.has(edge.to)) return false;
-    if (currentRigFilter !== 'all' && (!edge.from.endsWith('@' + currentRigFilter) || !edge.to.endsWith('@' + currentRigFilter))) return false;
+    if (!seatInRigScope(currentRigFilter, edge.from) || !seatInRigScope(currentRigFilter, edge.to)) return false;
     const pairKey = edge.from < edge.to ? `${edge.from}|${edge.to}` : `${edge.to}|${edge.from}`;
     pairTotal.set(pairKey, (pairTotal.get(pairKey) || 0) + 1);
     return true;
@@ -491,7 +492,8 @@ export function renderTopology(deps) {
   const svgGroup = doc.getElementById('svgEdgesGroup');
   const nodeMap = Object.fromEntries(AGENTS.map(a => [a.id, a]));
 
-  const activeEdges = EDGES.filter(e =>
+  const scopedEdges = EDGES.filter(e => seatInRigScope(currentRigFilter, e.from) && seatInRigScope(currentRigFilter, e.to));
+  const activeEdges = scopedEdges.filter(e =>
     isEdgeInSlice(e) &&
     (!hoveredAgentId || e.from === hoveredAgentId || e.to === hoveredAgentId)
   );
@@ -504,7 +506,7 @@ export function renderTopology(deps) {
   }
 
   const activeEndpointIds = new Set();
-  EDGES.forEach(e => {
+  scopedEdges.forEach(e => {
     const st = String(e.queueStatus || (e.liveActive ? 'live' : 'ghost')).toLowerCase();
     if (st !== 'ghost') {
       activeEndpointIds.add(e.from);
@@ -516,7 +518,7 @@ export function renderTopology(deps) {
   const collapsedIdleNames = [];
   if (hideIdleNodes) {
     AGENTS.forEach(a => {
-      if (currentRigFilter !== 'all' && !a.id.endsWith('@' + currentRigFilter)) return;
+      if (!seatInRigScope(currentRigFilter, a.id)) return;
       const isHotCtx = typeof a.ctxPct === 'number' && a.ctxPct >= 75;
       const isPureIdle = a.state === 'idle' && !a.isAnomaly && !isHotCtx && a.id !== selectedAgentId && !activeEndpointIds.has(a.id);
       if (isPureIdle) {
@@ -544,7 +546,7 @@ export function renderTopology(deps) {
   let ch = wrapEl?.clientHeight || nodesLayer.clientHeight || 510;
   const isDetailed = doc.body.classList.contains('density-detailed');
   const baseVisibleAgents = AGENTS.filter(a => {
-    const isRigMatch = currentRigFilter === 'all' || a.id.endsWith('@' + currentRigFilter);
+    const isRigMatch = seatInRigScope(currentRigFilter, a.id);
     return isRigMatch && !collapsedIdleIds.has(a.id);
   });
 
@@ -561,8 +563,8 @@ export function renderTopology(deps) {
     }
   }
 
-  const quietRes = (currentRigFilter === 'all' && calmMode)
-    ? classifyQuietRigClusters(baseVisibleAgents, EDGES, {
+  const quietRes = (!singleRigScope(currentRigFilter) && calmMode)
+    ? classifyQuietRigClusters(baseVisibleAgents, scopedEdges, {
         recentActiveIds,
         useHysteresis: graphLayoutMode === 'dynamic',
         selectedAgentId,
@@ -586,7 +588,7 @@ export function renderTopology(deps) {
     quietPill.classList.toggle('visible', quietRes.minimizedClusters.length > 0);
   }
 
-  const { tiers: visibleTiers, activeNodes } = classifyNodeActivityTier(visibleAgents, EDGES, {
+  const { tiers: visibleTiers, activeNodes } = classifyNodeActivityTier(visibleAgents, scopedEdges, {
     recentActiveIds, useHysteresis: graphLayoutMode === 'dynamic'
   });
   const activeRigIds = new Set();
@@ -594,7 +596,7 @@ export function renderTopology(deps) {
     const id = String(agent.id || '');
     activeRigIds.add(id.includes('@') ? id.slice(id.lastIndexOf('@') + 1) : 'local');
   }
-  const useCompactClusterTitle = currentRigFilter === 'all' && activeRigIds.size >= 2;
+  const useCompactClusterTitle = !singleRigScope(currentRigFilter) && activeRigIds.size >= 2;
   const resolveCardTitle = (agent) => {
     const base = getNodeDisplayTitle(agent);
     if (!useCompactClusterTitle || !agent || !agent.id) return base;
@@ -653,7 +655,7 @@ export function renderTopology(deps) {
   const layoutResult = (typeof computeTopologyLayout === 'function')
     ? computeTopologyLayout({
         agents: visibleAgents.map(a => ({ ...a, displayTitle: resolveCardTitle(a) })),
-        edges: EDGES,
+        edges: scopedEdges,
         mode: graphLayoutMode,
         canvasWidth: cw,
         canvasHeight: ch,
@@ -777,7 +779,7 @@ export function renderTopology(deps) {
     AGENTS.forEach(agent => {
       const el = nodesLayer.querySelector(`.agent-node[data-agent-id="${agent.id}"]`);
       if (!el) return;
-      const isRigMatch = currentRigFilter === 'all' || agent.id.endsWith('@' + currentRigFilter);
+      const isRigMatch = seatInRigScope(currentRigFilter, agent.id);
       const isHidden = hiddenNodeIds.has(agent.id) || !isRigMatch;
       el.style.display = isHidden ? 'none' : '';
       if (isHidden) return;
@@ -848,7 +850,7 @@ export function renderTopology(deps) {
         }
       }
 
-      const stripRigInCard = Boolean((currentRigFilter && currentRigFilter !== 'all') || clustered);
+      const stripRigInCard = Boolean(singleRigScope(currentRigFilter) || clustered);
       const nameEl = el.querySelector('.node-name');
       if (nameEl) {
         const baseTitle = resolveCardTitle(agent);

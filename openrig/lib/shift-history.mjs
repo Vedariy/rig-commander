@@ -1,3 +1,4 @@
+import { rigInScope, seatInRigScope } from '../assets/domain/rig-scope.js';
 /**
  * Append-only persistent JSONL shift history store (ADR-0014).
  *
@@ -205,7 +206,7 @@ export class ShiftHistoryStore {
     for (let i = 0; i < this.events.length; i++) {
       const ev = this.events[i];
       if (ev.tsMs < sinceMs || ev.tsMs > untilMs) continue;
-      if (rigId && rigId !== 'all' && ev.rigId !== rigId && !(ev.seatId && ev.seatId.endsWith('@' + rigId))) {
+      if (!rigInScope(rigId, ev.rigId) && !seatInRigScope(rigId, ev.seatId)) {
         continue;
       }
       if (kindSet && !kindSet.has(ev.kind)) continue;

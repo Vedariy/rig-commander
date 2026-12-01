@@ -1,3 +1,4 @@
+import * as rigScope from '../openrig/assets/domain/rig-scope.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
@@ -277,7 +278,7 @@ test('v3.10.0 Universal tmux preset, FinOps pill, zero scattered widget-hints & 
   for (const el of Object.values(els)) el.classList._s = el.classes;
   const bodyClasses = new Set();
   const sandbox = {
-    console,
+    ...rigScope, console,
     location: { pathname: '/demo', search: '', protocol: 'http:', port: '7440', hostname: '127.0.0.1' },
     navigator: { language: 'en' },
     localStorage: { getItem: () => null, setItem() {} },
@@ -355,7 +356,7 @@ test('v3.9.0 index.html enforces #autoConsentInspectorRoot below #nodeInspector,
   const badgeEl = { hidden: true, textContent: '', title: '' };
   const bodyClasses = new Set();
   const sandbox = {
-    console,
+    ...rigScope, console,
     location: { pathname: '/demo', search: '', protocol: 'http:', port: '7440', hostname: '127.0.0.1' },
     navigator: { language: 'ru' },
     localStorage: { getItem: () => null, setItem() {} },
@@ -431,7 +432,7 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
   const sent = [];
   const timers = [];
   const sandbox = {
-    console,
+    ...rigScope, console,
     location: { pathname: '/demo', search: '', protocol: 'http:', port: '7440', hostname: '127.0.0.1' },
     navigator: { language: 'en' },
     localStorage: { getItem: () => null, setItem() {} },

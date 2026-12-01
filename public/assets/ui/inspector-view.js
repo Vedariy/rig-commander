@@ -1,3 +1,4 @@
+import { seatInRigScope } from '../domain/rig-scope.js';
 /** Inspector, queue scorecards and context lineage. The deck supplies current state on each render. */
 import { getHitlPromptPresentation, detectLiveHitlPrompt, classifyTerminalScreen } from '../domain/prompt-parser.js';
 import { buildSeatScopeKey, buildSeatSendKey } from '../domain/action-guard.js';
@@ -1090,8 +1091,14 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     : `${thermal.label}${showBurnInline ? ' • ' + computeBurn(agent, deckLang).label : ''}${staleCtxSuffix}`;
 
   // Precompute Queue & QA scope models so lens badges in Sticky Chrome are exact
+  const scopedQueueInput = currentRigFilter === 'all'
+    ? queueItems
+    : queueItems.filter(q => seatInRigScope(currentRigFilter, q.fromId || q.from) || seatInRigScope(currentRigFilter, q.toId || q.to));
+  const scopedAgentsInput = currentRigFilter === 'all'
+    ? agents
+    : agents.filter(a => seatInRigScope(currentRigFilter, a.id));
   const rawRequestedQScope = ctx.inspectorQueueScope || 'seat';
-  const prelimScopedQ = scopeQueueEnvelopes(queueItems, {
+  const prelimScopedQ = scopeQueueEnvelopes(scopedQueueInput, {
     agent,
     scope: rawRequestedQScope,
     onlyBlocked: Boolean(ctx.inspectorQueueOnlyBlocked),
@@ -1103,17 +1110,17 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     : prelimScopedQ.scope;
   const scopedQ = effectiveQScope === prelimScopedQ.scope
     ? prelimScopedQ
-    : scopeQueueEnvelopes(queueItems, {
+    : scopeQueueEnvelopes(scopedQueueInput, {
         agent,
         scope: effectiveQScope,
         onlyBlocked: Boolean(ctx.inspectorQueueOnlyBlocked),
         shortSeat,
         resolveSeatIdByShort
       });
-  const qaModel = classifyQaScorecards(agents, {
+  const qaModel = classifyQaScorecards(scopedAgentsInput, {
     selectedAgent: agent,
     scope: ctx.inspectorQaScope || 'rig',
-    queueItems,
+    queueItems: scopedQueueInput,
     ganttRows
   });
 

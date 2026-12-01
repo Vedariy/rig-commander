@@ -47,7 +47,10 @@ const SAFE_ID_RE = /^[a-zA-Z0-9._@-]{1,96}$/;
 export function sanitizeDeckPrefs(raw = {}) {
   const src = (raw && typeof raw === 'object') ? raw : {};
   const rigRaw = typeof src.rigFilter === 'string' ? src.rigFilter.trim() : '';
-  const rigFilter = rigRaw === 'all' || SAFE_ID_RE.test(rigRaw) ? rigRaw : DEFAULT_DECK_PREFS.rigFilter;
+  const validRigId = id => typeof id === 'string' && id.length > 0 && id.length <= 256 && !/[<>\x00-\x1f]/.test(id);
+  const rigFilter = Array.isArray(src.rigFilter)
+    ? [...new Set(src.rigFilter.filter(validRigId))]
+    : validRigId(rigRaw) ? rigRaw : DEFAULT_DECK_PREFS.rigFilter;
 
   const seatRaw = typeof src.selectedAgentId === 'string' ? src.selectedAgentId.trim() : '';
   const selectedAgentId = SAFE_ID_RE.test(seatRaw) ? seatRaw : '';

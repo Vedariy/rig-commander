@@ -255,5 +255,7 @@ export {
   sortGitWorktreeFiles
 } from './inspector-model.js';
 
+export { reconcileRigSelection, buildRigScope, rigInScope, seatInRigScope, singleRigScope, rigScopeLabel } from './rig-scope.js';
+
 
 

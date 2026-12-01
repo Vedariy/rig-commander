@@ -1,3 +1,4 @@
+import * as rigScope from '../openrig/assets/domain/rig-scope.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -10,7 +11,7 @@ const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url)
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function fixture(pathname = '/demo', stored = null) {
  const calls=[], values=new Map(stored ? [[PREFS_STORAGE_KEY,JSON.stringify(stored)]] : []);
- const context={ console, location:{pathname,search:'',protocol:'http:',port:'7440',hostname:'127.0.0.1'}, navigator:{language:'en'},
+ const context={ ...rigScope, console, location:{pathname,search:'',protocol:'http:',port:'7440',hostname:'127.0.0.1'}, navigator:{language:'en'},
   localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},sessionStorage:{getItem:()=>null},
   document:{addEventListener(){},getElementById(){return null;},querySelector(){return null;},querySelectorAll(){return[];},body:{classList:{toggle(){},contains(){return false;}}}},
   addEventListener(){},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},tDeck,loadDeckPrefs,saveDeckPrefs,sanitizeBillingPlans,PREFS_STORAGE_KEY,GanttView,

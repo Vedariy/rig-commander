@@ -165,11 +165,10 @@
     <div class="brand">
       <div class="brand-copy">
         <div class="brand-title">
-          <select id="rigFilterSelect" class="rig-select" aria-label="Rig filter" onchange="onRigFilterChange(this.value)">
-            <option value="all" selected data-i18n="hud.allRigs">🌐 ВСЕ РИГИ (2)</option>
-            <option value="core-platform">🎯 core-platform</option>
-            <option value="kernel">⚙️ kernel</option>
-          </select>
+          <span id="rigFilterSelect">
+            <button id="rigFilterTrigger" popovertarget="rigFilterPopup" type="button" class="rig-select" aria-controls="rigFilterPopup" aria-expanded="false">Все риги</button>
+            <span id="rigFilterPopup" popover="auto" role="group"><span id="rigScopeHint" role="status"></span><span class="rig-options"></span></span>
+          </span>
         </div>
         <div class="brand-sub" id="lastSyncSubtitle">SANKEY TRAFFIC • LIVE TMUX CAPTURE • DECISIONS TSV • QA BOUNCE-BACK</div>
       </div>
@@ -274,6 +273,7 @@
         </span>
       </div>
 
+      <div id="rigScopeEmpty" hidden><span data-i18n="rig.none"></span> <button type="button" class="hud-segment-btn" data-i18n="rig.selectAll" onclick="onRigFilterChange('all')"></button></div>
       <div class="canvas-wrap">
         <svg class="topology-svg" id="topologySvg" viewBox="0 0 1000 510" preserveAspectRatio="none">
           <defs>
@@ -1254,7 +1254,6 @@
     if (!IS_OFFLINE_DEMO) {
       AGENTS.length = 0; EDGES.length = 0; LIVE_QITEMS.length = 0; RECENT_DECISIONS.length = 0; SLICES_LANES.length = 0;
       PAIR_ENVELOPES = {}; selectedAgentId = '';
-      const sel = document.getElementById('rigFilterSelect'); if (sel) sel.replaceChildren(new Option('—', 'all'));
     }
     function updateStartupPresentation() {
       if (IS_OFFLINE_DEMO) return;
@@ -1397,7 +1396,6 @@
       const target = nextPreset === 'universal' ? 'universal' : 'openrig';
       demoPreset = target;
       document.body?.classList?.toggle('demo-preset-universal', demoPreset === 'universal');
-      currentRigFilter = 'all';
       currentSliceFilter = 'all';
       Object.keys(DEMO_SCREEN_OVERRIDES).forEach(k => delete DEMO_SCREEN_OVERRIDES[k]);
       Object.keys(lastScreenBySeat).forEach(k => delete lastScreenBySeat[k]);
@@ -1434,6 +1432,7 @@
       liveScreenCapture = getDemoTerminalCapture(selectedAgentId);
       lastScreenBySeat[selectedAgentId] = liveScreenCapture;
       seedDemoOntologyState();
+      if (renderRigPicker) applyRigCatalog(window.ONTOLOGY_SNAPSHOT.rigs, window.ONTOLOGY_SNAPSHOT.seats);
       localizeDemoData(deckLang);
       rebuildDemoIntelligence();
       syncDemoHeader();
@@ -1764,7 +1763,7 @@
           }
           return [...new Set(AGENTS.map(a => String(a?.id || '').split('@')[1]).filter(Boolean))];
         },
-        getSelectedSeat: () => AGENTS.find(a => a.id === selectedAgentId) || AGENTS[0] || null,
+        getSelectedSeat: () => AGENTS.find(a => a.id === selectedAgentId && inCurrentRig(a.id)) || null,
         getJson: async (endpoint) => {
           const res = await deckFetch(endpoint, { cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1848,6 +1847,36 @@
     let hoveredAgentId = null;
     let currentSliceFilter = 'all';
     let currentRigFilter = 'all';
+    let rigSelection = 'all';
+    let rigCatalog = [];
+    let renderRigPicker;
+    const inCurrentRig = id => seatInRigScope(currentRigFilter, id);
+
+    function updateRigPicker() {
+      renderRigPicker?.(rigSelection, rigCatalog, td);
+      const empty = document.getElementById('rigScopeEmpty');
+      if (empty) empty.hidden = rigSelection === 'all' || rigSelection.length > 0;
+    }
+
+    function applyRigCatalog(rigs, seats = []) {
+      rigCatalog = rigs;
+      const next = reconcileRigSelection(rigSelection, rigs);
+      if (JSON.stringify(next) !== JSON.stringify(rigSelection)) persistDeckPref({ rigFilter: next });
+      rigSelection = next;
+      currentRigFilter = buildRigScope(next, rigs, seats);
+      if (hoveredAgentId && !inCurrentRig(hoveredAgentId)) hoveredAgentId = null;
+      if (!inCurrentRig(selectedAgentId)) {
+        selectedAgentId = '';
+        liveScreenCapture = '';
+      }
+      if (modalSeatId && !inCurrentRig(modalSeatId)) closeTerminalModal();
+      if (currentSliceFilter !== 'all' && !getVisibleSliceLanes().some(l => l.id === currentSliceFilter)) {
+        currentSliceFilter = 'all';
+        updateActiveFilterLabel();
+      }
+      paletteIndexCache = null;
+      updateRigPicker();
+    }
     let calmMode = false;
     const expandedQuietRigs = new Set();
     let hideIdleNodes = false;
@@ -1884,9 +1913,10 @@
 
     function onRigFilterChange(val) {
       resilienceUi?.cancel();
-      currentRigFilter = val;
-      persistDeckPref({ rigFilter: val });
-      if (typeof connectTelemetryStream === 'function' && IS_LIVE) connectTelemetryStream(true);
+      rigSelection = val;
+      applyRigCatalog(rigCatalog, window.ONTOLOGY_SNAPSHOT?.seats);
+      persistDeckPref({ rigFilter: rigSelection });
+      if (IS_LIVE) syncTmuxStream();
       renderTriageStrip();
       renderReservoirs();
       renderWaitRadarAndDecisions();
@@ -1894,7 +1924,8 @@
       renderSwimlanes();
       renderInspectorAndScorecards(true);
       renderEdgeXray();
-      refreshTelemetryNow();
+      updatePaletteTriageBadge();
+      if (document.getElementById('shiftDigestModal')?.classList.contains('open')) refreshShiftDigestModal();
     }
 
     function getNodeDisplayTitle(agent) {
@@ -1903,12 +1934,14 @@
       const atIdx = rawId.lastIndexOf('@');
       const seatPart = atIdx > 0 ? rawId.slice(0, atIdx) : String(agent.shortName || rawId);
       const rigPart = atIdx > 0 ? rawId.slice(atIdx + 1) : '';
-      if (currentRigFilter && currentRigFilter !== 'all') {
-        if (!rigPart || rigPart === currentRigFilter) return seatPart;
+      if (singleRigScope(currentRigFilter)) {
+        if (!rigPart || inCurrentRig(rawId)) return seatPart;
       }
       if (window.LIVE_DISCOVERY_MODE === 'universal') {
         return seatPart;
       }
+      if (currentRigFilter !== 'all' && !singleRigScope(currentRigFilter) && rigPart &&
+          AGENTS.some(other => other.id !== rawId && inCurrentRig(other.id) && other.id.split('@')[0] === seatPart)) return rawId;
       if (!IS_LIVE && agent.shortName) {
         return agent.shortName;
       }
@@ -1957,12 +1990,11 @@
 
     function isLaneInCurrentRig(lane) {
       if (!lane || currentRigFilter === 'all') return true;
-      const suffix = '@' + currentRigFilter;
       if (Array.isArray(lane.rigs) && lane.rigs.length > 0) {
-        return lane.rigs.includes(currentRigFilter);
+        return lane.rigs.some(id => rigInScope(currentRigFilter, id));
       }
       if (Array.isArray(lane.coderIds) && lane.coderIds.length > 0) {
-        return lane.coderIds.some(cid => String(cid || '').endsWith(suffix));
+        return lane.coderIds.some(inCurrentRig);
       }
       return false;
     }
@@ -2014,17 +2046,17 @@
 
     function shortSeat(id) {
       const raw = String(id || '');
-      if (currentRigFilter && currentRigFilter !== 'all') {
-        const suffix = '@' + currentRigFilter;
-        if (raw.endsWith(suffix)) return raw.slice(0, -suffix.length);
+      if (singleRigScope(currentRigFilter)) {
+        if (inCurrentRig(raw) && raw.includes('@')) return raw.slice(0, raw.lastIndexOf('@'));
       }
       return raw.replace('@core-platform', '').replace('@kernel', ' (kernel)');
     }
 
     function formatRoleForRig(roleText) {
       const raw = String(roleText || '');
-      if (currentRigFilter && currentRigFilter !== 'all') {
-        return raw.split('@' + currentRigFilter).join('');
+      if (singleRigScope(currentRigFilter)) {
+        const keys = typeof currentRigFilter === 'string' ? [currentRigFilter] : currentRigFilter.keys;
+        return keys.reduce((text, key) => text.split('@' + key).join(''), raw);
       }
       return raw;
     }
@@ -2320,15 +2352,15 @@
     function resolveSeatIdByShort(shortOrId) {
       if (!shortOrId) return null;
       const clean = String(shortOrId).replace(/^[^\w-]+/, '').trim();
-      const hit = AGENTS.find(a => a.id === shortOrId || a.id === clean || a.shortName === shortOrId || a.shortName === clean || a.id.startsWith(clean + '@'));
-      return hit ? hit.id : null;
+      const exact = AGENTS.find(a => a.id === shortOrId || a.id === clean);
+      if (exact) return inCurrentRig(exact.id) ? exact.id : null;
+      const hits = AGENTS.filter(a => inCurrentRig(a.id) && (a.shortName === shortOrId || a.shortName === clean || a.id.startsWith(clean + '@')));
+      return hits.length === 1 ? hits[0].id : null;
     }
 
     function buildLiveRadar() {
       const items = [];
-      const rigAgents = currentRigFilter === 'all'
-        ? AGENTS
-        : AGENTS.filter(a => a.id.endsWith('@' + currentRigFilter));
+      const rigAgents = AGENTS.filter(a => inCurrentRig(a.id));
 
       // P0: agents waiting for a human (needsInput / needsAttention)
       for (const a of rigAgents) {
@@ -2397,7 +2429,7 @@
       for (const q of queueSource) {
         const src = String(q.sourceSession || '');
         const dst = String(q.destinationSession || '');
-        if (currentRigFilter !== 'all' && !src.endsWith('@' + currentRigFilter) && !dst.endsWith('@' + currentRigFilter)) {
+        if (currentRigFilter !== 'all' && !inCurrentRig(src) && !inCurrentRig(dst)) {
           continue;
         }
         const isSystemNoise = src.includes('change-detector') || src.includes('@external') || String(q.summary || '').includes('undelivered-wake');
@@ -2468,6 +2500,8 @@
     }
 
     function renderWaitRadarAndDecisions() {
+      const scopedDecisions = RECENT_DECISIONS.filter(d => currentRigFilter === 'all' || rigInScope(currentRigFilter, d.rigId) ||
+        getVisibleSliceLanes().some(l => l.id === d.slice));
       const waitContainer = document.getElementById('waitListContainer');
       const source = buildLiveRadar();
       const sliceFiltered = source.filter(q =>
@@ -2634,13 +2668,13 @@
       const decContainer = document.getElementById('decisionsListContainer');
       const titleSpan = document.getElementById('decisionsJournalTitle');
       if (titleSpan) {
-        const firstWithDate = RECENT_DECISIONS.find(d => d.dateFile);
+        const firstWithDate = scopedDecisions.find(d => d.dateFile);
         const fileName = firstWithDate ? `decisions/${firstWithDate.dateFile}.tsv` : 'decisions/*.tsv';
         titleSpan.textContent = `${td('radar.decisionsTitle')} (${fileName})`;
       }
-      const nextDecHtml = RECENT_DECISIONS.length === 0
+      const nextDecHtml = scopedDecisions.length === 0
         ? `<div style="font-size:12px; color:#94a3b8; font-family:var(--font-mono); padding:8px 6px;">${td('radar.decisionsEmpty')}</div>`
-        : RECENT_DECISIONS.slice(0, 6).map(d => `
+        : scopedDecisions.slice(0, 6).map(d => `
         <div class="decision-item">
           <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:11px; color:#e9d5ff; font-weight:700; margin-bottom:4px;">
             <span>📌 ${d.slice}</span>
@@ -3122,7 +3156,10 @@
     function getInspectorViewDeps() {
       const telemetryOffline = Boolean(IS_LIVE && telemetryConsecutiveFailures >= 2 && !telemetrySseConnected);
       return {
-        agents: AGENTS, isLive: IS_LIVE, queueItems: LIVE_QITEMS, openQueue: LIVE_OPEN_QUEUE,
+        agents: AGENTS.filter(a => inCurrentRig(a.id)), isLive: IS_LIVE,
+        queueItems: currentRigFilter === 'all' ? LIVE_QITEMS : LIVE_QITEMS.map(q => ({
+          ...q, fromId: q.fromId || resolveSeatIdByShort(q.from), toId: q.toId || resolveSeatIdByShort(q.to)
+        })), openQueue: LIVE_OPEN_QUEUE,
         ontologySnapshot: window.ONTOLOGY_SNAPSHOT, intelligence: window.LIVE_INTELLIGENCE,
         ganttRows: window.LIVE_GANTT, showAllQueuePackets: window.__showAllQueuePackets,
         deckLang, td, escapeHtml, shortSeat, getNodeDisplayTitle, resolveSeatIdByShort,
@@ -3283,11 +3320,20 @@
       if (body) body.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function acceptScopedSeat(id) {
+      if (id && inCurrentRig(id)) return true;
+      const button = document.getElementById('rigFilterTrigger');
+      if (button && button.getAttribute('aria-expanded') !== 'true') button.click();
+      document.getElementById('rigScopeHint').textContent = td('rig.chooseRig');
+      return false;
+    }
+
     function dispatchOntologyAction(btn) {
       if (!btn || btn.disabled) return;
       const actionId = btn.getAttribute('data-action-id') || '';
       const transport = btn.getAttribute('data-transport') || '';
       const seatId = btn.getAttribute('data-seat') || '';
+      if (seatId && !acceptScopedSeat(seatId)) return;
       const payload = btn.getAttribute('data-payload') || '';
       const findingId = btn.getAttribute('data-finding-id') || '';
       const requestedStatus = btn.getAttribute('data-status') || 'cmdSendStatus';
@@ -3363,8 +3409,14 @@
     }
 
     function renderInspectorAndScorecards(flashHighlight = false) {
+      const agent = AGENTS.find(a => a.id === selectedAgentId && inCurrentRig(a.id));
+      const body = document.getElementById('inspectorPanelBody');
+      body.hidden = !agent;
+      if (!agent) {
+        document.getElementById('selectedNodeHeaderBadge').textContent = td('rig.chooseSeat');
+        return;
+      }
       const res = InspectorView.renderInspectorAndScorecards(document, getInspectorViewDeps(), flashHighlight);
-      const agent = AGENTS.find(a => a.id === selectedAgentId) || AGENTS[0];
       if (agent) {
         const promptOptsBar = document.getElementById('inspectorPromptOptionsBar');
         if (promptOptsBar) {
@@ -3424,6 +3476,7 @@
     }
 
     async function fetchTerminalCapture(seatId, silent = false) {
+      if (!seatId || !inCurrentRig(seatId)) return;
       const box = document.getElementById('tmuxScreenBox');
       const targetAgent = AGENTS.find(x => x.id === seatId);
       if (targetAgent && (targetAgent.hasLivePane === false || /\(JSONL\)$/i.test(String(targetAgent.role || '')))) {
@@ -3616,19 +3669,14 @@
         telemetrySseSource = null;
       }
       telemetrySseConnected = false;
-      telemetrySseRig = '';
     }
 
     function connectTelemetryStream(forceReconnect = false) {
       if (IS_OFFLINE_DEMO || !IS_LIVE || !startupTelemetryFresh || !startupPageActive || telemetrySseFailures >= 3 || typeof EventSource !== 'function') return;
-      const targetRig = currentRigFilter || 'all';
-      if (!forceReconnect && telemetrySseSource && telemetrySseRig === targetRig) return;
+      if (!forceReconnect && telemetrySseSource) return;
       disconnectTelemetryStream();
-      telemetrySseRig = targetRig;
 
-      const qs = new URLSearchParams();
-      if (targetRig !== 'all') qs.set('rig', targetRig);
-      const url = `/api/events${qs.toString() ? `?${qs.toString()}` : ''}`;
+      const url = '/api/events';
       try {
         const es = new EventSource(url);
         telemetrySseSource = es;
@@ -3754,8 +3802,8 @@
     });
 
     let telemetryFetchInFlight = false;
+    let telemetryRequest = 0;
     let telemetryConsecutiveFailures = 0;
-    let lastTelemetryRig = null;
     let lastHistoryRev = '';
     let lastCachedHistory = null;
     let lastGuidanceRev = '';
@@ -3766,22 +3814,13 @@
 
     async function refreshTelemetryNow(force = false) {
       if (IS_OFFLINE_DEMO) return;
-      if (telemetryFetchInFlight || !startupPageActive || document.visibilityState === 'hidden') return;
+      if ((telemetryFetchInFlight && !force) || !startupPageActive || document.visibilityState === 'hidden') return;
       telemetryFetchInFlight = true;
+      const request = ++telemetryRequest;
       const startupFetch = startupRequest();
       let startupBridgeReplied = false;
       try {
-        if (lastTelemetryRig !== currentRigFilter) {
-          lastTelemetryRig = currentRigFilter;
-          lastHistoryRev = '';
-          lastCachedHistory = null;
-          lastGuidanceRev = '';
-          lastCachedGuidance = null;
-          lastGitRadarRev = '';
-          lastCachedGitRadar = null;
-        }
         const qs = new URLSearchParams();
-        if (currentRigFilter !== 'all') qs.set('rig', currentRigFilter);
         if (lastHistoryRev && lastCachedHistory) qs.set('historyRev', lastHistoryRev);
         if (lastGuidanceRev && lastCachedGuidance) qs.set('guidanceRev', lastGuidanceRev);
         if (lastGitRadarRev && lastCachedGitRadar) qs.set('gitRadarRev', lastGitRadarRev);
@@ -3794,6 +3833,7 @@
         }
         if (!res.ok) throw new Error('Offline');
         const data = await res.json();
+        if (request !== telemetryRequest) return;
         if (!Array.isArray(data.nodes) || !Array.isArray(data.availableRigs)) throw new Error('Invalid telemetry response');
         startupTelemetryFresh = true;
         startupUsageKnown = Object.values(data.seatUsage || {}).some(u => u && typeof u.totalTokens === 'number' && u.source !== 'none');
@@ -3850,35 +3890,7 @@
         const hasLiveDaemonData = snapshot.hasLiveDaemonData;
         updateLiveConnectionBadgeUi(hasLiveDaemonData, data.discoveryMode);
 
-        {
-          const rigNames = snapshot.rigs.map(r => r.name);
-          const effectiveRig = typeof resolveEffectiveRigFilter === 'function'
-            ? resolveEffectiveRigFilter(currentRigFilter, rigNames)
-            : currentRigFilter;
-          const rigChangedFallback = effectiveRig !== currentRigFilter;
-          if (rigChangedFallback) {
-            currentRigFilter = effectiveRig;
-            persistDeckPref({ rigFilter: effectiveRig });
-          }
-          const sel = document.getElementById('rigFilterSelect');
-          if (sel) {
-            const curVal = currentRigFilter;
-            const optionsHtml = [
-              `<option value="all"${curVal === 'all' ? ' selected' : ''}>${td('hud.allRigs')} (${snapshot.rigs.length})</option>`,
-              ...snapshot.rigs.map(r =>
-                `<option value="${escapeHtml(r.name)}"${curVal === r.name ? ' selected' : ''}>${r.status === 'running' ? '🟢' : '🟡'} ${escapeHtml(r.name)} (${r.runningCount}/${r.nodeCount})</option>`
-              )
-            ].join('');
-            if (sel.getAttribute('data-rigs-key') !== optionsHtml) {
-              sel.innerHTML = optionsHtml;
-              sel.setAttribute('data-rigs-key', optionsHtml);
-            }
-            if (sel.value !== curVal) sel.value = curVal;
-          }
-          if (rigChangedFallback) {
-            setTimeout(() => refreshTelemetryNow(), 50);
-          }
-        }
+        if (Array.isArray(data.availableRigs)) applyRigCatalog(snapshot.rigs, snapshot.seats);
 
         const timeStr = new Date(snapshot.timestamp).toLocaleTimeString(deckLang === 'en' ? 'en-US' : 'ru-RU');
         const modeLabel = data.discoveryMode === 'universal' ? 'CLAUDE / CODEX / TMUX' : 'RIG DAEMON';
@@ -3888,7 +3900,7 @@
         let workingCount = 0;
         let attnNodes = [];
         if (Array.isArray(data.nodes)) {
-          {
+          if (Array.isArray(data.availableRigs) || (data.nodes.length > 0 && !hasPurgedSnapshotSeeds)) {
             hasPurgedSnapshotSeeds = true;
             const liveIds = new Set(Object.keys(snapshot.seatsById));
             const removedIds = new Set();
@@ -3905,15 +3917,14 @@
             }
             if (removedIds.has(selectedAgentId)) {
               const seatPrefix = String(selectedAgentId).split('@')[0] + '@';
-              const liveMatch = snapshot.seats.find(s => s.seatId.startsWith(seatPrefix));
+              const liveMatch = snapshot.seats.find(s => inCurrentRig(s.seatId) && s.seatId.startsWith(seatPrefix));
               selectedAgentId = (liveMatch && liveMatch.seatId) ||
-                (snapshot.seats[0] && snapshot.seats[0].seatId) ||
-                selectedAgentId;
+                (currentRigFilter === 'all' && snapshot.seats[0]?.seatId) || '';
               hasDoneInitialCapture = true;
               if (selectedAgentId) fetchTerminalCapture(selectedAgentId, true);
             }
             const nl = document.getElementById('nodesLayer');
-            if (nl) nl.innerHTML = '';
+            if (nl && removedIds.size) nl.innerHTML = '';
           }
           for (const liveNode of data.nodes) {
             const target = ensureDynamicAgent(liveNode);
@@ -4116,6 +4127,7 @@
         if (Array.isArray(data.decisions)) {
           RECENT_DECISIONS = data.decisions.map(d => ({
             dateFile: d.dateFile,
+            rigId: d.rigId,
             time: d.time,
             slice: d.slice,
             decision: d.decision,
@@ -4307,7 +4319,7 @@
         disconnectTelemetryStream(); disconnectTmuxStream();
         updateStartupPresentation();
       } finally {
-        startupFetch.done(); telemetryFetchInFlight = false;
+        startupFetch.done(); if (request === telemetryRequest) telemetryFetchInFlight = false;
       }
     }
 
@@ -4316,8 +4328,7 @@
       const blockers = radarItems.filter(it => it && it.category === 'blocker');
       const p0Items = blockers.filter(it => it.prio === 0);
       const p1Count = Math.max(0, blockers.length - p0Items.length);
-      const rigSuffix = currentRigFilter && currentRigFilter !== 'all' ? ('@' + currentRigFilter) : '';
-      const topP0Agent = AGENTS.find(a => a && a.state === 'urgent' && (!rigSuffix || String(a.id).endsWith(rigSuffix))) || null;
+      const topP0Agent = AGENTS.find(a => a && a.state === 'urgent' && inCurrentRig(a.id)) || null;
       return {
         p0: p0Items.length,
         p1: p1Count,
@@ -4334,8 +4345,6 @@
       if (!container || !strip || !badge) return;
 
       const candidates = [];
-      const rigSuffix = currentRigFilter && currentRigFilter !== 'all' ? ('@' + currentRigFilter) : '';
-      const inCurrentRig = (seatId) => !rigSuffix || (seatId && String(seatId).endsWith(rigSuffix));
       const scopedAgents = AGENTS.filter(a => inCurrentRig(a.id));
       const scopedLanes = getVisibleSliceLanes();
 
@@ -4428,11 +4437,11 @@
         for (const rec of window.LIVE_INTELLIGENCE.topRecommendations) {
           const prio = rec.severity === 'p0_urgent' ? 0.5 : rec.severity === 'p1_high' ? 1.2 : rec.severity === 'p2_medium' ? 2.2 : 3.2;
           const seatId = rec.actionPlan?.seatTarget || rec.metrics?.affectedSeats?.[0] || '';
-          if (rigSuffix && seatId && !inCurrentRig(seatId)) continue;
+          if (currentRigFilter !== 'all' && seatId && !inCurrentRig(seatId)) continue;
           const affected = Array.isArray(rec.metrics?.affectedSeats) ? rec.metrics.affectedSeats : [];
-          if (rigSuffix && !seatId && affected.length > 0 && !affected.some(inCurrentRig)) continue;
+          if (currentRigFilter !== 'all' && !seatId && !affected.some(inCurrentRig)) continue;
           const recSlice = rec.metrics?.affectedSlices?.[0] || rec.actionPlan?.params?.slice || rec.actionPlan?.sliceTarget || rec.metrics?.slice || '';
-          if (rigSuffix && recSlice && !scopedLanes.some(l => l.id === recSlice)) continue;
+          if (currentRigFilter !== 'all' && recSlice && !scopedLanes.some(l => l.id === recSlice)) continue;
           const seatObj = AGENTS.find(x => x.id === seatId) || null;
           // The native CTX card already ranks this signal by the measured context level.
           if (rec.detectorId === 'quality.context_entropy' && seatObj && getSeatTriageSignal(seatObj)) continue;
@@ -4479,7 +4488,7 @@
       if (dedupedCandidates.length < 3) {
         for (const q of LIVE_OPEN_QUEUE) {
           if (q.state === 'in-progress') {
-            if (rigSuffix && q.destinationSession && !inCurrentRig(q.destinationSession)) continue;
+            if (!inCurrentRig(q.destinationSession)) continue;
             if (q.destinationSession && seenCandidateSeats.has(q.destinationSession)) continue;
             const sliceTag = ((q.tags || []).find(t => t.startsWith('slice:')) || '').replace('slice:', '') || 'task';
             if (q.destinationSession) seenCandidateSeats.add(q.destinationSession);
@@ -4498,7 +4507,7 @@
 
       // Take top 3
       const top3 = dedupedCandidates.slice(0, 3);
-      const healthScore = window.LIVE_INTELLIGENCE?.healthScore;
+      const healthScore = currentRigFilter === 'all' ? window.LIVE_INTELLIGENCE?.healthScore : null;
       const healthSuffix = typeof healthScore === 'number' ? ` • ${td('triage.health')}: ${healthScore}%` : '';
 
       const scores = Object.entries(window.LIVE_INTELLIGENCE?.rigHealthById || {});
@@ -4603,10 +4612,6 @@
       if (!container) return;
 
       const activePools = computeModelPools(AGENTS, currentRigFilter);
-      if (activePools.length === 0) {
-        container.innerHTML = '';
-        return;
-      }
 
       const finops = typeof computeFleetFinOpsReport === 'function'
         ? computeFleetFinOpsReport({
@@ -4729,6 +4734,7 @@
 
     function selectAgent(id, ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (!acceptScopedSeat(id)) return;
       const changed = selectedAgentId !== id;
       if (changed) {
         liveScreenCapture = lastScreenBySeat[id] || '';
@@ -4736,7 +4742,7 @@
         inspectorTruthOpen = false;
       }
       selectedAgentId = id;
-      if (changed && calmMode && currentRigFilter === 'all') renderTopology();
+      if (changed && calmMode && !singleRigScope(currentRigFilter)) renderTopology();
       persistDeckPref({ selectedAgentId: id });
       applyHoverClasses();
       if (changed) renderWaitRadarAndDecisions();
@@ -5048,6 +5054,7 @@
     }
 
     async function executeApiSend(seat, text, type, statusElId, actionId = '', controlEl = null) {
+      if (!acceptScopedSeat(seat)) return;
       const guard = getDeckActionGuard();
       const scopeKey = typeof buildSeatScopeKey === 'function' ? buildSeatScopeKey(seat) : `seat:${seat}`;
       const fingerprint = typeof buildSeatSendKey === 'function' ? buildSeatSendKey(seat, type, text) : `send:${seat}:${type}:${text}`;
@@ -5278,6 +5285,7 @@
     }
 
     function openTerminalModal(seatId) {
+      if (!acceptScopedSeat(seatId)) return;
       modalSeatId = seatId;
       const mBody = document.getElementById('terminalModalBody');
       const cachedScreen = lastScreenBySeat[seatId] || '';
@@ -5390,6 +5398,14 @@
       renderFleetAdvisorModal();
     }
 
+    function findingInCurrentRig(finding) {
+      if (currentRigFilter === 'all') return true;
+      const target = finding.actionPlan?.seatTarget;
+      if (target) return inCurrentRig(target);
+      return rigInScope(currentRigFilter, finding.rigId) || (finding.metrics?.affectedSeats || []).some(inCurrentRig) ||
+        (finding.metrics?.affectedSlices || []).some(id => getVisibleSliceLanes().some(l => l.id === id));
+    }
+
     function renderFleetAdvisorModal() {
       const modal = document.getElementById('fleetAdvisorModal');
       const body = document.getElementById('fleetAdvisorModalBody');
@@ -5403,12 +5419,20 @@
         topRecommendations: []
       };
 
-      const score = typeof intel.healthScore === 'number' ? intel.healthScore : 85;
-      const scoreColor = score >= 80 ? '#00ff9d' : score >= 60 ? '#f59e0b' : '#ff0055';
-      const scoreLabel = score >= 80 ? td('advisor.stable') : score >= 60 ? td('advisor.warn') : td('advisor.crit');
+      const findings = (intel.allFindings || []).filter(findingInCurrentRig);
+      const scopedAgents = AGENTS.filter(a => inCurrentRig(a.id));
+      const counts = currentRigFilter === 'all' ? intel.counts : findings.reduce((out, finding) => {
+        const level = String(finding.severity).split('_')[0];
+        out[level] = (out[level] || 0) + 1;
+        return out;
+      }, {});
+      const score = currentRigFilter === 'all' ? intel.healthScore : null;
+      const scoreText = typeof score === 'number' ? score + '%' : '—';
+      const scoreColor = score == null ? '#94a3b8' : score >= 80 ? '#00ff9d' : score >= 60 ? '#f59e0b' : '#ff0055';
+      const scoreLabel = score == null ? '' : score >= 80 ? td('advisor.stable') : score >= 60 ? td('advisor.warn') : td('advisor.crit');
 
       if (badge) {
-        badge.textContent = `${td('triage.health')}: ${score}% • ${scoreLabel}`;
+        badge.textContent = `${td('triage.health')}: ${scoreText}${scoreLabel ? ' • ' + scoreLabel : ''}`;
         badge.style.borderColor = scoreColor;
         badge.style.color = scoreColor;
       }
@@ -5428,11 +5452,10 @@
         btnVA.classList.toggle('active', !isHealthView);
       }
 
-      const findings = intel.allFindings || [];
-      const p0Count = intel.counts?.p0 || 0;
-      const p1Count = intel.counts?.p1 || 0;
-      const p2Count = intel.counts?.p2 || 0;
-      const p3Count = intel.counts?.p3 || 0;
+      const p0Count = counts?.p0 || 0;
+      const p1Count = counts?.p1 || 0;
+      const p2Count = counts?.p2 || 0;
+      const p3Count = counts?.p3 || 0;
       const bd = intel.scoreBreakdown || {
         base: 100,
         p0Penalty: Math.min(55, p0Count * 22),
@@ -5449,7 +5472,7 @@
               ${td('advisor.healthIndex')}
             </div>
             <div class="fleet-gauge-val" style="color:${scoreColor}; text-shadow:0 0 18px ${scoreColor};">
-              ${score}%
+              ${scoreText}
             </div>
             <div style="font-size:11px; font-family:var(--font-mono); color:${scoreColor}; font-weight:700; margin-top:4px;">
               ${scoreLabel}
@@ -5478,17 +5501,17 @@
             </div>
             <div class="fleet-kpi-item">
               <span class="fleet-kpi-label">${td('advisor.activeSeats')}</span>
-              <span class="fleet-kpi-val">${AGENTS.length} ${td('advisor.seatsUnit')}</span>
+              <span class="fleet-kpi-val">${scopedAgents.length} ${td('advisor.seatsUnit')}</span>
             </div>
           </div>
-          <div class="fleet-score-breakdown">
+          <div class="fleet-score-breakdown" ${currentRigFilter === 'all' ? '' : 'style="display:none"'}>
             <span style="font-weight:700; color:#e2e8f0;">${td('advisor.breakdownLabel')}</span>
             <span class="fleet-score-chip">100%</span>
             <span class="fleet-score-chip ${bd.p0Penalty > 0 ? 'has-penalty-p0' : ''}">−${bd.p0Penalty} (P0)</span>
             <span class="fleet-score-chip ${bd.p1Penalty > 0 ? 'has-penalty-p1' : ''}">−${bd.p1Penalty} (P1)</span>
             <span class="fleet-score-chip ${bd.p2Penalty > 0 ? 'has-penalty-p2' : ''}">−${bd.p2Penalty} (P2, ${td('advisor.breakdownCap')} −15)</span>
             <span class="fleet-score-chip ${bd.p3Penalty > 0 ? 'has-penalty-p3' : ''}">−${bd.p3Penalty} (P3, ${td('advisor.breakdownCap')} −5)</span>
-            <span style="font-weight:800; color:${scoreColor};">= ${score}%</span>
+            <span style="font-weight:800; color:${scoreColor};">= ${scoreText}</span>
           </div>
         </div>
       `;
@@ -5515,7 +5538,7 @@
       }
 
       // Also include any live urgent/hot/parked seats not yet present in intelligence findings
-      for (const a of AGENTS) {
+      for (const a of scopedAgents) {
         if (a.state === 'urgent' && !playbookSteps.some(s => s.actionDesc?.seatId === a.id && s.severity === 'p0_urgent')) {
           playbookSteps.unshift({
             severity: 'p0_urgent',
@@ -5697,7 +5720,7 @@
           tabContentHtml = filterPills + `<div style="display:flex; flex-direction:column; gap:10px;">${cardsHtml}</div>`;
         }
       } else if (activeFleetTab === 'quality') {
-        const coders = AGENTS.filter(a => a.reworkHistory || a.id.includes('coder'));
+        const coders = scopedAgents.filter(a => a.reworkHistory || a.id.includes('coder'));
         tabContentHtml = `
           <div style="font-size:12px; color:#94a3b8; margin-bottom:8px; font-family:var(--font-mono);">
             📊 МАТРИЦА КАЧЕСТВА И ВОЗВРАТОВ QA: Зависимость стабильности кода от контекста и истории кругов доработки.
@@ -5856,7 +5879,7 @@
         ` : '';
 
         const scopedSeatRows = AGENTS
-          .filter(a => a && a.usage && (currentRigFilter === 'all' || a.id.endsWith('@' + currentRigFilter)))
+          .filter(a => a && a.usage && (inCurrentRig(a.id)))
           .map(a => {
             const w = typeof getUsageForWindow === 'function' ? getUsageForWindow(a.usage, budgetWindow) : a.usage;
             const pid = typeof classifyModelPool === 'function' ? classifyModelPool(a) : 'other';
@@ -5917,7 +5940,7 @@
               </tr>
             </thead>
             <tbody>
-              ${AGENTS.map(a => {
+              ${AGENTS.filter(a => inCurrentRig(a.id)).map(a => {
                 const isCheck = a.id.includes('check');
                 const isOwner = a.id.includes('owner');
                 const wwrVal = isCheck ? '1.9' : isOwner ? '1.4' : '0.8';
@@ -6038,7 +6061,7 @@
         ganttItems,
         finopsReport: finops,
         windowKey: budgetWindow,
-        healthScore: health,
+        healthScore: currentRigFilter === 'all' ? health : null,
         anonymize: Boolean(shareCardAnonymize),
         lang: deckLang
       });
@@ -7286,7 +7309,7 @@
       const drawer = document.getElementById('edgeXrayDrawer');
       if (!drawer) return;
       const edge = selectedEdgeIdx !== null ? EDGES[selectedEdgeIdx] : null;
-      if (!edge) { drawer.style.display = 'none'; return; }
+      if (!edge || !inCurrentRig(edge.from) || !inCurrentRig(edge.to)) { drawer.style.display = 'none'; return; }
       drawer.innerHTML = TopologyView.renderEdgeXray(edge, {
         pairEnvelopes: PAIR_ENVELOPES, openQueue: LIVE_OPEN_QUEUE, expandedXrayEnvelopes,
         extractItemContextMeta, formatEnvelopeClock, ageLabel, shortSeat, escapeHtml, td,
@@ -7310,7 +7333,7 @@
     function renderFleetWorktreesTabHtml(radar) {
       const en = deckLang === 'en';
       const allWorkspaces = (radar && Array.isArray(radar.workspaces)) ? radar.workspaces : [];
-      const inRig = (seatIds = []) => currentRigFilter === 'all' || seatIds.some(s => String(s).endsWith('@' + currentRigFilter));
+      const inRig = (seatIds = []) => currentRigFilter === 'all' || seatIds.some(inCurrentRig);
       const workspaces = allWorkspaces.filter(w => inRig(w.seatIds));
       const conflicts = ((radar && Array.isArray(radar.conflicts)) ? radar.conflicts : [])
         .filter(c => currentRigFilter === 'all' || (c.workspaces || []).some(w => inRig(w.seatIds)));
@@ -7553,7 +7576,7 @@
         }
         renderGitDiffModalContent(sid, relFile, data);
       } catch (err) {
-        bodyEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:#fda4af; padding:12px; background:rgba(244,63,94,0.1); border:1px solid rgba(244,63,94,0.35); border-radius:7px;">⚠️ ${escapeHtml(err.message || 'Failed to load git diff')}</div>`;
+        bodyEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:#fda4af; padding:12px; background:rgba(244,63,94,0.1); border:1px solid rgba(244,63,94,0.35); border-radius:7px;">⚠️ ${escapeHtml(td('git.diffLoadFailed'))} ${escapeHtml(err.message || '')}</div>`;
       }
     }
 
@@ -7729,7 +7752,9 @@
       await refreshShiftDigestModal();
     }
 
+    let digestRequest = 0;
     async function refreshShiftDigestModal() {
+      const request = ++digestRequest;
       const bodyEl = document.getElementById('shiftDigestModalBody');
       if (!bodyEl) return;
       bodyEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:#94a3b8; padding:18px 4px;">⏳ ${escapeHtml(td('digest.loading'))}</div>`;
@@ -7741,7 +7766,11 @@
       try {
         let data = null;
         if (IS_LIVE) {
-          const qs = new URLSearchParams({ hours: String(hours), rig: currentRigFilter, lang: deckLang });
+          const qs = new URLSearchParams({ hours: String(hours), lang: deckLang });
+          if (rigSelection !== 'all') {
+            qs.set('scope', 'selected');
+            for (const id of rigSelection) qs.append('rigId', id);
+          }
           if (sinceMs > 0) qs.set('sinceMs', String(sinceMs));
           const res = await deckFetch(`/api/digest?${qs.toString()}`, { cache: 'no-store' });
           const json = await res.json();
@@ -7750,11 +7779,13 @@
         } else {
           data = buildDemoShiftDigestPayload(hours, sinceMs);
         }
+        if (request !== digestRequest) return;
         if (!data || !data.digest) throw new Error('Digest unavailable');
         lastLoadedShiftDigest = data.digest;
         lastLoadedShiftMarkdown = data.markdown || '';
         renderShiftDigestModalContent(data.digest);
       } catch (err) {
+        if (request !== digestRequest) return;
         bodyEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:#fda4af; padding:12px; background:rgba(244,63,94,0.1); border:1px solid rgba(244,63,94,0.35); border-radius:7px;">⚠️ ${escapeHtml(err.message || 'Failed to load shift digest')}</div>`;
       }
     }
@@ -7948,7 +7979,7 @@
         icon: a.icon || '🤖',
         harness: a.harness || '',
         model: a.model || ''
-      })).filter(s => currentRigFilter === 'all' || s.id.endsWith('@' + currentRigFilter));
+      })).filter(s => inCurrentRig(s.id));
     }
 
     function getPaletteOpenQueue() {
@@ -8015,6 +8046,7 @@
       const triage = computeQueueTriageNow();
       updatePaletteTriageBadge(triage);
       const ganttSlices = (typeof getGanttItems === 'function' ? getGanttItems() : [])
+        .filter(it => it && inCurrentRig(it.to || it.destinationSession))
         .map(it => String((it && (it.slice || it.chain)) || '').replace(/^slice:/, '').trim())
         .filter(s => s && !/^q:|stuck-sweep|change-detector|opgate/i.test(s));
       const slices = Array.from(new Set(ganttSlices));
@@ -8024,7 +8056,7 @@
         seats: getPaletteSeatSummaries(),
         triage,
         slices,
-        findings,
+        findings: findings.filter(findingInCurrentRig),
         lang: deckLang,
         isLive: IS_LIVE
       });
@@ -8359,7 +8391,7 @@
         }
         renderContextLineageModal(data);
       } catch (err) {
-        bodyEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:#fda4af; padding:12px; background:rgba(244,63,94,0.1); border:1px solid rgba(244,63,94,0.35); border-radius:7px;">⚠️ ${escapeHtml(err.message || 'Failed to load context')}</div>`;
+        bodyEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:#fda4af; padding:12px; background:rgba(244,63,94,0.1); border:1px solid rgba(244,63,94,0.35); border-radius:7px;">⚠️ ${escapeHtml(td('ctx.loadFailed'))} ${escapeHtml(err.message || '')}</div>`;
       }
     }
 
@@ -9531,6 +9563,7 @@
         if (copied && el.textContent === copied.text) renderCopiedCommandFeedback(el, copied.cmd);
       });
       autoConsentUi?.renderTopButton?.();
+      updateRigPicker();
       if (skipRerender) return;
       rebuildDemoIntelligence();
       updateSidebarUi();
@@ -9780,9 +9813,9 @@
         if (typeof stored.swimlanesCollapsed !== 'boolean') prefs.swimlanesCollapsed = true;
         if (typeof stored.hideIdleNodes !== 'boolean') prefs.hideIdleNodes = true;
         if (!AGENTS.some(a => a.id === prefs.selectedAgentId)) prefs.selectedAgentId = 'dev-check@core-platform';
-        if (prefs.rigFilter !== 'all' && !AGENTS.some(a => a.id.endsWith('@' + prefs.rigFilter))) prefs.rigFilter = 'all';
       }
-      currentRigFilter = prefs.rigFilter;
+      rigSelection = prefs.rigFilter;
+      currentRigFilter = buildRigScope(rigSelection === 'all' ? 'all' : [].concat(rigSelection), []);
       calmMode = prefs.calmMode;
       hideIdleNodes = prefs.hideIdleNodes;
       currentRadarFilter = prefs.radarFilter;
@@ -9819,10 +9852,6 @@
       document.querySelectorAll('#radarFilterBar .radar-tab').forEach(b => {
         b.classList.toggle('active', b.getAttribute('data-radar-tab') === currentRadarFilter);
       });
-      const sel = document.getElementById('rigFilterSelect');
-      if (sel && [...sel.options].some(o => o.value === currentRigFilter)) {
-        sel.value = currentRigFilter;
-      }
       const layout = document.getElementById('mainLayout');
       if (layout) {
         layout.classList.toggle('left-collapsed', prefs.sidebarLeftCollapsed);
@@ -9842,6 +9871,8 @@
       setDeckLang(initialLang, true);
       restoreDeckPreferences();
       initCompactTriageTools();
+      renderRigPicker = createRigPicker(document.getElementById('rigFilterSelect'), onRigFilterChange);
+      updateRigPicker();
       if (!IS_OFFLINE_DEMO) {
         let storage = null; try { storage = sessionStorage; } catch {}
         startupUi = StartupView.createStartupController({ root: document.getElementById('startupRoot'), td, origin: location.origin, storage,
@@ -9877,6 +9908,7 @@
         localizeDemoData(deckLang);
         rebuildDemoIntelligence();
       }
+      if (IS_OFFLINE_DEMO) applyRigCatalog(window.ONTOLOGY_SNAPSHOT.rigs, window.ONTOLOGY_SNAPSHOT.seats);
       updateSidebarUi();
       updateDensityUi();
       syncDemoHeader();
@@ -10707,6 +10739,8 @@
   </nav>
 
   <script type="module">
+    import { createRigPicker } from '/assets/ui/rig-picker.js';
+    window.createRigPicker = createRigPicker;
     import * as RigDomain from '/assets/domain/index.js';
     import * as RigOntology from '/assets/ontology/index.js';
     import * as GuardrailsView from '/assets/ui/guardrails-view.js';

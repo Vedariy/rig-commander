@@ -1,3 +1,4 @@
+import { seatInRigScope } from './rig-scope.js';
 /**
  * FinOps Subscription vs PAYG API Comparison Engine (Pure Domain Module).
  * Compares real amortized subscription cost against API-equivalent token spend
@@ -182,7 +183,7 @@ export function computeFleetFinOpsReport({
   const plans = sanitizeBillingPlans(billingPlans);
   const scopedAgents = (Array.isArray(agents) ? agents : []).filter(a => {
     if (!a || !a.id) return false;
-    return !rigFilter || rigFilter === 'all' || String(a.id).endsWith('@' + rigFilter);
+    return seatInRigScope(rigFilter, a.id);
   });
 
   const basePools = typeof computePoolsFn === 'function' ? computePoolsFn(agents, rigFilter) : [];

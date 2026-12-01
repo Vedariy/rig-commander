@@ -1,3 +1,4 @@
+import { seatInRigScope } from './rig-scope.js';
 /**
  * Operational Task Gantt & Handoff Sequence Domain Engine (Pure Module, zero DOM).
  *
@@ -99,7 +100,7 @@ export function normalizeGanttSpans(rawItems = [], {
 } = {}) {
   const spanMs = Math.max(0.25, Number(windowH) || 6) * 3600 * 1000;
   const t0 = nowMs - spanMs;
-  const rigOk = (id) => rigFilter === 'all' || String(id || '').endsWith('@' + rigFilter);
+  const rigOk = (id) => seatInRigScope(rigFilter, id);
 
   const inWindow = [];
   let hiddenNoiseCount = 0;

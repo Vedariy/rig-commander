@@ -1,3 +1,4 @@
+import { seatInRigScope } from '../domain/rig-scope.js';
 import { ganttChainColor, ganttRoleRank } from '../domain/gantt-model.js';
 import { getContextThermal, computeBurn } from '../domain/thermal.js';
 import { CONTEXT_WARN_PCT, CONTEXT_CRIT_PCT } from './actions.js';
@@ -407,7 +408,7 @@ export function classifyModelPool(seat) {
 export function computeModelPools(agents = [], rigFilter = 'all') {
   const scoped = (Array.isArray(agents) ? agents : []).filter(a => {
     if (!a || !a.id) return false;
-    return !rigFilter || rigFilter === 'all' || String(a.id).endsWith('@' + rigFilter);
+    return seatInRigScope(rigFilter, a.id);
   });
 
   const buckets = new Map(MODEL_POOL_SPECS.map(spec => [spec.id, []]));

@@ -1,3 +1,4 @@
+import { seatInRigScope } from './rig-scope.js';
 /**
  * Pure zero-DOM domain module for the Command Palette (Cmd/Ctrl+K)
  * and Safe Queue Triage (ADR-0015).
@@ -193,7 +194,7 @@ export function triageQueueItems({ openQueue = [], seats = [], nowMs = Date.now(
     seenIds.add(meta.id);
     const state = String(meta.state || '').toLowerCase();
     if (['done', 'closed', 'completed', 'cancelled', 'canceled'].includes(state)) continue;
-    if (rigFilter && rigFilter !== 'all' && !String(meta.to).endsWith(`@${rigFilter}`) && !String(meta.from).endsWith(`@${rigFilter}`)) {
+    if (rigFilter && rigFilter !== 'all' && !seatInRigScope(rigFilter, meta.to) && !seatInRigScope(rigFilter, meta.from)) {
       continue;
     }
     // System sweep / opgate / recovery wake rows are daemon housekeeping, not operator work

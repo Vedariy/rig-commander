@@ -1,6 +1,8 @@
 import { fetchSeatGitDiff } from '../git-radar.mjs';
 import { buildShiftDigest, formatShiftDigestMarkdown } from '../../assets/domain/shift-digest.js';
 
+import { buildRigScope, reconcileRigSelection } from '../../assets/domain/rig-scope.js';
+
 const GIT_DIFF_CACHE_TTL_MS = 5000;
 
 export function registerGitShiftRoutes({ get, post }, {
@@ -36,7 +38,8 @@ export function registerGitShiftRoutes({ get, post }, {
   });
 
   async function digest({ url, json }) {
-    const requestedRig = url.searchParams.get('rig') || 'all';
+    const subset = url.searchParams.get('scope') === 'selected';
+    const requestedRig = subset ? 'all' : url.searchParams.get('rig') || 'all';
     const rawHours = Number(url.searchParams.get('hours'));
     const windowHours = Number.isFinite(rawHours) && rawHours > 0 ? Math.min(168, Math.max(0.25, rawHours)) : 8;
     const rawSinceMs = Number(url.searchParams.get('sinceMs'));
@@ -47,12 +50,19 @@ export function registerGitShiftRoutes({ get, post }, {
 
     const bundle = await getTelemetryBundle(requestedRig, { forceRefresh: false });
     const snap = (bundle && bundle.payload) || getFleetSnapshot() || {};
-    const events = shiftHistory.queryEvents({ sinceMs: effectiveCutoff, untilMs: nowMs, rigId: requestedRig, limit: 1000 });
+    let scope = requestedRig;
+    if (subset) {
+      const rigs = (snap.availableRigs || []).map(r => ({ rigId: r.id || r.rigId || r.name, name: r.name || r.rigName || r.id }));
+      const selection = reconcileRigSelection(url.searchParams.getAll('rigId'), rigs);
+      const seats = (snap.nodes || []).map(n => ({ seatId: n.canonicalSessionName, rigId: n.rigId }));
+      scope = buildRigScope(selection, rigs, seats);
+    }
+    const events = shiftHistory.queryEvents({ sinceMs: effectiveCutoff, untilMs: nowMs, rigId: scope, limit: 1000 });
     const digest = buildShiftDigest({
       windowHours,
       sinceMs,
       nowMs,
-      rigFilter: requestedRig,
+      rigFilter: scope,
       events,
       ganttItems: (snap.history && snap.history.ganttItems) || [],
       activeQueue: snap.activeQueue || [],

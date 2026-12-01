@@ -1,3 +1,4 @@
+import { seatInRigScope, rigInScope, rigScopeLabel } from './rig-scope.js';
 /**
  * Pure zero-DOM domain module for Shift Catch-Up / Overnight Digest
  * and telemetry state-transition diffing (ADR-0014).
@@ -33,9 +34,7 @@ function rigFromSeat(seatId) {
 
 function matchesRigFilter(rigFilter, rigId, seatId) {
   if (!rigFilter || rigFilter === 'all') return true;
-  if (rigId && rigId !== 'all' && rigId === rigFilter) return true;
-  if (seatId && rigFromSeat(seatId) === rigFilter) return true;
-  return false;
+  return rigInScope(rigFilter, rigId) || seatInRigScope(rigFilter, seatId);
 }
 
 function extractNodeSummary(node, parkedSeats = {}) {
@@ -459,7 +458,7 @@ export function buildShiftDigest({
       if (!d) return false;
       const dt = toMs(d.ts || d.timestamp || d.createdAt || d.date);
       if (dt > 0 && dt < cutoffMs) return false;
-      if (rigFilter !== 'all' && d.rigId && d.rigId !== rigFilter) return false;
+      if (!matchesRigFilter(rigFilter, d.rigId, d.seatId)) return false;
       return true;
     })
     .slice(0, 10)
@@ -628,10 +627,10 @@ export function buildShiftDigest({
   return {
     windowHours: usedSinceVisit ? Math.round((actualDurationMs / 3600000) * 10) / 10 : safeHours,
     usedSinceVisit,
-    rigFilter,
+    rigFilter: rigScopeLabel(rigFilter),
     cutoffIso: new Date(cutoffMs).toISOString(),
     nowIso: new Date(nowMs).toISOString(),
-    healthScore: intelligence && typeof intelligence.healthScore === 'number' ? intelligence.healthScore : null,
+    healthScore: rigFilter === 'all' && intelligence && typeof intelligence.healthScore === 'number' ? intelligence.healthScore : null,
     kpis: {
       completedSlicesCount: completedSlices.length,
       activeSlicesCount: activeSlices.length,
@@ -646,7 +645,7 @@ export function buildShiftDigest({
       totalTokens,
       spendSource,
       eventsCount: timeline.length,
-      openQueueCount: Array.isArray(activeQueue) ? activeQueue.length : 0
+      openQueueCount: (Array.isArray(activeQueue) ? activeQueue : []).filter(q => matchesRigFilter(rigFilter, q.rigId, q.destinationSession || q.to) || seatInRigScope(rigFilter, q.sourceSession || q.from)).length
     },
     openAttentionNow,
     completedSlices: completedSlices.slice(0, 12),
