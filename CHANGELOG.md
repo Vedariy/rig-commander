@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.16.0] - 2026-12-01
+
+### Added & Improved
+- **Operational Ontology v2.3 (`openrig/assets/ontology/*`, `openrig/server.mjs`):**
+  - Expanded the canonical operational twin to **10 object types** and **12 guarded action categories**, adding normalized `DecisionRecord` (with `rigId`-scoped `getDecisionsForScope`), `ControlPlaneState` & `guardrails`, and `evaluationRecords`.
+  - Enforced `canWriteBack` guards directly inside ontology preconditions so disconnected seats (`hasLivePane === false`) and read-only Swarm workers emit zero write-back actions on every surface.
+  - Promoted `shellExited` (`P1`) and `schemaDrift` (`P2`) to first-class deduplicated situations, added `isDevinHarness()` + canonical `buildAdjustPromptScopeAction()`, and added a dedicated **`devin` (`🔷 DEVIN (SWE)`)** FinOps model pool.
+- **Unified Operational Decision Stream (`openrig/assets/domain/decision-stream.js`, `openrig/assets/ui/radar-view.js`, `openrig/server.mjs`):**
+  - Replaced the static `decisions/*.tsv`-only block with a live, deduplicated, chronologically sorted **Decisions Log** fusing all 5 real decision sources with explicit origin badges (`OPERATOR`, `AUTO`, `QA / GATE`, `AI VETO`, `SHIFT`, `TSV`) and direct click-through to queue `Context Lineage` or seat focus.
+  - Upgraded `readRecentDecisions` to traverse up from nested worktree directories (`cwd`, `..`, `../..`, and parent rig workspaces) with per-rig attribution, and added a zero-I/O `shiftDecisionEvents` telemetry slice so decisions persist cleanly across restarts while filtering out telemetry checkpoints and noisy alerts.
+- **Dark Cockpit Seat Inspector (`openrig/assets/ui/inspector-view.js`, `openrig/assets/styles/deck.css`):**
+  - Eliminated duplicate `@rig` labels in the inspector header and collapsed the 4-chip green proof bar into a calm inline **`✓ 4/4 OK ▾`** / **`✓ 4/4 в норме ▾`** pill when all checks are healthy (auto-expanding all 4 chips on any `warn`/`fail` or click).
+  - Reclaimed ~180–220 px of vertical height for live `TMUX` on healthy seats by hiding empty `0%` context bars on seats without token metrics, compacting nominal `"Do not intervene"` verdicts, omitting `"0 warnings"` nominal banners, quieting idle AI Evaluator triggers, and scoping fleet-wide hints to affected seats.
+- **Dark Cockpit Topology Graph (`openrig/assets/ui/topology-view.js`, `openrig/index.html`, `openrig/assets/styles/deck.css`):**
+  - Hid the redundant green `ALL HIGHWAYS` label in default mode (showing `#activeFilterLabel` strictly as a clickable reset chip when a slice filter is active) and locked the center header to a clean single row.
+  - Suppressed resting floating `Zzz...` balloons on idle cards until hovered/selected so attention stays on `working`, `urgent`, `parked`, and `shellExited` seats.
+  - Tagged cross-rig static edges (`is-cross-rig`) and calmed non-P0 resting static edges/badges at rest while illuminating them to 100% contrast on hover/selection Spotlight.
+
+### Fixed & Verified
+- Fixed a live initialization `ReferenceError` in the left-rail decision stream wiring (`LIVE_QITEMS` / `window.LIVE_GANTT`) and added a real `openrig/index.html` VM regression test plus render-error console diagnostics.
+- Updated Public Passport (`landing/passport.html`), Landing (`landing/index.html`), Agent Skill (`SKILL.md`), and PWA Service Worker cache (`rigcommander-pwa-v3.16.0`).
+- Expanded automated test suite to **485 / 485 passing tests** across **60 test suites** (`npm test`) with `npm run audit:exposure` passing cleanly.
+
+---
+
 ## [3.15.2] - 2026-12-01
 
 ### Added & Improved
