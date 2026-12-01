@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 import { loadDeckPrefs, saveDeckPrefs, sanitizeBillingPlans, PREFS_STORAGE_KEY } from '../openrig/assets/domain/index.js';
 import * as GanttView from '../openrig/assets/ui/gantt-view.js';
+import { buildSeatRelaunchCommand } from '../openrig/assets/ontology/actions.js';
 const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function fixture(pathname = '/demo', stored = null) {
@@ -17,6 +18,29 @@ function fixture(pathname = '/demo', stored = null) {
  context.window=context;vm.createContext(context);vm.runInContext(script,context);
  return {context,calls,run:code=>vm.runInContext(code,context)};
 }
+test('shell restart buttons and persisted evaluator actions open a seat plan without copying',()=>{
+ const f=fixture(), plans=[];
+ f.context.recordSeatPlan=id=>plans.push(id);
+ f.context.buildSeatRelaunchCommand=buildSeatRelaunchCommand;
+ f.context.failClipboard=()=>assert.fail('restart copied a command');
+ f.run('resilienceUi={openSeatPlan:recordSeatPlan};copyCmd=failClipboard');
+ const attrs={'data-action-id':'copy_restart_shell','data-transport':'resilience_modal','data-seat':'dev-coder@demo-fleet'};
+ f.context.restartButton={getAttribute:key=>attrs[key]||''};
+ f.run('dispatchOntologyAction(restartButton)');
+ f.run("triggerEvalSuggestedAction('copy_restart_shell','dev-coder@demo-fleet')");
+ assert.deepEqual(plans,['dev-coder@demo-fleet','dev-coder@demo-fleet']);
+ assert.equal(f.calls.length,0);
+});
+test('ordinary demo enables simulated recovery without an initial outage banner',()=>{
+ const f=fixture();let options;
+ f.context.URLSearchParams=URLSearchParams;
+ f.context.ResilienceView={createResilienceController:opts=>{options=opts;return {refresh(){}};}};
+ f.run('initResilienceUi()');
+ assert.equal(options.demo,true);
+ assert.equal(options.demoOutage,false);
+ assert.equal(options.isLive(),false);
+ assert.equal(f.calls.length,0);
+});
 test('sandbox resource boundary rejects APIs and remote discovery before native fetch; live keeps transport', async()=>{
  const demo=fixture();
  for(const url of ['/api/capture?seat=demo','/api/events','/api/resilience/status','/api/update/status','https://registry.npmjs.org/rig-commander/latest']) await assert.rejects(demo.run(`deckFetch(${JSON.stringify(url)})`),/Offline sandbox/);

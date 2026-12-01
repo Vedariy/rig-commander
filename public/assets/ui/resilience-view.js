@@ -142,6 +142,7 @@ export function renderResilienceModalHtml(state, { td, demo = false, now = Date.
     ${demo ? `<p class="resilience-demo">${esc(td('resilience.demoNotice'))}</p>` : ''}
     ${state.phase === 'loading' ? `<p role="status">${esc(td('modal.loading'))}</p>` : ''}
     ${plan ? `<p>${esc(td('resilience.providerLabel'))}: <b>${esc(plan.providerId)}</b></p>
+      ${plan.scope === 'seat' ? `<p class="resilience-error">${esc(td('resilience.freshSeatWarning'))}</p>` : ''}
       <h3>${esc(td('resilience.commandLabel'))}</h3><pre class="resilience-command">${esc(plan.commandPreview)}</pre>
       ${list('resilience.targetRigs', plan.targetRigs)}${list('resilience.targetSeats', plan.targetSeats)}
       ${array(plan.skippedRigs).length ? `<p>${esc(td('resilience.intentionalSkipNote'))}</p><ul>${plan.skippedRigs.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
@@ -162,6 +163,7 @@ export function renderResilienceModalHtml(state, { td, demo = false, now = Date.
 
 /** Explicit event adapter. No polling, automatic recovery, or offline network access. */
 export function createResilienceController({ root, modalRoot, td, lang = () => 'en', isLive = () => false, demo = false,
+  demoOutage = true,
   getJson, postJson, copyCommand = () => Promise.reject(new Error('Clipboard unavailable')),
   guard = new ActionFlightGuard(), now = Date.now } = {}) {
   let status = null, controlPlane = null, state = { phase: 'closed' }, epoch = 0, refreshing = null, destroyed = false, focusReturn = null, collapsed = !demo;
@@ -196,7 +198,7 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
   }
   async function refresh() {
     if (destroyed || (!demo && !isLive())) return;
-    if (demo) { if (!status) setStatus(demoStatus('blackout')); return; }
+    if (demo) { if (!status) setStatus(demoStatus(demoOutage ? 'blackout' : 'recovered')); return; }
     if (refreshing) return refreshing;
     refreshing = (async () => {
       try { setStatus(await getJson('/api/resilience/status')); }
@@ -223,8 +225,11 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
       let response;
       if (demo) {
         const scenario = buildDemoResilienceScenario('preview');
-        response = { plan: { ...scenario.plan, ...request, targetRigs: request.scope === 'rig' ? [request.target] : scenario.plan.targetRigs,
-          commandPreview: request.scope === 'rig' ? `rig start --rigs ${request.target} --json` : scenario.plan.commandPreview }, planHash: null, expiresAt: null };
+        response = { plan: { ...scenario.plan, ...request,
+          targetRigs: request.scope === 'seat' ? [] : request.scope === 'rig' ? [request.target] : scenario.plan.targetRigs,
+          targetSeats: request.scope === 'seat' ? [request.target] : scenario.plan.targetSeats,
+          commandPreview: request.scope === 'seat' ? `rig seat launch ${request.target} --fresh --stop --json`
+            : request.scope === 'rig' ? `rig start --rigs ${request.target} --json` : scenario.plan.commandPreview }, planHash: null, expiresAt: null };
       } else response = await postJson('/api/resilience/plan', request);
       if (token !== epoch || destroyed) return;
       if (!sameTarget(request, response?.plan) || typeof response.plan.commandPreview !== 'string' || !response.plan.commandPreview.trim() ||
@@ -242,7 +247,10 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
     await guard.runGuarded({ scopeKey: lockScope, fingerprint: JSON.stringify(request), cooldownMs: 0 }, async () => {
       state = { ...reviewed, phase: 'executing' }; render();
       try {
-        const result = demo ? { receipt: buildDemoResilienceScenario('recovered').receipt } : await postJson('/api/resilience/resurrect', { ...request, confirmed: true, planHash: response.planHash });
+        const result = demo ? { receipt: request.scope === 'seat'
+          ? { status: 'restored', rigs: [], seats: [{ target: request.target, status: 'restored' }] }
+          : buildDemoResilienceScenario('recovered').receipt }
+          : await postJson('/api/resilience/resurrect', { ...request, confirmed: true, planHash: response.planHash });
         if (token !== epoch || destroyed) return;
         state = { ...reviewed, phase: 'receipt', receipt: normalizeRestoreReceipt(result?.receipt) };
         if (demo) status = demoStatus('recovered');
@@ -382,6 +390,8 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
     }
   }
   root.addEventListener('click', click); modalRoot.addEventListener('click', click); modalRoot.addEventListener('keydown', keydown);
-  return { refresh, render, cancel, setStatus, setControlPlane, openHygienePlan: () => hygienePreview({ providerId: 'openrig', scope: 'fleet', cutoffHours: 24 }), getState: () => state,
+  return { refresh, render, cancel, setStatus, setControlPlane,
+    openSeatPlan: seatId => preview({ providerId: 'openrig', scope: 'seat', target: seatId }),
+    openHygienePlan: () => hygienePreview({ providerId: 'openrig', scope: 'fleet', cutoffHours: 24 }), getState: () => state,
     destroy() { destroyed = true; epoch++; root.removeEventListener('click', click); modalRoot.removeEventListener('click', click); modalRoot.removeEventListener('keydown', keydown); } };
 }

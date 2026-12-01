@@ -7,6 +7,7 @@ import {
   parseTmuxPaneLines,
   detectUniversalPaneState,
   discoverUniversalFleet,
+  discoverRecentTranscripts,
   buildUniversalGanttItems,
   isValidTmuxTarget
 } from '../openrig/lib/universal-discovery.mjs';
@@ -115,4 +116,99 @@ test('discoverUniversalFleet matches tmux panes to Claude/Codex JSONL and includ
   assert.ok(gantt.every(it => it.to && it.createdAt && it.chain.startsWith('session:')));
 
   await fs.rm(root, { recursive: true, force: true });
+});
+
+test('discoverUniversalFleet returns an empty fleet for stale standalone JSONL without live tmux panes', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rigcmd-stale-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const nowMs = Date.parse('2026-11-28T12:00:00Z');
+  const claudeDir = path.join(root, 'claude');
+  const codexDir = path.join(root, 'codex');
+  await fs.mkdir(claudeDir);
+  await fs.mkdir(codexDir);
+  const fixtures = [
+    [path.join(claudeDir, 'session.jsonl'), { type: 'assistant', cwd: '/fixture/web', message: { model: 'claude-sonnet-4', usage: { input_tokens: 1000 } } }],
+    [path.join(codexDir, 'rollout.jsonl'), { type: 'session_meta', payload: { cwd: '/fixture/api', model: 'codex' } }]
+  ];
+  for (const [file, record] of fixtures) {
+    await fs.writeFile(file, JSON.stringify(record) + '\n');
+    const mtime = new Date(nowMs - 5 * 60_000 - 1);
+    await fs.utimes(file, mtime, mtime);
+  }
+
+  const result = await discoverUniversalFleet({
+    claudeDir, codexDir, nowMs,
+    execTmux: async () => ''
+  });
+
+  assert.deepEqual(result.nodes, [], 'Stale transcripts must not become live Universal agents');
+  assert.deepEqual(result.availableRigs, [], 'No phantom rigs should prevent the empty state');
+  assert.equal(result.tmuxTargets.size, 0);
+});
+
+test('standalone freshness boundary preserves recent activity for both runtimes', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rigcmd-freshness-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const nowMs = Date.parse('2026-11-28T12:00:00Z');
+  for (const runtime of ['claude-code', 'codex']) {
+    const claudeDir = path.join(root, runtime, 'claude');
+    const codexDir = path.join(root, runtime, 'codex');
+    await fs.mkdir(claudeDir, { recursive: true });
+    await fs.mkdir(codexDir, { recursive: true });
+    const file = path.join(runtime === 'codex' ? codexDir : claudeDir, 'session.jsonl');
+    const record = runtime === 'codex'
+      ? { type: 'session_meta', payload: { cwd: '/fixture/repo', model: 'codex' } }
+      : { type: 'assistant', cwd: '/fixture/repo', message: { model: 'claude-sonnet-4', usage: { input_tokens: 1000 } } };
+    await fs.writeFile(file, JSON.stringify(record) + '\n');
+    for (const [ageMs, expectedState] of [[5_000, 'working'], [20_000, 'idle'], [299_999, 'idle'], [300_000, 'idle'], [300_001, null]]) {
+      await t.test(`${runtime}: age ${ageMs}ms`, async () => {
+        const mtime = new Date(nowMs - ageMs);
+        await fs.utimes(file, mtime, mtime);
+        const result = await discoverUniversalFleet({ claudeDir, codexDir, nowMs, execTmux: async () => '' });
+        assert.equal(result.nodes.length, expectedState ? 1 : 0);
+        assert.equal(result.availableRigs.length, expectedState ? 1 : 0);
+        assert.equal(result.tmuxTargets.size, 0);
+        if (expectedState) {
+          const node = result.nodes[0];
+          assert.equal(node.runtime, runtime);
+          assert.equal(node.hasLivePane, false);
+          assert.equal(node.activityState.display, expectedState);
+          assert.equal(node.assignedWorkCount, expectedState === 'working' ? 1 : 0);
+          assert.equal(result.availableRigs[0].runningCount, node.assignedWorkCount);
+        }
+      });
+    }
+  }
+});
+
+test('stale JSONL remains available as history and metadata for a live tmux pane', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rigcmd-live-history-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const nowMs = Date.parse('2026-11-28T12:00:00Z');
+  const claudeDir = path.join(root, 'claude');
+  const codexDir = path.join(root, 'codex');
+  await fs.mkdir(claudeDir);
+  const file = path.join(claudeDir, 'session.jsonl');
+  await fs.writeFile(file, JSON.stringify({
+    type: 'assistant', cwd: '/fixture/repo',
+    message: { model: 'claude-sonnet-4', usage: { input_tokens: 80_000 } }
+  }) + '\n');
+  const mtime = new Date(nowMs - 24 * 60 * 60_000);
+  await fs.utimes(file, mtime, mtime);
+
+  const history = await discoverRecentTranscripts({ claudeDir, codexDir, nowMs });
+  assert.deepEqual(history.map(tr => tr.filePath), [file], 'Seven-day transcript discovery must not be narrowed');
+  const result = await discoverUniversalFleet({
+    claudeDir, codexDir, nowMs,
+    execTmux: async (args) => args[0] === 'list-panes'
+      ? 'live\t0\t0\t%9\tclaude\t/fixture/repo\tClaude Code\t1\n'
+      : '› '
+  });
+  assert.equal(result.nodes.length, 1);
+  const node = result.nodes[0];
+  assert.equal(result.tmuxTargets.get(node.canonicalSessionName), '%9');
+  assert.equal(node.contextUsage.transcriptPath, file);
+  assert.equal(node.contextUsage.usedTokens, 80_000);
+  assert.equal(node.activityState.display, 'idle');
+  assert.equal(result.availableRigs[0].nodeCount, 1);
 });

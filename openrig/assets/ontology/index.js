@@ -1,4 +1,5 @@
 export {
+  CONTEXT_COMPACT_READY_PCT,
   CONTEXT_WARN_PCT,
   CONTEXT_CRIT_PCT,
   getSeatTriageSignal,

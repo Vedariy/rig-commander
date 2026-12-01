@@ -479,7 +479,16 @@ function layoutFixedRoleGrid(agents, tiers, cw, ch, { detailed = false, measured
   const sorted = sortAgentsDeterministically(agents);
   const items = sorted.map(agent => {
     const boxTier = useActiveSizing ? 'active' : (tiers[agent.id] || 'dormant');
-    const box = resolveBox(agent, boxTier, { detailed, measuredBoxes: useActiveSizing ? null : measuredBoxes });
+    const box = resolveBox(agent, boxTier, { detailed, measuredBoxes });
+    if (useActiveSizing) {
+      // Fixed seats reserve an active envelope even when today's DOM card is dormant.
+      // Activity/queue flags do not choose coordinates; genuine size changes may reflow rows.
+      const baseline = estimateNodeBox({ ...agent, state: 'working' }, 'active', { detailed });
+      const measuredTier = measuredBoxes?.[agent.id]?.tier;
+      const actual = resolveBox(agent, measuredTier || 'active', { detailed, measuredBoxes });
+      box.width = Math.max(baseline.width, actual.width);
+      box.height = Math.max(baseline.height, actual.height);
+    }
     const role = getRolePlacementInfo(agent);
     return { agent, role, box, px: cw / 2, py: ch / 2 };
   });
@@ -845,6 +854,39 @@ function cubicBezierHitsBox(p1, c1, c2, p2, cx, cy, hw, hh) {
     if (Math.abs(x - cx) < hw && Math.abs(y - cy) < hh) return true;
   }
   return false;
+}
+
+/** Places the full badge rectangle in canvas free space, including endpoint/port clearance. */
+export function placeEdgeBadgeRect({ mx, my, width, height = 18, canvasWidth, canvasHeight, obstacles = [], gap = 12 }) {
+  const hw = width / 2, hh = height / 2;
+  if (![mx, my, width, height, canvasWidth, canvasHeight].every(Number.isFinite) ||
+      width <= 0 || height <= 0 || width + 8 > canvasWidth || height + 8 > canvasHeight) return null;
+  const clampX = x => Math.max(hw + 4, Math.min(canvasWidth - hw - 4, x));
+  const clampY = y => Math.max(hh + 4, Math.min(canvasHeight - hh - 4, y));
+  const clear = (x, y) => obstacles.every(o =>
+    Math.abs(x - o.cx) >= hw + o.hw + gap || Math.abs(y - o.cy) >= hh + o.hh + gap);
+  const result = (x, y) => ({ x: x - hw, y: y - hh, width, height, cx: x, cy: y });
+  const x0 = clampX(mx), y0 = clampY(my);
+  if (clear(x0, y0)) return result(x0, y0);
+  // Rectangle boundaries partition free space; test their intersections nearest the route anchor.
+  const xs = new Set([x0, hw + 4, canvasWidth - hw - 4]);
+  const ys = new Set([y0, hh + 4, canvasHeight - hh - 4]);
+  for (const o of obstacles) {
+    xs.add(clampX(o.cx - o.hw - hw - gap));
+    xs.add(clampX(o.cx + o.hw + hw + gap));
+    ys.add(clampY(o.cy - o.hh - hh - gap));
+    ys.add(clampY(o.cy + o.hh + hh + gap));
+  }
+  let best = null, bestDistance = Infinity;
+  for (const x of xs) for (const y of ys) {
+    const distance = (x - mx) ** 2 + (y - my) ** 2;
+    if (distance < bestDistance && clear(x, y)) {
+      best = result(x, y);
+      bestDistance = distance;
+    }
+  }
+  // A saturated canvas keeps the full label in the edge tooltip rather than covering a card.
+  return best;
 }
 
 /**

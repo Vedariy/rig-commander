@@ -374,26 +374,42 @@
 
     <!-- COLUMN C: TELEMETRY INSPECTOR, LIVE TMUX CAPTURE & ACTIVE ENVELOPES -->
     <section class="panel" id="panelRight">
-      <div class="panel-header">
-        <span data-i18n="insp.header">🔬 ПАСПОРТ УЗЛА &amp; TMUX</span>
+      <div class="panel-header insp-panel-header">
+        <span style="display:inline-flex; align-items:center; gap:6px; min-width:0;">
+          <button type="button" id="btnInspBackSeat" class="insp-back-btn" hidden onclick="goBackInspectorSeat()" title="Alt+←">← <span id="inspBackSeatLabel"></span></button>
+          <span data-i18n="insp.header">ИНСПЕКТОР</span>
+        </span>
         <span style="display:flex; align-items:center; gap:6px;">
           <span id="selectedNodeHeaderBadge" style="color:#00f0ff; background:rgba(0,240,255,0.1); border:1px solid rgba(0,240,255,0.45); border-radius:999px; padding:1px 7px; font-size:10px; letter-spacing:0.4px;">◎ SELECTED</span>
         </span>
       </div>
+      <div id="inspStickyChrome" class="insp-sticky-chrome">
+        <div id="inspStickySeatSummary"></div>
+        <div id="inspConnectionBanner" class="insp-conn-banner" hidden></div>
+        <div id="inspLensBar" class="insp-lens-bar openrig-only-section" role="tablist"></div>
+      </div>
       <div class="panel-body" id="inspectorPanelBody">
-        <div id="nodeInspector"></div>
-        <div id="autoConsentInspectorRoot"></div>
-
-        <div class="openrig-only-section" style="font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:var(--cyan); margin-top:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <span data-i18n="insp.activeQueue">📦 АКТИВНЫЕ КОНВЕРТЫ В ОЧЕРЕДИ</span>
-          <span id="queueCountBadge" style="color:#00ff9d">4</span>
+        <div id="inspLensAgent" class="insp-lens-pane is-active" data-lens-pane="agent">
+          <div id="nodeInspector"></div>
+          <div id="autoConsentInspectorRoot"></div>
         </div>
-        <div class="openrig-only-section" id="queuePacketsList" style="display:flex; flex-direction:column; gap:7px;"></div>
 
-        <div class="openrig-only-section" style="font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:var(--cyan); margin-top:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <span data-i18n="insp.scorecardTitle">🪃 РЕЙТИНГ КОДЕРОВ ПО ВОЗВРАТАМ НА ДОРАБОТКУ (QA PING-PONG)</span>
+        <div id="inspLensQueue" class="insp-lens-pane openrig-only-section" data-lens-pane="queue" hidden>
+          <div class="insp-lens-head">
+            <span data-i18n="insp.activeQueue">АКТИВНЫЕ ОБЯЗАТЕЛЬСТВА</span>
+            <span id="queueCountBadge" style="color:#00ff9d">0</span>
+          </div>
+          <div id="queueScopeToolbar"></div>
+          <div id="queuePacketsList" style="display:flex; flex-direction:column; gap:7px;"></div>
         </div>
-        <div class="openrig-only-section" id="coderScorecards" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+        <div id="inspLensQa" class="insp-lens-pane openrig-only-section" data-lens-pane="qa" hidden>
+          <div class="insp-lens-head">
+            <span data-i18n="insp.scorecardTitle">QA КОДЕРОВ — СИГНАЛ ВОЗВРАТОВ</span>
+          </div>
+          <div id="qaScopeToolbar"></div>
+          <div id="coderScorecards" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
       </div>
     </section>
 
@@ -1610,10 +1626,11 @@
     }
 
     function initResilienceUi() {
-      const demo = IS_OFFLINE_DEMO && new URLSearchParams(location.search).get('track') === 'resilience';
+      const demo = IS_OFFLINE_DEMO;
+      const demoOutage = demo && new URLSearchParams(location.search).get('track') === 'resilience';
       resilienceUi = ResilienceView.createResilienceController({
         root: document.getElementById('resilienceRoot'), modalRoot: document.getElementById('resilienceModalRoot'),
-        td, lang: () => deckLang, demo, isLive: () => !IS_OFFLINE_DEMO && Boolean(IS_LIVE || getDeckToken()),
+        td, lang: () => deckLang, demo, demoOutage, isLive: () => !IS_OFFLINE_DEMO && Boolean(IS_LIVE || getDeckToken()),
         copyCommand: text => navigator.clipboard.writeText(text),
         getJson: async endpoint => {
           const res = await deckFetch(endpoint, { cache: 'no-store' });
@@ -2280,7 +2297,7 @@
           items.push({
             prio: 1.1, category: 'blocker', seatId: a.id, actionKind: isShell ? 'restart' : 'focus',
             action: isShell
-              ? { id: 'copy_restart_shell', transport: 'clipboard', seatId: a.id, payload: buildSeatRelaunchCommand(a.id, 'shell exited'), label: '🔄 Restart (shell)', title: buildSeatRelaunchCommand(a.id, 'shell exited'), tone: 'warn' }
+              ? { id: 'copy_restart_shell', transport: 'resilience_modal', seatId: a.id, payload: '', label: td('triage.restartShell'), title: td('resilience.previewTitle'), tone: 'warn' }
               : { id: 'wake_parked_seat', transport: 'tmux_key', seatId: a.id, payload: 'Enter', label: td('radar.wakeBtn'), title: td('radar.wakeBtn'), tone: 'warn' },
             color: '#f59e0b', from: getNodeDisplayTitle(a), to: isShell ? '⚠️ SHELL' : '⏸️ HOLD / PARK',
             slice: isShell ? 'agent process exited' : 'parked: no live wake',
@@ -2920,8 +2937,112 @@
     }
 
     let inspectorRefOpen = false;
+    let inspectorCatchupOpen = false;
+    let inspectorTruthOpen = false;
+    let inspectorLens = 'agent';
+    let inspectorQueueScope = 'seat';
+    let inspectorQueueScopeExplicit = false;
+    let inspectorQueueOnlyBlocked = false;
+    let inspectorQaScope = 'rig';
+    const inspectorBackStack = [];
+    let pendingNewGuardSeat = '';
+    let pendingNewGuardActionId = 'manual_new';
+    let pendingNewGuardPayload = '/new';
+    const captureMetaBySeat = {};
+    let hitlShiftTimer = null;
+
+    function recordSeatCaptureMeta(seatId, screenText) {
+      if (!seatId) return;
+      const now = Date.now();
+      const prev = captureMetaBySeat[seatId] || null;
+      const hitl = typeof detectLiveHitlPrompt === 'function' ? detectLiveHitlPrompt(screenText || '') : { blocked: false };
+      const nextHash = typeof fnv1aHash === 'function' ? fnv1aHash(screenText || '') : String((screenText || '').length);
+      let shiftGuardUntilMs = prev && prev.shiftGuardUntilMs > now ? prev.shiftGuardUntilMs : 0;
+      if (prev && prev.wasHitlBlocked && hitl.blocked && prev.hash && prev.hash !== nextHash) {
+        shiftGuardUntilMs = now + 3000;
+        if (hitlShiftTimer) clearTimeout(hitlShiftTimer);
+        hitlShiftTimer = setTimeout(() => {
+          hitlShiftTimer = null;
+          renderInspectorAndScorecards(false);
+        }, 3050);
+      }
+      captureMetaBySeat[seatId] = {
+        capturedAtMs: now,
+        hash: nextHash,
+        wasHitlBlocked: Boolean(hitl.blocked),
+        shiftGuardUntilMs
+      };
+    }
+
+    function setInspectorLens(lens) {
+      if (!['agent', 'queue', 'qa'].includes(lens)) return;
+      inspectorLens = lens;
+      renderInspectorAndScorecards(false);
+      const body = document.getElementById('inspectorPanelBody');
+      if (body && typeof body.scrollTo === 'function') body.scrollTo({ top: 0 });
+    }
+
+    function toggleInspectorTruth() {
+      inspectorTruthOpen = !inspectorTruthOpen;
+      renderInspectorAndScorecards(false);
+    }
+
+    function setInspectorCatchupOpen(flag) {
+      inspectorCatchupOpen = Boolean(flag);
+    }
+
+    function setInspectorQueueScope(scope) {
+      if (!['seat', 'rig', 'fleet'].includes(scope)) return;
+      inspectorQueueScope = scope;
+      inspectorQueueScopeExplicit = true;
+      renderInspectorAndScorecards(false);
+    }
+
+    function toggleInspectorQueueBlocked(flag) {
+      inspectorQueueOnlyBlocked = Boolean(flag);
+      renderInspectorAndScorecards(false);
+    }
+
+    function setInspectorQaScope(scope) {
+      if (!['rig', 'fleet'].includes(scope)) return;
+      inspectorQaScope = scope;
+      renderInspectorAndScorecards(false);
+    }
+
+    function cancelInspectorNewGuard() {
+      pendingNewGuardSeat = '';
+      pendingNewGuardActionId = 'manual_new';
+      pendingNewGuardPayload = '/new';
+      renderInspectorAndScorecards(false);
+    }
+
+    function pivotInspectorSeat(rawTarget) {
+      if (!rawTarget) return;
+      const exact = AGENTS.find(a => a && a.id === rawTarget);
+      const resolvedId = exact ? exact.id : (typeof resolveSeatIdByShort === 'function' ? resolveSeatIdByShort(rawTarget) : null);
+      const targetId = resolvedId || (AGENTS.some(a => a && a.shortName === rawTarget) ? AGENTS.find(a => a.shortName === rawTarget).id : '');
+      if (!targetId || targetId === selectedAgentId) return;
+      if (selectedAgentId) {
+        inspectorBackStack.push(selectedAgentId);
+        if (inspectorBackStack.length > 10) inspectorBackStack.shift();
+      }
+      inspectorLens = 'agent';
+      selectAgent(targetId);
+    }
+
+    function goBackInspectorSeat() {
+      while (inspectorBackStack.length > 0) {
+        const prev = inspectorBackStack.pop();
+        if (prev && prev !== selectedAgentId && AGENTS.some(a => a && a.id === prev)) {
+          inspectorLens = 'agent';
+          selectAgent(prev);
+          return;
+        }
+      }
+    }
 
     function getInspectorViewDeps() {
+      const telemetryOffline = Boolean(IS_LIVE && telemetryConsecutiveFailures >= 2 && !telemetrySseConnected);
       return {
         agents: AGENTS, isLive: IS_LIVE, queueItems: LIVE_QITEMS, openQueue: LIVE_OPEN_QUEUE,
         ontologySnapshot: window.ONTOLOGY_SNAPSHOT, intelligence: window.LIVE_INTELLIGENCE,
@@ -2931,7 +3052,12 @@
         getControlLockAttrs, CMD_COPY_LABEL_HTML, focusedDiagnosisSeatId, focusedDiagnosisUntil,
         focusedDiagnosisFindingId, renderEvaluatorVerdictCardHtml, isEvalRunning,
         renderStateIndicatorHtml, formatRoleForRig, tmuxStreamConnected, tmuxStreamSeat,
-        autoFollow, inspectorRefOpen, currentRigFilter, expandedQueueEnvelopes, formatEnvelopeClock
+        autoFollow, inspectorRefOpen, currentRigFilter, expandedQueueEnvelopes, formatEnvelopeClock,
+        useStickyInspectorChrome: Boolean(document.getElementById('inspStickySeatSummary')),
+        inspectorLens, inspectorTruthOpen, inspectorCatchupOpen,
+        inspectorQueueScope, inspectorQueueScopeExplicit, inspectorQueueOnlyBlocked, inspectorQaScope,
+        inspectorBackStack, pendingNewGuardSeat, pendingNewGuardActionId, pendingNewGuardPayload, captureMetaBySeat,
+        readOnlyMode: IS_READ_ONLY_MODE, telemetryOffline
       };
     }
 
@@ -3038,6 +3164,17 @@
       const statusElId = document.getElementById(requestedStatus) ? requestedStatus : 'cmdSendStatus';
       const closeModal = btn.getAttribute('data-close-modal') || '';
 
+      if ((actionId === 'manual_new' || actionId === 'manual_clear') && seatId && btn.getAttribute('data-confirmed-new') !== '1') {
+        pendingNewGuardSeat = seatId;
+        pendingNewGuardActionId = actionId;
+        pendingNewGuardPayload = payload || (actionId === 'manual_clear' ? '/clear' : '/new');
+        renderInspectorAndScorecards(false);
+        return;
+      }
+      if (actionId === 'manual_new' || actionId === 'manual_clear') {
+        pendingNewGuardSeat = '';
+      }
+
       if (transport === 'tmux_key' && seatId && payload) {
         sendTerminalKey(seatId, payload, statusElId, actionId, btn);
       } else if (transport === 'tmux_raw' && seatId && payload) {
@@ -3051,6 +3188,8 @@
         openSliceOnGantt(payload);
       } else if (transport === 'git_diff' && seatId) {
         openGitDiffModal(seatId, payload);
+      } else if (transport === 'resilience_modal' && seatId) {
+        resilienceUi?.openSeatPlan(seatId);
       } else if (transport === 'hygiene_modal') {
         if (typeof closeFleetAdvisorModal === 'function') closeFleetAdvisorModal();
         if (resilienceUi && typeof resilienceUi.openHygienePlan === 'function') resilienceUi.openHygienePlan();
@@ -3173,10 +3312,12 @@
         if (selectedAgentId !== seatId) return;
         liveScreenCapture = data.screen || '(Пустой экран терминала)';
         lastScreenBySeat[seatId] = liveScreenCapture;
+        recordSeatCaptureMeta(seatId, liveScreenCapture);
       } catch {
         if (selectedAgentId !== seatId) return;
         liveScreenCapture = getDemoTerminalCapture(seatId);
         lastScreenBySeat[seatId] = liveScreenCapture;
+        recordSeatCaptureMeta(seatId, liveScreenCapture);
       }
       const updatedBox = document.getElementById('tmuxScreenBox');
       InspectorView.updateTerminalScreen(updatedBox, liveScreenCapture);
@@ -3273,6 +3414,7 @@
     function applyIncomingTmuxScreen(seatId, screenText) {
       const text = typeof screenText === 'string' && screenText.length > 0 ? screenText : '(Пустой экран терминала)';
       lastScreenBySeat[seatId] = text;
+      recordSeatCaptureMeta(seatId, text);
 
       if (selectedAgentId === seatId) {
         liveScreenCapture = text;
@@ -4091,7 +4233,7 @@
             tag: 'P1 • SHELL',
             title: `${getNodeDisplayTitle(a)}: ${td('radar.shellExitedState')}`,
             desc: td('radar.shellExitedDesc'),
-            action: { id: 'copy_restart_shell', transport: 'clipboard', seatId: a.id, payload: buildSeatRelaunchCommand(a.id, 'shell exited'), label: td('triage.copyRestart'), tone: 'warn' },
+            action: { id: 'copy_restart_shell', transport: 'resilience_modal', seatId: a.id, payload: '', label: td('triage.restartShell'), tone: 'warn' },
             targetAgentId: a.id
           });
           continue;
@@ -4459,7 +4601,11 @@
     function selectAgent(id, ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       const changed = selectedAgentId !== id;
-      if (changed) liveScreenCapture = lastScreenBySeat[id] || '';
+      if (changed) {
+        liveScreenCapture = lastScreenBySeat[id] || '';
+        pendingNewGuardSeat = '';
+        inspectorTruthOpen = false;
+      }
       selectedAgentId = id;
       if (changed && calmMode && currentRigFilter === 'all') renderTopology();
       persistDeckPref({ selectedAgentId: id });
@@ -5925,17 +6071,29 @@
     let activeGuardrailsTab = 'guardrails'; // 'guardrails' | 'evaluator'
     window.EVALUATOR_STATE = {
       config: null,
+      savedConfig: null,
       stats: { callsLastHour: 0, estDailyUsd: 0, tierCounts: { heuristic: 0, system1: 0, system2: 0 } },
       verdictsByTarget: {},
       discoveredModels: { system1: [], system2: [] },
+      endpointExpanded: { system1: false, system2: false },
+      dryRunOpen: false,
+      dryRunCommand: 'npm test',
+      dryRunResult: null,
+      isDirty: false,
       statusMessage: ''
     };
     const evalRunningKeys = new Set();
 
     function getEvalConfigSafe() {
-      if (window.EVALUATOR_STATE.config) return window.EVALUATOR_STATE.config;
+      if (window.EVALUATOR_STATE.config) {
+        if (!window.EVALUATOR_STATE.savedConfig) {
+          window.EVALUATOR_STATE.savedConfig = JSON.parse(JSON.stringify(window.EVALUATOR_STATE.config));
+        }
+        return window.EVALUATOR_STATE.config;
+      }
       if (typeof DEFAULT_EVALUATOR_CONFIG === 'object') {
         window.EVALUATOR_STATE.config = JSON.parse(JSON.stringify(DEFAULT_EVALUATOR_CONFIG));
+        window.EVALUATOR_STATE.savedConfig = JSON.parse(JSON.stringify(DEFAULT_EVALUATOR_CONFIG));
         return window.EVALUATOR_STATE.config;
       }
       return {
@@ -6208,9 +6366,12 @@
         else sendTerminalRaw(seatId, '/compact', 'cmdSendStatus', 'compact_context');
         return;
       }
-      if (actionId === 'copy_restart_seat' || actionId === 'copy_restart_shell') {
-        const reason = actionId === 'copy_restart_seat' ? 'context rotation' : 'shell exited';
-        copyCmd(buildSeatRelaunchCommand(seatId, reason));
+      if (actionId === 'copy_restart_shell') {
+        resilienceUi?.openSeatPlan(seatId);
+        return;
+      }
+      if (actionId === 'copy_restart_seat') {
+        copyCmd(buildSeatRelaunchCommand(seatId, 'context rotation'));
         return;
       }
       if (actionId === 'wake_parked_seat') {
@@ -6233,10 +6394,13 @@
     function renderEvaluatorVerdictCardHtml(scope, targetId) {
       const v = getLatestEvalVerdict(scope, targetId);
       if (!v) return '';
-      const riskCls = v.riskLevel === 'destructive_block' ? 'is-block' : (v.riskLevel === 'safe_routine' ? 'is-safe' : 'is-review');
-      const riskLabel = v.riskLevel === 'destructive_block' ? td('eval.riskBlock') : (v.riskLevel === 'safe_routine' ? td('eval.riskSafe') : td('eval.riskReview'));
-      const breadcrumb = typeof buildCascadeBreadcrumb === 'function' ? buildCascadeBreadcrumb(v, deckLang) : v.highestTier;
       const isDegraded = v.providerStatus && v.providerStatus !== 'ok' && v.providerStatus !== 'tier0_resolved';
+      const suppressFalseSafe = Boolean(isDegraded && v.riskLevel === 'safe_routine');
+      const riskCls = v.riskLevel === 'destructive_block' ? 'is-block' : (v.riskLevel === 'safe_routine' && !suppressFalseSafe ? 'is-safe' : 'is-review');
+      const riskLabel = v.riskLevel === 'destructive_block'
+        ? td('eval.riskBlock')
+        : (suppressFalseSafe ? td('insp.evalDegradedPill') : (v.riskLevel === 'safe_routine' ? td('eval.riskSafe') : td('eval.riskReview')));
+      const breadcrumb = typeof buildCascadeBreadcrumb === 'function' ? buildCascadeBreadcrumb(v, deckLang) : v.highestTier;
 
       const s1Strip = v.s1Signals && v.s1Signals.riskProbs ? `
         <div class="eval-probs-strip">
@@ -6355,6 +6519,8 @@
         deckFetch('/api/evaluator/status').then(r => r.json()).then(d => {
           if (d && d.config) {
             window.EVALUATOR_STATE.config = d.config;
+            window.EVALUATOR_STATE.savedConfig = JSON.parse(JSON.stringify(d.config));
+            window.EVALUATOR_STATE.isDirty = false;
             if (d.stats) window.EVALUATOR_STATE.stats = d.stats;
             if (d.verdictsByTarget) window.EVALUATOR_STATE.verdictsByTarget = d.verdictsByTarget;
             renderGuardrailsModal();
@@ -6635,6 +6801,7 @@
       if (s1p) cfg.system1 = { ...cfg.system1, presetId: s1p.id, dialect: s1p.dialect, baseUrl: s1p.baseUrl, model: s1p.model, timeoutMs: s1p.timeoutMs, enabled: s1p.dialect !== 'disabled' };
       if (s2p) cfg.system2 = { ...cfg.system2, presetId: s2p.id, dialect: s2p.dialect, baseUrl: s2p.baseUrl, model: s2p.model, thinkingLevel: s2p.thinkingLevel || 'medium', timeoutMs: s2p.timeoutMs, enabled: s2p.dialect !== 'disabled' };
       window.EVALUATOR_STATE.config = cfg;
+      window.EVALUATOR_STATE.isDirty = true;
       window.EVALUATOR_STATE.statusMessage = deckLang === 'en' ? `Profile applied — click Save AI Slots.` : `Профиль подставлен — нажмите «Сохранить слоты AI».`;
       renderGuardrailsModal();
     }
@@ -6655,6 +6822,81 @@
         ...(slotRole === 'system2' ? { thinkingLevel: p.thinkingLevel || 'medium' } : {})
       };
       window.EVALUATOR_STATE.config = cfg;
+      window.EVALUATOR_STATE.isDirty = true;
+      renderGuardrailsModal();
+    }
+
+    function toggleEvalEndpointDrawer(slotRole) {
+      const role = slotRole === 'system2' ? 'system2' : 'system1';
+      window.EVALUATOR_STATE.config = sanitizeEvaluatorConfig(readEvaluatorFormPayload(), getEvalConfigSafe());
+      window.EVALUATOR_STATE.endpointExpanded[role] = !window.EVALUATOR_STATE.endpointExpanded[role];
+      renderGuardrailsModal();
+    }
+
+    function allowCloudEvaluators() {
+      const cfg = sanitizeEvaluatorConfig(readEvaluatorFormPayload(), getEvalConfigSafe());
+      cfg.privacyMode = 'configured_endpoints';
+      window.EVALUATOR_STATE.config = cfg;
+      window.EVALUATOR_STATE.isDirty = true;
+      renderGuardrailsModal();
+    }
+
+    function resetEvaluatorConfig() {
+      if (window.EVALUATOR_STATE.savedConfig) {
+        window.EVALUATOR_STATE.config = JSON.parse(JSON.stringify(window.EVALUATOR_STATE.savedConfig));
+      }
+      window.EVALUATOR_STATE.isDirty = false;
+      window.EVALUATOR_STATE.statusMessage = deckLang === 'en' ? 'Reverted to saved AI slots.' : 'Восстановлены сохранённые слоты AI.';
+      renderGuardrailsModal();
+    }
+
+    function toggleEvalDryRunDrawer() {
+      window.EVALUATOR_STATE.config = sanitizeEvaluatorConfig(readEvaluatorFormPayload(), getEvalConfigSafe());
+      window.EVALUATOR_STATE.dryRunOpen = !window.EVALUATOR_STATE.dryRunOpen;
+      renderGuardrailsModal();
+    }
+
+    async function runEvalDryRunPreview() {
+      const inputEl = document.getElementById('evalDryRunInput');
+      const command = (inputEl ? inputEl.value : window.EVALUATOR_STATE.dryRunCommand || 'npm test').trim();
+      window.EVALUATOR_STATE.dryRunCommand = command;
+      try {
+        if (!IS_LIVE) {
+          const redactedCommand = command
+            .replace(/(Bearer\s+)[A-Za-z0-9._\-+/=]{8,}/gi, '$1[REDACTED_TOKEN]')
+            .replace(/\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z_-]{16,})\b/g, '[REDACTED_KEY]');
+          const redactionCount = redactedCommand === command ? 0 : 1;
+          const isBlock = /rm\s+-rf|git\s+push\s+--force|drop\s+table|\.ssh\/id_/i.test(command);
+          const isSafe = /^(npm\s+test|git\s+status|git\s+diff|ls\b)/i.test(command);
+          const cfg = getEvalConfigSafe();
+          const threshold = Number(cfg.escalationEntropyThreshold ?? 0.65);
+          const entropy = isBlock ? 0.12 : isSafe ? 0.14 : 0.74;
+          const escalated = !isBlock && !isSafe && cfg.autoEscalateS2 && entropy >= threshold;
+          window.EVALUATOR_STATE.dryRunResult = {
+            redactedCommand,
+            redactionCount,
+            riskLevel: isBlock ? 'destructive_block' : isSafe ? 'safe_routine' : 'needs_review',
+            route: isBlock
+              ? 'Tier 0 Veto -> BLOCK / HITL'
+              : isSafe
+                ? 'Tier 0 / S1 -> SAFE'
+                : escalated
+                  ? `S1 (H=${entropy}) -> S2 Reasoner -> HITL`
+                  : `S1 (H=${entropy}) -> Advisory HITL`,
+            reason: isBlock
+              ? '[DEMO] Tier 0 Expert Veto triggered before any AI call.'
+              : isSafe
+                ? '[DEMO] Routine read/test command resolved deterministically.'
+                : '[DEMO] Ambiguous command routed through Secret Redactor + S1/S2.'
+          };
+        } else {
+          const { res, data } = await deckPostJson('/api/evaluator/dry-run', { command });
+          if (!res.ok || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
+          window.EVALUATOR_STATE.dryRunResult = data;
+        }
+      } catch (err) {
+        window.EVALUATOR_STATE.statusMessage = `✕ ${err.message || err}`;
+      }
       renderGuardrailsModal();
     }
 
@@ -6667,11 +6909,15 @@
       try {
         if (!IS_LIVE) {
           window.EVALUATOR_STATE.config = sanitizeEvaluatorConfig(payload, getEvalConfigSafe());
+          window.EVALUATOR_STATE.savedConfig = JSON.parse(JSON.stringify(window.EVALUATOR_STATE.config));
+          window.EVALUATOR_STATE.isDirty = false;
           window.EVALUATOR_STATE.statusMessage = deckLang === 'en' ? '✓ [DEMO] AI Evaluator slots updated.' : '✓ [DEMO] Слоты AI Evaluator обновлены.';
         } else {
           const { res, data } = await deckPostJson('/api/evaluator/config', payload);
           if (!res.ok || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
           window.EVALUATOR_STATE.config = data.config;
+          window.EVALUATOR_STATE.savedConfig = JSON.parse(JSON.stringify(data.config));
+          window.EVALUATOR_STATE.isDirty = false;
           window.EVALUATOR_STATE.statusMessage = deckLang === 'en' ? '✓ AI Evaluator config saved (0600).' : '✓ Конфиг AI Evaluator сохранён (0600).';
         }
       } catch (err) {
@@ -8244,7 +8490,20 @@
     }
 
     window.addEventListener('keydown', e => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable)) return;
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goBackInspectorSeat();
+        return;
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3')) {
+        const anyModalOpen = Boolean(document.querySelector('.modal-overlay.open, .palette-overlay.open'));
+        const isUniversal = Boolean(document.body?.classList?.contains('demo-preset-universal'));
+        if (!anyModalOpen && !isUniversal) {
+          setInspectorLens(e.key === '1' ? 'agent' : e.key === '2' ? 'queue' : 'qa');
+          return;
+        }
+      }
       if (e.key === '[' || e.key === '{') {
         e.preventDefault();
         toggleSidebar('left');

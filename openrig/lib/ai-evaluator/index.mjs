@@ -71,6 +71,7 @@ export class AiEvaluatorService {
       privacyMode: c.privacyMode,
       autoSystem1Hitl: c.autoSystem1Hitl,
       autoEscalateS2: c.autoEscalateS2,
+      escalationEntropyThreshold: c.escalationEntropyThreshold ?? 0.65,
       maxCallsPerHour: c.maxCallsPerHour,
       maxDailyUsd: c.maxDailyUsd,
       redactPaths: c.redactPaths,

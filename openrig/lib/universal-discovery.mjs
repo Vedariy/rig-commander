@@ -412,6 +412,9 @@ export async function discoverUniversalFleet({
   const seenStandaloneByDir = new Set();
   for (const tr of transcripts) {
     if (matchedTranscriptPaths.has(tr.filePath)) continue;
+    // Without a live pane, an old transcript is history, not evidence of a live agent.
+    const ageMs = Math.max(0, nowMs - tr.mtimeMs);
+    if (ageMs > 5 * 60_000) continue;
     let rawRepo = tr.cwd ? path.basename(tr.cwd) : path.basename(path.dirname(tr.filePath));
     if (!tr.cwd && /^\d{2}$/.test(rawRepo)) {
       const parentMonth = path.basename(path.dirname(path.dirname(tr.filePath)));
@@ -431,7 +434,6 @@ export async function discoverUniversalFleet({
     }
     usedSeatIds.add(seatId);
 
-    const ageMs = Math.max(0, nowMs - tr.mtimeMs);
     const isWorking = ageMs < 20_000;
     registerRig(rigName, isWorking);
 

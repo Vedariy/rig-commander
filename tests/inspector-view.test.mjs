@@ -224,7 +224,7 @@ test('v3.9.0 inline HITL command preview and Option 1/2/3 buttons render directl
     assert.doesNotMatch(html, /diag-hitl-primary/);
     assert.ok(!html.includes(ctx.td('diag.resolveHitlBtn')), `${lang}: contradictory red resolveHitlBtn must not render alongside inline HITL options`);
     assert.doesNotMatch(html, /diag-tmux-secondary-link/, `${lang}: duplicate 80-line TMUX link must not render inside P0 card when unified Terminal disclosure hosts it`);
-    assert.match(html, /class="hitl-always-row"/, `${lang}: Always (dir) option must sit in its own compact lower-weight row separated from Cancel`);
+    assert.match(html, /class="hitl-option-list"/, `${lang}: native options share a full-width ordered list`);
     // v3.10.0: S1/S2 tucked inside expandable details; distinct key-neutral class on Option 2
     assert.match(html, /class="diag-ai-details"/);
     assert.match(html, /key-neutral/);
@@ -397,7 +397,7 @@ test('v3.9.0 index.html enforces #autoConsentInspectorRoot below #nodeInspector,
   assert.equal(vm.runInContext('demoQuestOpen', sandbox), true);
 });
 
-test('v3.11.0 HITL fat-finger safety: destination+scope line, sole full-width primary CTA, 2-col [Cancel | Always] & 2-step confirmation guard on Option 2', async () => {
+test('HITL fat-finger safety: destination+scope, native order and 2-step confirmation guard on Option 2', async () => {
   const fs = await import('node:fs/promises');
   const vm = await import('node:vm');
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
@@ -417,13 +417,12 @@ test('v3.11.0 HITL fat-finger safety: destination+scope line, sole full-width pr
     assert.ok(html.includes(ctx.td('insp.hitlScopeSingle')));
     assert.ok(html.indexOf('hitl-target-scope') < html.indexOf('hitl-command-preview'));
 
-    // 2. Primary full-width CTA precedes secondary Cancel row and separated compact Always row
+    // 2. Each native option keeps its ordinal order; Cancel is not moved before broader permissions.
     assert.match(html, /class="action-pill key-pill key-proceed hitl-btn-primary"/);
-    assert.match(html, /class="hitl-secondary-row\b/);
-    assert.match(html, /class="hitl-always-row"/);
+    assert.match(html, /class="hitl-option-list"/);
     const cancelIdx = html.indexOf('key-cancel hitl-btn-secondary');
     const alwaysIdx = html.indexOf('key-neutral hitl-btn-secondary');
-    assert.ok(cancelIdx > 0 && alwaysIdx > cancelIdx, `${lang}: Cancel must precede separated Always row`);
+    assert.ok(alwaysIdx > 0 && cancelIdx > alwaysIdx, `${lang}: native Option 2 must precede Cancel`);
     assert.match(html, /data-key="2 Enter"[^>]*data-confirm-always="true"/);
   }
 
@@ -532,7 +531,7 @@ function createStubDom() {
   return { doc, getEl };
 }
 
-test('v3.12.0 inspector deduplicates HITL options bar when P0 inline card is present, shows full Always (dir), and enforces read-only swarm seats + schemaDrift badges', () => {
+test('inspector deduplicates HITL bar, preserves full native labels and enforces read-only swarm seats + schemaDrift badges', () => {
   const promptScreen = [
     'Do you want to run tests?',
     '$ npm test',
@@ -541,8 +540,8 @@ test('v3.12.0 inspector deduplicates HITL options bar when P0 inline card is pre
     '  3. No'
   ].join('\n');
 
-  // 1. Live tmux seat with HITL prompt -> inline HITL present, bottom #inspectorPromptOptionsBar empty, Always (dir) untruncated
-  for (const [lang, expectedAlways] of [['en', 'Always (dir)'], ['ru', 'Всегда (папка)']]) {
+  // Native terminal labels are preserved, independent of the UI language.
+  for (const lang of ['en', 'ru']) {
     const { doc, getEl } = createStubDom();
     const baseCtx = {
       ...context(lang),
@@ -569,7 +568,7 @@ test('v3.12.0 inspector deduplicates HITL options bar when P0 inline card is pre
     renderInspectorAndScorecards(doc, baseCtx, true);
     const html = getEl('nodeInspector').innerHTML;
     assert.match(html, /id="inspDiagInlineHitl"/);
-    assert.ok(html.includes(expectedAlways), `Expected ${expectedAlways} in ${lang}`);
+    assert.ok(html.includes('Yes, and always allow in this directory'), `Expected full native scope in ${lang}`);
     assert.ok(!html.includes('Always in repo...'), 'Should not use truncated Always label');
     const optBarMatch = html.match(/<div id="inspectorPromptOptionsBar"[^>]*>([\s\S]*?)<\/div>/);
     assert.ok(optBarMatch, '#inspectorPromptOptionsBar container should exist');

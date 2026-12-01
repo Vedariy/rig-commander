@@ -2,10 +2,10 @@
  * RigCommander PWA Service Worker (0 deps, security-first).
  * - NEVER intercepts or caches /api/* requests or non-GET write-back commands.
  * - Network-first for HTML documents (keeps fresh DECK_TOKEN on localhost; offline fallback on /demo).
- * - Stale-while-revalidate for static assets (/assets/*, /manifest.webmanifest).
+ * - Network-first with cache fallback for static assets (/assets/*, /manifest.webmanifest).
  */
 const CACHE_PREFIX = 'rigcommander-pwa-';
-const CACHE_NAME = 'rigcommander-pwa-v3.2.1';
+const CACHE_NAME = 'rigcommander-pwa-v3.14.4';
 
 const OFFLINE_FALLBACK_HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#030712"><title>RigCommander — Offline</title>

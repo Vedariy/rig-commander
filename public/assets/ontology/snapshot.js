@@ -41,7 +41,7 @@ export function updateContextHistory(prevHistory, ctxPct, nowMs = Date.now()) {
 }
 
 /**
- * Classifies a live daemon node + parked metadata into the canonical 5-state FSM.
+ * Classifies a live daemon node + parked metadata, preserving unknown telemetry.
  */
 export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
   const actState = (liveNode && liveNode.activityState) || {};
@@ -50,14 +50,14 @@ export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
   const dispState =
     actState.display ||
     (liveNode && liveNode.agentActivity && liveNode.agentActivity.state) ||
-    'idle';
+    'unknown';
   const assignedWorkCount = (liveNode && liveNode.assignedWorkCount) || 0;
   const isTerminalBlocked = needsInputCount > 0 || dispState === 'needs-input';
   const isParked = Boolean(parkedData && parkedData.parked);
 
-  let state = 'idle';
-  let operationalState = 'idle';
-  let activityLabel = liveNode && liveNode.needsAttention ? '🔵 IDLE (ATTN)' : '🔵 IDLE';
+  let state = dispState === 'idle' ? 'idle' : 'unknown';
+  let operationalState = state;
+  let activityLabel = state === 'unknown' ? 'UNKNOWN' : liveNode && liveNode.needsAttention ? '🔵 IDLE (ATTN)' : '🔵 IDLE';
   let parkedReason = '';
 
   if (isTerminalBlocked) {
@@ -74,8 +74,6 @@ export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
     activityLabel = `🟠 PARKED (${(parkedData.openCount || 0) + (parkedData.heldCount || 0)})`;
     parkedReason = parkedData.reason || '';
   } else if (parkedData && parkedData.heldCount > 0 && parkedData.unhealthyHeldCount === 0) {
-    state = 'idle';
-    operationalState = 'idle';
     activityLabel = `⏳ HELD (${parkedData.heldCount} с wake)`;
     parkedReason = parkedData.reason || '';
   } else if (assignedWorkCount > 0) {

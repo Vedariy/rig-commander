@@ -168,7 +168,7 @@ test('v3.13.0–v3.14.0 Dark Cockpit UI contracts: monochrome master-OFF, collap
 
   const escapeHtml = (s) => String(s ?? '');
   const standaloneInd = renderStateIndicatorHtml({ id: 'claude-api', state: 'working', assignedWorkCount: 1 }, { escapeHtml, deckLang: 'ru', td });
-  assert.ok(standaloneInd.includes('РАБОТАЕТ'), 'Standalone tmux working node shows clear status instead of cryptic "1"');
+  assert.ok(standaloneInd.includes('Работает · 1 задача'), 'Standalone tmux working node shows status and task count instead of cryptic "1"');
 
   const urgentWarn = renderWarningSignsHtml({ deckLang: 'ru', escapeHtml, ageLabel: () => '', td }, { id: 'codex-tests', state: 'urgent', compactionsCount: 0 });
   assert.equal(urgentWarn, '', 'Urgent P0 HITL seat omits contradictory "Seat: nominal" strip');

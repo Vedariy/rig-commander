@@ -1,5 +1,6 @@
 import { getLiveHitlOptions } from '../domain/prompt-parser.js';
 
+export const CONTEXT_COMPACT_READY_PCT = 50;
 export const CONTEXT_WARN_PCT = 65;
 export const CONTEXT_CRIT_PCT = 75;
 
@@ -42,6 +43,7 @@ function buildSeatContext(seat, screenText = '') {
   const isUrgent = Boolean(seat && seat.state === 'urgent');
   const isWorking = Boolean(seat && seat.state === 'working');
   const ctxPct = seat && typeof seat.ctxPct === 'number' ? seat.ctxPct : null;
+  const isCompactReady = ctxPct !== null && ctxPct >= CONTEXT_COMPACT_READY_PCT;
   const isHotCtx = ctxPct !== null && ctxPct >= CONTEXT_WARN_PCT;
   const isCritCtx = ctxPct !== null && ctxPct >= CONTEXT_CRIT_PCT;
   const isParked = Boolean(
@@ -60,6 +62,7 @@ function buildSeatContext(seat, screenText = '') {
     isUrgent,
     isWorking,
     ctxPct,
+    isCompactReady,
     isHotCtx,
     isCritCtx,
     isParked,
@@ -157,7 +160,7 @@ export const ACTION_DEFINITIONS = [
     id: 'compact_context',
     transport: 'tmux_raw',
     reversibility: 'checkpointed',
-    precondition: (ctx) => ctx.isHotCtx && !ctx.isPi,
+    precondition: (ctx) => ctx.isCompactReady && !ctx.isPi && !ctx.isShellExited,
     buildDescriptor: (ctx) => ({
       id: 'compact_context',
       transport: 'tmux_raw',
@@ -165,7 +168,7 @@ export const ACTION_DEFINITIONS = [
       payload: '/compact',
       label: `⚡ /compact (${ctx.ctxPct}%)`,
       title: `Контекст ${ctx.ctxPct}% — запустить сжатие сессии`,
-      tone: ctx.isCritCtx ? 'critical' : 'warn'
+      tone: ctx.isCritCtx ? 'critical' : (ctx.isHotCtx ? 'warn' : 'default')
     })
   },
   {
@@ -203,14 +206,14 @@ export const ACTION_DEFINITIONS = [
   },
   {
     id: 'copy_restart_shell',
-    transport: 'clipboard',
+    transport: 'resilience_modal',
     reversibility: 'checkpointed',
     precondition: (ctx) => ctx.isShellExited,
     buildDescriptor: (ctx) => {
       const cmd = buildSeatRelaunchCommand(ctx.id, 'shell exited');
       return {
         id: 'copy_restart_shell',
-        transport: 'clipboard',
+        transport: 'resilience_modal',
         seatId: ctx.id,
         payload: cmd,
         label: '🔄 Restart (shell)',
@@ -344,11 +347,11 @@ export function resolveActionFromFinding(actionPlan, seat = null) {
       const cmd = buildSeatRelaunchCommand(seatId, 'shell exited');
       return {
         id: 'copy_restart_shell',
-        transport: 'clipboard',
+        transport: 'resilience_modal',
         seatId,
         payload: cmd,
         label: '🔄 Restart (shell)',
-        title: `Агент вышел в shell — скопировать ${cmd}`,
+        title: `Агент вышел в shell — открыть план перезапуска: ${cmd}`,
         tone: 'warn'
       };
     }
@@ -368,11 +371,11 @@ export function resolveActionFromFinding(actionPlan, seat = null) {
       const cmd = buildSeatRelaunchCommand(seatId, 'shell exited');
       return {
         id: 'copy_restart_shell',
-        transport: 'clipboard',
+        transport: 'resilience_modal',
         seatId,
         payload: cmd,
         label: '🔄 Restart (shell)',
-        title: `Агент вышел в shell — скопировать ${cmd}`,
+        title: `Агент вышел в shell — открыть план перезапуска: ${cmd}`,
         tone: 'warn'
       };
     }

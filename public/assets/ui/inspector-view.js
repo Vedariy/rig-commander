@@ -2,7 +2,20 @@
 import { getHitlPromptPresentation, detectLiveHitlPrompt, classifyTerminalScreen } from '../domain/prompt-parser.js';
 import { buildSeatScopeKey, buildSeatSendKey } from '../domain/action-guard.js';
 import { computeBurn, formatTokensShort, getContextThermal } from '../domain/thermal.js';
-import { buildNudgeQueueAction, buildSeatRelaunchCommand, getManualHarnessActions, getSeatContextualActions, resolveActionFromFinding } from '../ontology/actions.js';
+import {
+  extractSeatRig,
+  splitSeatAndFleetFindings,
+  computeBlastRadius,
+  classifyInspectorLifecycleState,
+  buildSeatTruthEvidence,
+  buildExecutiveVerdict,
+  evaluateHitlSnapshotGuard,
+  scopeQueueEnvelopes,
+  classifyQaScorecards,
+  buildInspectorCatchUpEvents,
+  sortGitWorktreeFiles
+} from '../domain/inspector-model.js';
+import { buildNudgeQueueAction, buildSeatRelaunchCommand, CONTEXT_COMPACT_READY_PCT, getManualHarnessActions, getSeatContextualActions, isPiHarness, resolveActionFromFinding } from '../ontology/actions.js';
 import { getActionRecordsForSeat, getSeatActiveObligation } from '../ontology/snapshot.js';
 
 export function renderCurrentTaskHtml(ctx, agent) {
@@ -85,9 +98,27 @@ export function renderCurrentTaskHtml(ctx, agent) {
     `;
   }
 
+  const blast = computeBlastRadius(agent, queueItems, ctx.openQueue, resolveSeatIdByShort);
+  if (blast.inboundItems.length > 0) {
+    return `
+      <div style="background:rgba(15,23,42,0.55); border:1px solid rgba(245,158,11,0.28); border-radius:6px; padding:6px 9px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span style="font-family:var(--font-mono); font-size:10.5px; color:#fde68a;">${deckLang === 'en' ? `${blast.inboundItems.length} inbound waiting on blockers` : `${blast.inboundItems.length} входящих ждут разблокировки`}</span>
+        <button type="button" class="action-pill" style="padding:1px 7px; font-size:10px;" onclick="setInspectorLens('queue')">${deckLang === 'en' ? 'Obligations →' : 'Обязательства →'}</button>
+      </div>
+    `;
+  }
+  if (blast.outboundBlockedCount > 0) {
+    return `
+      <div style="background:rgba(15,23,42,0.55); border:1px solid rgba(245,158,11,0.28); border-radius:6px; padding:6px 9px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span style="font-family:var(--font-mono); font-size:10.5px; color:#fde68a;">${deckLang === 'en' ? `Idle on inbound · ${blast.outboundBlockedCount} outbound waiting` : `Свободен на вход · ${blast.outboundBlockedCount} исх. ждут ответа`}</span>
+        <button type="button" class="action-pill" style="padding:1px 7px; font-size:10px;" onclick="setInspectorLens('queue')">${deckLang === 'en' ? 'Obligations →' : 'Обязательства →'}</button>
+      </div>
+    `;
+  }
+
   return `
     <div style="background:rgba(15,23,42,0.5); border:1px solid rgba(148,163,184,0.16); border-radius:6px; padding:6px 9px; display:flex; justify-content:space-between; align-items:center;">
-      <span style="font-family:var(--font-mono); font-size:10.5px; color:#94a3b8;">💤 ${deckLang === 'en' ? 'Waiting for work' : 'Ожидает задачу'}</span>
+      <span style="font-family:var(--font-mono); font-size:10.5px; color:#94a3b8;">${deckLang === 'en' ? 'Idle · no active inbound task' : 'Свободен · нет активной входящей задачи'}</span>
       ${agent.assignedWorkCount ? `<span style="font-family:var(--font-mono); font-size:10.5px; color:#7dd3fc;">${deckLang === 'en' ? 'queued:' : 'в очереди:'} ${agent.assignedWorkCount}</span>` : ''}
     </div>
   `;
@@ -173,9 +204,13 @@ export function renderGuidanceHtml(ctx, agent) {
     `;
   } else if (activeInspectorTab === 'memory') {
     const recapText = agent.recapText || agent.recapSnippet || (deckLang === 'en' ? 'Latest checkpoint has no remarks.' : 'Свежая контрольная точка без замечаний.');
+    const tdFn = ctx.td || ((k) => k);
     return `
-      <div style="font-family:var(--font-mono); font-size:10.5px; font-weight:800; color:#a7f3d0; margin-bottom:5px;">
+      <div style="font-family:var(--font-mono); font-size:10.5px; font-weight:800; color:#a7f3d0; margin-bottom:4px;">
         🧠 ${en ? 'CHECKPOINT (RECAP.md):' : 'БЕЗОПАСНАЯ ТОЧКА (RECAP.md):'}
+      </div>
+      <div style="font-size:10.5px; color:#94a3b8; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.18); border-radius:4px; padding:4px 7px; margin-bottom:6px;">
+        ${escapeHtml(tdFn('insp.recapCaveat'))}
       </div>
       <pre style="margin:0; font-family:var(--font-mono); font-size:10.5px; line-height:1.45; color:#cbd5e1; background:rgba(0,0,0,0.38); padding:8px; border-radius:5px; border-left:3px solid var(--emerald); max-height:210px; overflow:auto; white-space:pre-wrap; word-break:break-word;">${escapeHtml(recapText)}</pre>
       <div style="font-size:11px; color:#94a3b8; margin-top:6px;">
@@ -251,61 +286,55 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     : '';
   if (!options.length) return banner;
   const scopeKey = buildSeatScopeKey(seatId);
+  const captureMeta = ctx.captureMetaBySeat && ctx.captureMetaBySeat[seatId] ? ctx.captureMetaBySeat[seatId] : null;
+  const hitlGuard = captureMeta
+    ? evaluateHitlSnapshotGuard(screenText, captureMeta, {
+        isLive: Boolean(ctx.isLive),
+        telemetryOffline: Boolean(ctx.telemetryOffline)
+      })
+    : { stale: false, shiftGuardRemainingSec: 0, ageSec: 0 };
+  const guardBlocked = Boolean(hitlGuard.stale || hitlGuard.shiftGuardRemainingSec > 0 || ctx.readOnlyMode || ctx.telemetryOffline);
+  const guardBannerHtml = hitlGuard.stale
+    ? `<div class="hitl-guard-banner is-stale"><span>${escapeHtml(td('insp.hitlStaleWarn', { sec: hitlGuard.ageSec || 30 }))}</span><button type="button" class="action-pill" style="padding:2px 8px; font-size:10px;" data-seat="${escapeHtml(seatId)}" onclick="fetchTerminalCapture(this.getAttribute('data-seat'), false)">${escapeHtml(td('insp.hitlRefreshBtn'))}</button></div>`
+    : hitlGuard.shiftGuardRemainingSec > 0
+      ? `<div class="hitl-guard-banner is-shift">${escapeHtml(td('insp.hitlShiftWarn', { sec: hitlGuard.shiftGuardRemainingSec }))}</div>`
+      : '';
   const primaryOpt = options.find(opt => opt.isPrimary && !opt.isCancel) || (!options[0].isCancel ? options[0] : null);
-  const secondaryOpts = options
-    .filter(opt => opt !== primaryOpt)
-    .sort((a, b) => Number(Boolean(b.isCancel)) - Number(Boolean(a.isCancel)));
-
-  const isAlwaysOption = (opt) => !opt.isCancel && /always|всегда|remember|запомнить|don'?t ask again|не спрашивать|allow.*(?:dir|folder|session|all|project)/i.test(`${opt.fullText || ''} ${opt.shortLabel || ''}`);
-  let hasAlwaysOption = false;
+  const isAlwaysOption = (opt) => !opt.isCancel && /always|всегда|persist|settings\.json|remember|запомнить|don'?t ask again|не спрашивать|allow.*(?:dir|folder|session|all|project)/i.test(opt.fullText || '');
   const renderOptBtn = (opt, isPrimarySlot) => {
-    const isAlways = !isPrimarySlot && isAlwaysOption(opt);
-    if (isAlways) hasAlwaysOption = true;
+    const isAlways = isAlwaysOption(opt);
     const cls = isPrimarySlot
       ? 'action-pill key-pill key-proceed hitl-btn-primary'
       : (opt.isCancel ? 'action-pill key-pill key-cancel hitl-btn-secondary' : 'action-pill key-pill key-neutral hitl-btn-secondary hitl-btn-always');
     const fp = buildSeatSendKey(seatId, 'key', opt.keyStroke);
-    const lockAttrs = getControlLockAttrs(scopeKey, fp);
+    const rawLock = getControlLockAttrs(scopeKey, fp);
+    const lockAttrs = guardBlocked && !/\bdisabled\b/.test(rawLock) ? `${rawLock} disabled` : rawLock;
     const confirmAttrs = isAlways
-      ? ` data-confirm-always="true" data-confirm-label="${escapeHtml(td('insp.hitlConfirmAlways'))}"`
+      ? ` data-confirm-always="true" data-confirm-label="${escapeHtml(td('insp.hitlConfirmAlways') + ' ' + opt.fullText)}"`
       : '';
-    let labelHtml;
-    if (isPrimarySlot) {
-      const isStandardAllowOnce = /^(?:yes,?\s*)?allow once|^(?:да,?\s*)?разрешить один раз/i.test(String(opt.shortLabel || '').trim());
-      const cleanCmd = preview ? String(preview).trim() : '';
-      const primaryText = isStandardAllowOnce
-        ? (cleanCmd && cleanCmd.length <= 22 ? td('insp.hitlAllowCmdOnce', { cmd: cleanCmd }) : td('insp.hitlAllowOnceShort'))
-        : opt.shortLabel;
-      labelHtml = `✓ <b>${escapeHtml(opt.badge)}.</b> ${escapeHtml(primaryText)}`;
-    } else if (opt.isCancel) {
-      labelHtml = `✕ <b>${escapeHtml(opt.badge)}.</b> ${escapeHtml(td('insp.hitlCancelShort'))}`;
-    } else if (isAlways) {
-      labelHtml = `▸ <b>${escapeHtml(opt.badge)}.</b> ${escapeHtml(td('insp.hitlAlwaysShort'))}`;
-    } else {
-      labelHtml = `▸ <b>${escapeHtml(opt.badge)}.</b> ${escapeHtml(opt.shortLabel)}`;
-    }
+    const icon = opt.isCancel ? '✕' : (isPrimarySlot ? '✓' : '▸');
+    const labelHtml = `${icon} <b>${escapeHtml(opt.badge)}.</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>`;
     const btnTitle = isAlways ? `${opt.fullText} — ${td('insp.hitlAlwaysScopeNote')}` : opt.fullText;
     return `<button type="button" class="${cls}" title="${escapeHtml(btnTitle)}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(opt.keyStroke)}" data-status="${escapeHtml(statusElId)}"${confirmAttrs}${lockAttrs} onclick="triggerPromptOption(this)">${labelHtml}</button>`;
   };
 
-  const primaryHtml = primaryOpt ? renderOptBtn(primaryOpt, true) : '';
-  const alwaysOpts = secondaryOpts.filter(opt => isAlwaysOption(opt));
-  const nonAlwaysSecondary = secondaryOpts.filter(opt => !alwaysOpts.includes(opt));
-  const secondaryHtml = nonAlwaysSecondary.length
-    ? `<div class="hitl-secondary-row${nonAlwaysSecondary.length === 1 ? ' is-single' : ''}">${nonAlwaysSecondary.map(opt => renderOptBtn(opt, false)).join('')}</div>`
+  const optionsHtml = options.map(opt => renderOptBtn(opt, opt === primaryOpt)).join('');
+  const alwaysNoteHtml = options.some(isAlwaysOption)
+    ? `<span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span>`
     : '';
-  const alwaysRowHtml = alwaysOpts.length
-    ? `<div class="hitl-always-row">${alwaysOpts.map(opt => renderOptBtn(opt, false)).join('')}<span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span></div>`
+  const truncatedNoteHtml = options.some(opt => /\.{3}|…/.test(opt.fullText))
+    ? `<span class="hitl-always-note">${escapeHtml(td('insp.hitlTruncatedScopeNote'))}</span>`
     : '';
   return `
     <div class="ctrl-prompt-options" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; padding-bottom:6px; border-bottom:1px dashed rgba(56,189,248,0.25); margin-bottom:4px;">
       ${targetScopeHtml}
       ${banner}
       ${termContextHtml}
+      ${guardBannerHtml}
       <span class="hitl-options-kicker" style="font-family:var(--font-mono); font-size:10.5px; color:#fbbf24; font-weight:800;">${td('insp.promptOptions')}</span>
-      ${primaryHtml}
-      ${secondaryHtml}
-      ${alwaysRowHtml}
+      <div class="hitl-option-list">${optionsHtml}</div>
+      ${alwaysNoteHtml}
+      ${truncatedNoteHtml}
     </div>
   `;
 }
@@ -324,6 +353,9 @@ export function updateInspectorPromptOptions(bar, html) {
 export function renderOntologyActionBtn(ctx, desc, opts = {}) {
   const { escapeHtml, getControlLockAttrs, CMD_COPY_LABEL_HTML } = ctx;
   if (!desc) return '';
+  if (desc.id === 'copy_restart_shell' && desc.transport === 'resilience_modal' && ctx.td) {
+    desc = { ...desc, label: ctx.td('triage.restartShell'), title: ctx.td('resilience.previewTitle') };
+  }
   const baseClass = opts.className || (
     desc.tone === 'proceed' ? 'action-pill key-pill key-proceed' :
     desc.tone === 'cancel' ? 'action-pill key-pill key-cancel' :
@@ -339,7 +371,7 @@ export function renderOntologyActionBtn(ctx, desc, opts = {}) {
   const isCopyCmd = desc.transport === 'clipboard';
   const explicitCopyLabel = desc.label && desc.label !== 'Cmd' ? desc.label : (ctx.td ? ctx.td('cmd.copyCommand') : 'Copy cmd');
   const btnLabelHtml = isCopyCmd
-    ? `<span class="cmd-copy-label">📋 ${escapeHtml(explicitCopyLabel)}</span>`
+    ? `<span class="cmd-copy-label">${escapeHtml(explicitCopyLabel)} · Cmd 📋</span>`
     : escapeHtml(desc.label || (ctx.deckLang === 'en' ? '⚡ Apply' : '⚡ Применить'));
   const btnTitle = isCopyCmd && desc.payload
     ? `${desc.title || desc.label || 'Copy command'} (${desc.payload})`
@@ -356,17 +388,31 @@ export function renderOntologyActionBtn(ctx, desc, opts = {}) {
 }
 
 export function renderHarnessQuickKeys(ctx, agent, statusElId = 'cmdSendStatus') {
-  const { td, lastScreenBySeat, liveScreenCapture, selectedAgentId } = ctx;
+  const { td, escapeHtml, lastScreenBySeat, liveScreenCapture, selectedAgentId } = ctx;
   if (!agent) return '';
   const screenText = lastScreenBySeat[agent.id] || (agent.id === selectedAgentId ? liveScreenCapture : '');
   const contextualActions = getSeatContextualActions(agent, screenText);
   const manualActions = getManualHarnessActions(agent);
   const contextualHtml = contextualActions.map(a => renderOntologyActionBtn(ctx, a, { statusElId })).join('');
   const manualHtml = manualActions.map(a => renderOntologyActionBtn(ctx, a, { statusElId })).join('');
+  const showNewGuard = ctx.pendingNewGuardSeat === agent.id;
+  const guardActionId = ctx.pendingNewGuardActionId || 'manual_new';
+  const guardPayload = ctx.pendingNewGuardPayload || '/new';
+  const guardHtml = showNewGuard ? `
+    <div class="insp-new-guard-box" id="inspNewSessionGuard">
+      <div class="insp-new-guard-title">${escapeHtml(td('insp.guardNewTitle', { cmd: guardPayload }))}</div>
+      <div class="insp-new-guard-body">${escapeHtml(td('insp.guardNewBody', { cmd: guardPayload }))}</div>
+      <div class="insp-new-guard-actions">
+        <button type="button" class="action-pill key-pill" style="border-color:#f59e0b; color:#fde68a;" data-action-id="${escapeHtml(guardActionId)}" data-transport="tmux_raw" data-seat="${escapeHtml(agent.id)}" data-payload="${escapeHtml(guardPayload)}" data-status="${escapeHtml(statusElId)}" data-confirmed-new="1"${ctx.getControlLockAttrs ? ctx.getControlLockAttrs(buildSeatScopeKey(agent.id), buildSeatSendKey(agent.id, 'raw', guardPayload)) : ''} onclick="dispatchOntologyAction(this)">${escapeHtml(td('insp.guardProceedNew', { cmd: guardPayload }))}</button>
+        <button type="button" class="action-pill" onclick="cancelInspectorNewGuard()">${escapeHtml(td('insp.guardCancel'))}</button>
+      </div>
+    </div>
+  ` : '';
 
   return `
     ${contextualHtml ? `<div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; width:100%;">${contextualHtml}</div>` : ''}
-    <details style="width:100%; margin-top:${contextualHtml ? '4px' : '0'};">
+    ${guardHtml}
+    <details style="width:100%; margin-top:${contextualHtml ? '4px' : '0'};"${showNewGuard ? ' open' : ''}>
       <summary style="cursor:pointer; font-family:var(--font-mono); font-size:10px; color:#64748b; user-select:none;">${td('insp.manualKeys')}</summary>
       <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;">${manualHtml}</div>
     </details>
@@ -415,26 +461,43 @@ function isNoiseQueueItemUi(q) {
     sum.includes('undelivered-wake') || sum.includes('stalled-after-claim') || sum.includes('stuck-sweep');
 }
 
-function getActiveFindingsForSeat(ctx, seatId) {
+function getSeparatedFindingsForSeat(ctx, seatId) {
   const { intelligence, focusedDiagnosisSeatId, focusedDiagnosisFindingId } = ctx;
-  if (!seatId) return [];
+  if (!seatId) return { seatFindings: [], fleetFindings: [] };
   const all = (intelligence && Array.isArray(intelligence.allFindings))
     ? intelligence.allFindings
     : [];
-  const matching = all.filter(f => {
-    if (!f || f.severity === 'p3_info') return false;
-    const target = f.actionPlan && f.actionPlan.seatTarget;
-    const affected = Array.isArray(f.metrics && f.metrics.affectedSeats) ? f.metrics.affectedSeats : [];
-    return target === seatId || affected.includes(seatId);
-  });
+  const { seatFindings, fleetFindings } = splitSeatAndFleetFindings(all, seatId);
   if (focusedDiagnosisFindingId && focusedDiagnosisSeatId === seatId) {
-    const idx = matching.findIndex(f => f.id === focusedDiagnosisFindingId);
+    const idx = seatFindings.findIndex(f => f.id === focusedDiagnosisFindingId);
     if (idx > 0) {
-      const [hit] = matching.splice(idx, 1);
-      matching.unshift(hit);
+      const [hit] = seatFindings.splice(idx, 1);
+      seatFindings.unshift(hit);
     }
   }
-  return matching;
+  return { seatFindings, fleetFindings };
+}
+
+function getActiveFindingsForSeat(ctx, seatId) {
+  return getSeparatedFindingsForSeat(ctx, seatId).seatFindings;
+}
+
+function renderFleetSignalHintHtml(ctx, fleetFindings) {
+  const { td, escapeHtml } = ctx;
+  if (!Array.isArray(fleetFindings) || fleetFindings.length === 0) return '';
+  const top = fleetFindings[0];
+  const isHygiene = Boolean(top.actionPlan && (top.actionPlan.kind === 'open_hygiene_crash_cart' || top.actionPlan.actionId === 'hygiene-plan-queue'));
+  const clickAttr = isHygiene
+    ? `data-action-id="open_hygiene_plan" data-transport="hygiene_modal" onclick="dispatchOntologyAction(this)"`
+    : `onclick="openFleetAdvisorModal('findings')"`;
+  return `
+    <div class="insp-fleet-hint-row">
+      <span class="insp-fleet-hint-text" title="${escapeHtml(top.summary || top.title || '')}">
+        <b>${escapeHtml(td('insp.fleetHintPrefix'))}</b> ${escapeHtml(top.shortTitle || top.title || '')}
+      </span>
+      <button type="button" class="action-pill insp-fleet-hint-btn" ${clickAttr}>${escapeHtml(td('insp.fleetHintOpen'))}</button>
+    </div>
+  `;
 }
 
 export function renderSeatDiagnosisHtml(ctx, agent) {
@@ -443,7 +506,8 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
     focusedDiagnosisUntil, renderEvaluatorVerdictCardHtml, isEvalRunning
   } = ctx;
   if (!agent || !agent.id) return '';
-  const findings = getActiveFindingsForSeat(ctx, agent.id);
+  const { seatFindings: findings, fleetFindings } = getSeparatedFindingsForSeat(ctx, agent.id);
+  const fleetHintHtml = renderFleetSignalHintHtml(ctx, fleetFindings);
   if (agent.state === 'urgent' && !findings.some(f => f && f.severity === 'p0_urgent')) {
     const sName = shortSeat(agent.id);
     findings.unshift({
@@ -484,6 +548,7 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
         ${evalDetailsHtml}
       </div>
       ${evalVerdictHtml}
+      ${fleetHintHtml}
     `;
   }
 
@@ -646,6 +711,7 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
       ${actionsAndEvalHtml}
       ${evalVerdictHtml}
       ${extrasHtml}
+      ${fleetHintHtml}
     </div>
   `;
 }
@@ -692,20 +758,270 @@ export function updateTerminalScreen(box, text, followThreshold = 45, updateCont
   if (follow || detectLiveHitlPrompt(text).blocked) box.scrollTop = box.scrollHeight;
 }
 
+export function renderExecutiveVerdictHtml(ctx, agent, model) {
+  const { td, escapeHtml, shortSeat } = ctx;
+  if (!agent || !model || !model.verdict) return '';
+  const { verdict, truth } = model;
+  const toneCls = verdict.tone === 'urgent' ? 'is-urgent' : (verdict.tone === 'warning' ? 'is-warning' : 'is-calm');
+  const blockingHtml = Array.isArray(verdict.blockingSeats) && verdict.blockingSeats.length > 0
+    ? `<span class="insp-verdict-blocking-lbl">${escapeHtml(td('insp.impactBlocking'))}</span> ${verdict.blockingSeats.slice(0, 4).map(sid =>
+        `<button type="button" class="insp-seat-pivot-chip" data-seat="${escapeHtml(sid)}" onclick="pivotInspectorSeat(this.getAttribute('data-seat'))">${escapeHtml(shortSeat(sid))}</button>`
+      ).join(' ')}`
+    : `<span style="color:#94a3b8;">${escapeHtml(td('insp.impactNone'))}</span>`;
+
+  const rec = truth && truth.recovery ? truth.recovery : null;
+  const renderStep = (num, label, st) => {
+    const cls = st === 'done' ? 'is-done' : (st === 'warn_new' || st === 'fail' ? 'is-warn' : 'is-pending');
+    const sym = st === 'done' ? '✓' : (st === 'warn_new' || st === 'fail' ? '!' : '○');
+    return `<span class="insp-rec-step ${cls}"><span class="insp-rec-dot">${sym}</span><span>${num}. ${escapeHtml(label)}</span></span>`;
+  };
+  const recoveryHtml = rec ? `
+    <div class="insp-recovery-stepper" id="inspRecoveryStepper">
+      <div class="insp-recovery-title">${escapeHtml(td('insp.recTitle'))}</div>
+      <div class="insp-recovery-grid">
+        ${renderStep(1, td('insp.recS1'), rec.processStarted)}
+        ${renderStep(2, td('insp.recS2'), rec.agentReady)}
+        ${renderStep(3, rec.sessionContinuity === 'warn_new' ? td('insp.recS3New') : td('insp.recS3Ok'), rec.sessionContinuity)}
+        ${renderStep(4, td('insp.recS4'), rec.obligationsRebound)}
+      </div>
+      ${rec.sessionContinuity === 'warn_new' ? `<div class="insp-recovery-warn">${escapeHtml(td('insp.recWarnNew'))}</div>` : ''}
+    </div>
+  ` : '';
+
+  const ctxHotCalmHtml = (typeof agent.ctxPct === 'number' && agent.ctxPct >= 75 && !agent.schemaDrift && agent.state === 'working')
+    ? `<div class="insp-ctx-calm-hint">${escapeHtml(td('insp.ctxHotCalmHint'))}</div>`
+    : '';
+
+  return `
+    ${recoveryHtml}
+    <div class="insp-verdict-card ${toneCls}" id="inspExecutiveVerdictCard">
+      <div class="insp-verdict-row">
+        <span class="insp-verdict-lbl">${escapeHtml(td('insp.verdictNow'))}</span>
+        <span class="insp-verdict-val is-strong">${escapeHtml(verdict.now)}</span>
+      </div>
+      <div class="insp-verdict-row">
+        <span class="insp-verdict-lbl">${escapeHtml(td('insp.verdictImpact'))}</span>
+        <span class="insp-verdict-val">${blockingHtml}</span>
+      </div>
+      <div class="insp-verdict-row">
+        <span class="insp-verdict-lbl">${escapeHtml(td('insp.verdictDecision'))}</span>
+        <span class="insp-verdict-val ${verdict.doNotIntervene ? 'is-calm-decision' : ''}">${escapeHtml(verdict.decision)}</span>
+      </div>
+      ${ctxHotCalmHtml}
+    </div>
+  `;
+}
+
+export function renderCatchUpHtml(ctx, agent, events) {
+  const { td, escapeHtml, inspectorCatchupOpen } = ctx;
+  if (!agent || !Array.isArray(events) || events.length === 0) return '';
+  return `
+    <details class="insp-catchup-disclosure" ${inspectorCatchupOpen ? 'open' : ''} ontoggle="setInspectorCatchupOpen(this.open)">
+      <summary class="insp-catchup-summary">
+        <span>${escapeHtml(td('insp.catchupTitle'))} (${events.length})</span>
+        <span style="font-size:10px; color:#64748b;">▾</span>
+      </summary>
+      <div class="insp-catchup-body">
+        ${events.map(ev => `
+          <div class="insp-catchup-row">
+            ${ev.time ? `<span class="insp-catchup-time">${escapeHtml(ev.time)}</span>` : ''}
+            <span class="insp-catchup-text">${escapeHtml(ev.text)}</span>
+          </div>
+        `).join('')}
+      </div>
+    </details>
+  `;
+}
+
+function buildSeatInspectorModel(ctx, agent, screenText) {
+  const {
+    isLive, ontologySnapshot, queueItems, openQueue, ganttRows, deckLang,
+    resolveSeatIdByShort, tmuxStreamConnected, tmuxStreamSeat, formatEnvelopeClock, shortSeat
+  } = ctx;
+  const activeHit = (isLive && ontologySnapshot && agent)
+    ? getSeatActiveObligation(ontologySnapshot, agent.id)
+    : null;
+  const activeObligation = activeHit && activeHit.primary ? activeHit.primary : null;
+  const blastRadius = computeBlastRadius(agent, queueItems, openQueue, resolveSeatIdByShort);
+  const { seatFindings, fleetFindings } = getSeparatedFindingsForSeat(ctx, agent ? agent.id : '');
+  const captureMeta = ctx.captureMetaBySeat && agent ? ctx.captureMetaBySeat[agent.id] : null;
+  const captureAgeSec = captureMeta && Number.isFinite(captureMeta.capturedAtMs)
+    ? Math.max(0, Math.floor((Date.now() - captureMeta.capturedAtMs) / 1000))
+    : null;
+  const lifecycleState = classifyInspectorLifecycleState(agent, {
+    telemetryOffline: Boolean(ctx.telemetryOffline),
+    blastRadius,
+    activeObligation
+  });
+  const truth = buildSeatTruthEvidence(agent, {
+    lang: deckLang,
+    screenText,
+    telemetryOffline: Boolean(ctx.telemetryOffline),
+    tmuxStreamConnected: Boolean(tmuxStreamConnected),
+    tmuxStreamSeat: tmuxStreamSeat || '',
+    captureAgeSec,
+    activeObligation
+  });
+  const verdict = buildExecutiveVerdict(agent, {
+    lang: deckLang,
+    lifecycleState,
+    blastRadius,
+    truth,
+    seatFindings,
+    fleetFindings,
+    activeObligation
+  });
+  const actionRecords = ontologySnapshot && agent ? getActionRecordsForSeat(ontologySnapshot, agent.id, 3) : [];
+  const catchupEvents = buildInspectorCatchUpEvents(agent, {
+    lang: deckLang,
+    ganttRows,
+    actionRecords,
+    blastRadius,
+    formatClock: formatEnvelopeClock || ((ts) => (ts ? new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '')),
+    shortSeat
+  });
+  return { lifecycleState, blastRadius, truth, verdict, seatFindings, fleetFindings, catchupEvents };
+}
+
+function renderStickyInspectorChrome(document, ctx, agent, model, meta) {
+  const {
+    td, escapeHtml, shortSeat, getNodeDisplayTitle, formatRoleForRig, CMD_COPY_LABEL_HTML,
+    inspectorLens = 'agent', inspectorTruthOpen = false, inspectorBackStack = [],
+    readOnlyMode = false, telemetryOffline = false
+  } = ctx;
+  const backBtn = document.getElementById('btnInspBackSeat');
+  const backLbl = document.getElementById('inspBackSeatLabel');
+  if (backBtn) {
+    const prevId = Array.isArray(inspectorBackStack) && inspectorBackStack.length > 0
+      ? inspectorBackStack[inspectorBackStack.length - 1]
+      : '';
+    if (prevId) {
+      backBtn.hidden = false;
+      backBtn.title = td('insp.backTip');
+      if (backLbl) backLbl.textContent = shortSeat(prevId);
+    } else {
+      backBtn.hidden = true;
+    }
+  }
+
+  const stickySummaryEl = document.getElementById('inspStickySeatSummary');
+  if (stickySummaryEl && agent) {
+    const rigSlug = extractSeatRig(agent.id);
+    const shortDisplay = shortSeat(agent.id) || getNodeDisplayTitle(agent);
+    const showRigTag = Boolean(rigSlug && !shortDisplay.includes(`(${rigSlug})`) && !shortDisplay.endsWith(`@${rigSlug}`));
+    const stateToneCls = model.lifecycleState === 'working'
+      ? 'is-working'
+      : (model.lifecycleState === 'waiting_human' || model.lifecycleState === 'blind' ? 'is-urgent' : 'is-warn');
+    const proofChip = (lbl, proof) => {
+      const cls = proof.status === 'ok' ? 'is-ok' : (proof.status === 'fail' ? 'is-fail' : 'is-warn');
+      const sym = proof.status === 'ok' ? '✓' : (proof.status === 'fail' ? '✕' : '!');
+      return `<span class="insp-proof-chip ${cls}" title="${escapeHtml(proof.detail)}"><span>${sym}</span><span>${escapeHtml(lbl)}</span></span>`;
+    };
+    const stickyHtml = `
+      <div class="insp-sticky-card">
+        <div class="insp-sticky-top">
+          <div class="insp-sticky-id">
+            <div class="insp-sticky-name-row" title="${escapeHtml(agent.id)}">
+              <span class="insp-sticky-short">${escapeHtml(shortDisplay)}</span>
+              ${showRigTag ? `<span class="insp-sticky-rig">@${escapeHtml(rigSlug)}</span>` : ''}
+            </div>
+            <div class="insp-sticky-role">${escapeHtml(formatRoleForRig(agent.role))}</div>
+          </div>
+          <div class="insp-sticky-actions">
+            <button type="button" class="action-pill insp-copy-attach-btn" style="padding:3px 8px; font-size:10px; min-height:26px;" data-seat="${escapeHtml(agent.id)}" data-cmd="${escapeHtml(meta.attachCmd)}" title="${escapeHtml(meta.attachCmd)}" onclick="attachSeatInTerminal(this.getAttribute('data-seat'), this.getAttribute('data-cmd'))">${escapeHtml(meta.attachBtnLabel)}</button>
+            ${meta.isSwarmSeat ? '' : `<button type="button" class="env-copy-btn" style="min-height:26px; padding:2px 6px;" title="${escapeHtml(meta.attachCmd)}" data-cmd="${escapeHtml(meta.attachCmd)}" onclick="copyCmd(this.getAttribute('data-cmd'))">${CMD_COPY_LABEL_HTML}</button>`}
+          </div>
+        </div>
+        <div class="insp-sticky-state-row">
+          <span class="insp-honest-state-pill ${stateToneCls}">${escapeHtml(td('insp.state.' + model.lifecycleState))}</span>
+          <span class="insp-sticky-meta-right">
+            <span class="insp-sticky-harness" title="${escapeHtml(meta.harnessLabel)}">${escapeHtml(meta.harnessLabel)}</span>
+            <span class="insp-sticky-clock">(${escapeHtml(meta.lastActStr)})</span>
+          </span>
+        </div>
+        <button type="button" class="insp-truth-bar-btn" onclick="toggleInspectorTruth()" aria-expanded="${inspectorTruthOpen ? 'true' : 'false'}">
+          <span class="insp-truth-chips">
+            ${proofChip(td('insp.proofSeat'), model.truth.seat)}
+            ${proofChip(td('insp.proofProc'), model.truth.process)}
+            ${proofChip(td('insp.proofSess'), model.truth.session)}
+            ${proofChip(td('insp.proofTelem'), model.truth.telemetry)}
+          </span>
+          <span class="insp-truth-caret">${inspectorTruthOpen ? '▴' : '▾'}</span>
+        </button>
+        ${inspectorTruthOpen ? `
+          <div class="insp-truth-drawer">
+            <div class="insp-truth-explain">${escapeHtml(td('insp.truthExplain'))}</div>
+            <div><b>${escapeHtml(td('insp.proofSeat'))}:</b> ${escapeHtml(model.truth.seat.detail)}</div>
+            <div><b>${escapeHtml(td('insp.proofProc'))}:</b> ${escapeHtml(model.truth.process.detail)}</div>
+            <div><b>${escapeHtml(td('insp.proofSess'))}:</b> ${escapeHtml(model.truth.session.detail)}</div>
+            <div><b>${escapeHtml(td('insp.proofTelem'))}:</b> ${escapeHtml(model.truth.telemetry.detail)}</div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+    if (stickySummaryEl.__lastHtml !== stickyHtml) {
+      stickySummaryEl.innerHTML = stickyHtml;
+      stickySummaryEl.__lastHtml = stickyHtml;
+    }
+  }
+
+  const connEl = document.getElementById('inspConnectionBanner');
+  if (connEl) {
+    if (telemetryOffline) {
+      connEl.hidden = false;
+      connEl.className = 'insp-conn-banner is-offline';
+      connEl.textContent = td('insp.offlineBanner');
+    } else {
+      connEl.hidden = true;
+    }
+  }
+
+  const lensBarEl = document.getElementById('inspLensBar');
+  if (lensBarEl) {
+    const activeLens = ['agent', 'queue', 'qa'].includes(inspectorLens) ? inspectorLens : 'agent';
+    const hasAgentAlert = Boolean(agent && (agent.state === 'urgent' || model.truth.recovery || model.seatFindings.some(f => f.severity === 'p0_urgent')));
+    const lensHtml = [
+      { id: 'agent', label: td('insp.lensAgent'), badge: hasAgentAlert ? '!' : '', alert: hasAgentAlert },
+      { id: 'queue', label: td('insp.lensQueue'), badge: `${meta.queueSeatCount}/${meta.queueTotalCount}`, alert: false },
+      { id: 'qa', label: td('insp.lensQa'), badge: `${meta.qaRigCount}`, alert: false }
+    ].map(l => `
+      <button type="button" role="tab" aria-selected="${activeLens === l.id ? 'true' : 'false'}" class="insp-lens-btn ${activeLens === l.id ? 'is-active' : ''}" data-lens="${l.id}" onclick="setInspectorLens('${l.id}')">
+        <span>${escapeHtml(l.label)}</span>
+        ${l.badge ? `<span class="insp-lens-badge ${l.alert ? 'is-alert' : ''}">${escapeHtml(l.badge)}</span>` : ''}
+      </button>
+    `).join('');
+    if (lensBarEl.__lastHtml !== lensHtml) {
+      lensBarEl.innerHTML = lensHtml;
+      lensBarEl.__lastHtml = lensHtml;
+    }
+    for (const [paneId, key] of [['inspLensAgent', 'agent'], ['inspLensQueue', 'queue'], ['inspLensQa', 'qa']]) {
+      const pEl = document.getElementById(paneId);
+      if (pEl) {
+        const show = activeLens === key;
+        pEl.hidden = !show;
+        pEl.classList?.toggle('is-active', show);
+      }
+    }
+  }
+}
+
 export function renderInspectorAndScorecards(document, ctx, flashHighlight = false) {
   const {
     agents, queueItems, ganttRows, showAllQueuePackets, deckLang, td, escapeHtml, shortSeat,
     getNodeDisplayTitle, ageLabel, activeInspectorTab, lastScreenBySeat, liveScreenCapture,
     selectedAgentId, getControlLockAttrs, CMD_COPY_LABEL_HTML, renderStateIndicatorHtml,
     formatRoleForRig, tmuxStreamConnected, tmuxStreamSeat, autoFollow, inspectorRefOpen,
-    currentRigFilter, expandedQueueEnvelopes, formatEnvelopeClock
+    currentRigFilter, expandedQueueEnvelopes, formatEnvelopeClock, resolveSeatIdByShort
   } = ctx;
   const agent = agents.find(a => a.id === selectedAgentId) || agents[0];
+  if (!agent) return;
   const thermal = getContextThermal(agent.ctxPct, agent.ctxWindowSize);
   const box = document.getElementById('nodeInspector');
   const headerBadge = document.getElementById('selectedNodeHeaderBadge');
   if (headerBadge) {
-    headerBadge.textContent = `◎ ${td('insp.selected', { name: getNodeDisplayTitle(agent).toUpperCase() })}`;
+    headerBadge.textContent = ctx.useStickyInspectorChrome
+      ? `◎ ${(extractSeatRig(agent.id) || getNodeDisplayTitle(agent)).toUpperCase()}`
+      : `◎ ${td('insp.selected', { name: getNodeDisplayTitle(agent).toUpperCase() })}`;
     headerBadge.style.color = '#7dd3fc';
     headerBadge.style.borderColor = 'rgba(0, 240, 255, 0.55)';
   }
@@ -744,12 +1060,86 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
   const screenOrSwarmTitle = isSwarmSeat ? `🐝 ${escapeHtml(td('swarm.boardTailTitle'))}` : '🖥️ TMUX';
   const screenOrSwarmText = isSwarmSeat ? renderSwarmBoardBody() : liveScreenCapture;
 
+  const model = buildSeatInspectorModel(ctx, agent, lastScreenBySeat[agent.id] || screenOrSwarmText || '');
+  const verdictHtmlNow = renderExecutiveVerdictHtml(ctx, agent, model);
+  const catchupHtmlNow = renderCatchUpHtml(ctx, agent, model.catchupEvents);
+  const staleCtxSuffix = (!agent.schemaDrift && model.truth.staleSample)
+    ? ` · ⚠ ${td('insp.ctxStaleBadge')}`
+    : '';
+  const ctxLabelText = agent.schemaDrift
+    ? td('drift.unknownMetrics')
+    : `${thermal.label}${showBurnInline ? ' • ' + computeBurn(agent, deckLang).label : ''}${staleCtxSuffix}`;
+
+  // Precompute Queue & QA scope models so lens badges in Sticky Chrome are exact
+  const rawRequestedQScope = ctx.inspectorQueueScope || 'seat';
+  const prelimScopedQ = scopeQueueEnvelopes(queueItems, {
+    agent,
+    scope: rawRequestedQScope,
+    onlyBlocked: Boolean(ctx.inspectorQueueOnlyBlocked),
+    shortSeat,
+    resolveSeatIdByShort
+  });
+  const effectiveQScope = (!ctx.inspectorQueueScopeExplicit && rawRequestedQScope === 'seat' && prelimScopedQ.counts.seat === 0 && prelimScopedQ.counts.rig > 0)
+    ? 'rig'
+    : prelimScopedQ.scope;
+  const scopedQ = effectiveQScope === prelimScopedQ.scope
+    ? prelimScopedQ
+    : scopeQueueEnvelopes(queueItems, {
+        agent,
+        scope: effectiveQScope,
+        onlyBlocked: Boolean(ctx.inspectorQueueOnlyBlocked),
+        shortSeat,
+        resolveSeatIdByShort
+      });
+  const qaModel = classifyQaScorecards(agents, {
+    selectedAgent: agent,
+    scope: ctx.inspectorQaScope || 'rig',
+    queueItems,
+    ganttRows
+  });
+
+  if (ctx.useStickyInspectorChrome) {
+    renderStickyInspectorChrome(document, ctx, agent, model, {
+      attachCmd,
+      attachBtnLabel,
+      isSwarmSeat,
+      harnessLabel: formatAgentHarnessLabel(ctx, agent),
+      lastActStr,
+      queueSeatCount: scopedQ.counts.seat,
+      queueTotalCount: scopedQ.counts.fleet,
+      qaRigCount: qaModel.rigCount || qaModel.fleetCount
+    });
+  }
+
   const existingCard = document.getElementById('inspectorBoxCard');
   const canPatchInPlace = existingCard && existingCard.dataset.seat === agent.id && !flashHighlight;
+  const controlsDisabled = Boolean(ctx.readOnlyMode || ctx.telemetryOffline);
+  const rawSendLockAttrs = getControlLockAttrs(buildSeatScopeKey(agent.id));
+  const sendLockAttrs = controlsDisabled && !/\bdisabled\b/.test(rawSendLockAttrs) ? `${rawSendLockAttrs} disabled` : rawSendLockAttrs;
+  const showInlineCompact = Boolean(
+    !isSwarmSeat &&
+    !agent.shellExited &&
+    !agent.schemaDrift &&
+    !isPiHarness(agent) &&
+    typeof agent.ctxPct === 'number' &&
+    agent.ctxPct >= CONTEXT_COMPACT_READY_PCT
+  );
+  const inlineCompactHtml = showInlineCompact
+    ? renderOntologyActionBtn(ctx, {
+        id: 'compact_context',
+        transport: 'tmux_raw',
+        seatId: agent.id,
+        payload: '/compact',
+        label: '⚡ /compact',
+        title: deckLang === 'en'
+          ? `Context ${agent.ctxPct}% — send /compact to ${agent.id}`
+          : `Контекст ${agent.ctxPct}% — отправить /compact в ${agent.id}`,
+        tone: agent.ctxPct >= 75 ? 'critical' : (agent.ctxPct >= 65 ? 'warn' : 'default')
+      }, { statusElId: 'cmdSendStatus', style: 'padding:2px 7px; font-size:10px; min-height:22px;' })
+    : '';
 
   if (canPatchInPlace) {
     // --- SURGICAL IN-PLACE DOM PATCHING (Preserves input focus, text selection, scroll) ---
-    // Dark Cockpit discipline: outer Inspector card stays calm slate/cyan (red is strictly inner P0 HITL card)
     existingCard.style.borderColor = '';
 
     const elAct = document.getElementById('inspValActivity');
@@ -774,19 +1164,35 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
 
     const elCtx = document.getElementById('inspValContext');
     if (elCtx) {
-      const isCritCtx = thermal.tier === 'crit';
+      const isCritCtx = thermal.tier === 'crit' || model.truth.staleSample;
       elCtx.className = isCritCtx ? 'insp-ctx-pill is-crit' : 'insp-ctx-pill';
       elCtx.style.color = isCritCtx ? '#fde68a' : thermal.color;
       elCtx.title = exactTokensLine;
-      elCtx.textContent = agent.schemaDrift
-        ? td('drift.unknownMetrics')
-        : `${thermal.label}${showBurnInline ? ' • ' + computeBurn(agent, deckLang).label : ''}`;
+      elCtx.textContent = ctxLabelText;
     }
 
     const elCtxBar = document.getElementById('inspCtxBarFill');
     if (elCtxBar) {
       elCtxBar.style.width = `${thermal.pct}%`;
-      elCtxBar.style.background = thermal.tier === 'crit' ? '#f59e0b' : thermal.color;
+      elCtxBar.style.background = (thermal.tier === 'crit' || model.truth.staleSample) ? '#f59e0b' : thermal.color;
+    }
+
+    const elCtxCompact = document.getElementById('inspCtxQuickCompactSlot');
+    if (elCtxCompact && elCtxCompact.getAttribute('data-cache-key') !== inlineCompactHtml) {
+      elCtxCompact.innerHTML = inlineCompactHtml;
+      elCtxCompact.setAttribute('data-cache-key', inlineCompactHtml);
+    }
+
+    const elVerdict = document.getElementById('inspExecutiveVerdict');
+    if (elVerdict && elVerdict.getAttribute('data-cache-key') !== verdictHtmlNow) {
+      elVerdict.innerHTML = verdictHtmlNow;
+      elVerdict.setAttribute('data-cache-key', verdictHtmlNow);
+    }
+
+    const elCatchup = document.getElementById('inspCatchUpSlot');
+    if (elCatchup && elCatchup.getAttribute('data-cache-key') !== catchupHtmlNow) {
+      elCatchup.innerHTML = catchupHtmlNow;
+      elCatchup.setAttribute('data-cache-key', catchupHtmlNow);
     }
 
     const elDiag = document.getElementById('inspSeatDiagnosis');
@@ -830,6 +1236,9 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
       elQuickKeys.setAttribute('data-cache-key', quickKeysHtml);
     }
 
+    const elCmdInput = document.getElementById('terminalCmdInput');
+    if (elCmdInput) elCmdInput.disabled = controlsDisabled;
+
     const elTechMeta = document.getElementById('inspTechMeta');
     if (elTechMeta) {
       elTechMeta.innerHTML = `📥 ${agent.callsIn} / 📤 ${agent.callsOut} ${deckLang === 'en' ? 'calls' : 'выз'} • 📂 ${escapeHtml(agent.cwd)}${agent.assignedWorkCount ? ` • ${deckLang === 'en' ? 'Active' : 'В работе'}: ${agent.assignedWorkCount}` : ''}${escapeHtml(formatSeatUsageMeta(agent, deckLang))}`;
@@ -869,10 +1278,7 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     const prevInput = document.getElementById('terminalCmdInput');
     const hadFocus = prevInput && document.activeElement === prevInput;
     const curInputVal = prevInput ? prevInput.value : '';
-
-    box.innerHTML = `
-      <div class="inspector-box" id="inspectorBoxCard" data-seat="${escapeHtml(agent.id)}" style="transition: box-shadow 0.25s ease;">
-        <!-- SA Level 1: Identity & Primary Actions -->
+    const inlineIdentityHtml = ctx.useStickyInspectorChrome ? '' : `
         <div class="insp-identity-row" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px 6px; margin-bottom:5px; width:100%; box-sizing:border-box;">
           <div style="display:flex; align-items:center; gap:6px; min-width:130px; flex:1 1 130px;">
             <span style="font-size:17px; flex-shrink:0;">${escapeHtml(agent.icon)}</span>
@@ -887,9 +1293,15 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
             <button type="button" class="action-pill insp-copy-attach-btn" style="padding:4px 9px; font-size:10px; min-height:28px;" data-seat="${escapeHtml(agent.id)}" data-cmd="${escapeHtml(attachCmd)}" title="${escapeHtml(attachCmd)}" onclick="attachSeatInTerminal(this.getAttribute('data-seat'), this.getAttribute('data-cmd'))">${escapeHtml(attachBtnLabel)}</button>
           </div>
         </div>
+    `;
 
-        <!-- SA Level 1: Unified Status & Context Pulse Strip -->
+    box.innerHTML = `
+      <div class="inspector-box" id="inspectorBoxCard" data-seat="${escapeHtml(agent.id)}" style="transition: box-shadow 0.25s ease;">
+        ${inlineIdentityHtml}
+
+        <!-- SA Level 1: Context & Freshness Pulse Strip -->
         <div class="insp-status-strip${agent.state === 'urgent' && hasTopInlineHitl ? ' is-compact-hitl' : ''}" style="background:rgba(15,23,42,0.62); border:1px solid rgba(56,189,248,0.18); border-radius:6px; padding:5px 8px; display:flex; flex-direction:column; gap:4px;">
+          ${ctx.useStickyInspectorChrome ? (driftBadgeHtml ? `<div style="display:flex; justify-content:flex-end;"><span id="inspValDriftBadge" data-cache-key="${escapeHtml(driftBadgeHtml)}">${driftBadgeHtml}</span></div>` : `<span id="inspValDriftBadge" data-cache-key="" hidden></span>`) : `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div id="inspValActivity" class="${agent.state === 'urgent' ? 'insp-act-pill is-urgent' : 'insp-act-pill'}" style="display:flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:${agent.state === 'urgent' ? '#fecdd3' : agent.state === 'working' ? '#6ee7b7' : '#7dd3fc'};">
               ${renderStateIndicatorHtml(agent)} <span style="font-size:10.5px; color:${agent.state === 'urgent' ? '#ffe4e6' : '#94a3b8'}; font-weight:500;">(${lastActStr})</span>
@@ -898,29 +1310,37 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
               <span id="inspValHarness" style="font-family:var(--font-mono); font-size:10.5px; color:#e9d5ff; background:rgba(168,85,247,0.12); border:1px solid rgba(168,85,247,0.25); padding:1px 6px; border-radius:4px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(formatAgentHarnessLabel(ctx, agent))}">${escapeHtml(formatAgentHarnessLabel(ctx, agent))}</span>
               <span id="inspValDriftBadge" data-cache-key="${escapeHtml(driftBadgeHtml)}">${driftBadgeHtml}</span>
             </span>
-          </div>
+          </div>`}
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <div style="flex:1 1 56px; min-width:44px; height:5px; background:rgba(148,163,184,0.16); border-radius:999px; overflow:hidden;">
-              <div id="inspCtxBarFill" style="width:${thermal.pct}%; height:100%; background:${thermal.tier === 'crit' ? '#f59e0b' : thermal.color}; transition:width 0.3s ease;"></div>
+            <div style="position:relative; flex:1 1 56px; min-width:44px; height:5px; background:rgba(148,163,184,0.16); border-radius:999px; overflow:hidden;">
+              <div id="inspCtxBarFill" style="width:${thermal.pct}%; height:100%; background:${(thermal.tier === 'crit' || model.truth.staleSample) ? '#f59e0b' : thermal.color}; transition:width 0.3s ease;"></div>
+              <div style="position:absolute; top:0; bottom:0; left:80%; width:1px; background:rgba(245,158,11,0.55);" title="80%"></div>
             </div>
-            <span id="inspValContext" class="${thermal.tier === 'crit' ? 'insp-ctx-pill is-crit' : 'insp-ctx-pill'}" style="font-family:var(--font-mono); font-size:10.5px; font-weight:700; color:${thermal.tier === 'crit' ? '#fde68a' : thermal.color}; max-width:100%; white-space:normal; line-height:1.35; overflow-wrap:anywhere;" title="${exactTokensLine}">${agent.schemaDrift ? escapeHtml(td('drift.unknownMetrics')) : `${thermal.label}${showBurnInline ? ' • ' + computeBurn(agent, deckLang).label : ''}`}</span>
+            <span id="inspValContext" class="${(thermal.tier === 'crit' || model.truth.staleSample) ? 'insp-ctx-pill is-crit' : 'insp-ctx-pill'}" style="font-family:var(--font-mono); font-size:10.5px; font-weight:700; color:${(thermal.tier === 'crit' || model.truth.staleSample) ? '#fde68a' : thermal.color}; max-width:100%; white-space:normal; line-height:1.35; overflow-wrap:anywhere;" title="${exactTokensLine}">${escapeHtml(ctxLabelText)}</span>
+            <span id="inspCtxQuickCompactSlot" data-cache-key="${escapeHtml(inlineCompactHtml)}" style="display:inline-flex; align-items:center; flex-shrink:0;">${inlineCompactHtml}</span>
           </div>
         </div>
 
-        <!-- SA Level 1.5: Actionable Fleet Intelligence Diagnosis (What is wrong & how to fix it) -->
+        <!-- SA Level 1.2: Executive Synthesis Verdict (Fact + Team Impact + Decision) -->
+        <div id="inspExecutiveVerdict" data-cache-key="${escapeHtml(verdictHtmlNow)}">${verdictHtmlNow}</div>
+
+        <!-- SA Level 1.5: Actionable Seat Diagnosis (Fleet storms separated out) -->
         <div id="inspSeatDiagnosis" data-cache-key="${escapeHtml(diagHtmlNow)}">${diagHtmlNow}</div>
 
-        <!-- SA Level 2: Current Task -->
-        <div id="inspCurrentTask">${renderCurrentTaskHtml(ctx, agent)}</div>
+        <!-- SA Level 2: Current Task & Catch-Up Digest -->
+        <div id="inspCurrentTask" data-cache-key="${escapeHtml(renderCurrentTaskHtml(ctx, agent))}">${renderCurrentTaskHtml(ctx, agent)}</div>
+        <div id="inspCatchUpSlot" data-cache-key="${escapeHtml(catchupHtmlNow)}">${catchupHtmlNow}</div>
 
         <!-- SA Level 2: Git Worktree & Conflict Status -->
-        <div id="inspGitWorktree">${renderSeatGitWorktreeHtml(ctx, agent)}</div>
+        <div id="inspGitWorktree" data-cache-key="${escapeHtml(renderSeatGitWorktreeHtml(ctx, agent))}">${renderSeatGitWorktreeHtml(ctx, agent)}</div>
 
         <!-- SA Level 2: Management-by-Exception Signals -->
-        <div id="inspWarningSignsGrid">${renderWarningSignsHtml(ctx, agent)}</div>
+        <div id="inspWarningSignsGrid" data-cache-key="${escapeHtml(renderWarningSignsHtml(ctx, agent))}">${renderWarningSignsHtml(ctx, agent)}</div>
 
-        <!-- SA Level 3: Action Feedback, Live TMUX / Read-only Swarm Preview & Collapsible Manual Operator Input -->
+        <!-- SA Level 3: Verified Action Audit Trail & Closed-Loop Receipt (Positioned right above/adjacent to Terminal) -->
         <div id="cmdSendStatus" class="ctrl-status"></div>
+        <div id="inspActionAudit" data-cache-key="${escapeHtml(renderActionAuditHtml(ctx, agent.id))}">${renderActionAuditHtml(ctx, agent.id)}</div>
+
         <details class="insp-raw-tmux-disclosure"${(agent.state === 'urgent' && hasTopInlineHitl && !isSwarmSeat) ? '' : ' open'}>
           <summary class="insp-raw-tmux-summary">
             <span style="display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font-weight:700;">${(agent.state === 'urgent' && hasTopInlineHitl && !isSwarmSeat) ? escapeHtml(td('insp.rawTmuxSummary')) : screenOrSwarmTitle} ${isSwarmSeat ? '' : `<span id="inspTmuxStreamBadge" class="tmux-stream-pill" style="display:${tmuxStreamConnected && tmuxStreamSeat === agent.id ? 'inline-flex' : 'none'};" title="${escapeHtml(td('sse.streamTip'))}">${escapeHtml(td('sse.streamLive'))}</span>`}</span>
@@ -947,20 +1367,17 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
                 ${quickKeysHtml}
               </div>
               <details class="manual-cmd-disclosure" id="manualCmdDisclosure">
-                <summary class="manual-cmd-summary">${escapeHtml(td('insp.manualCmdSummary'))}</summary>
+                <summary class="manual-cmd-summary"><span>${escapeHtml(td('insp.manualCmdSummary'))}</span> <span style="color:#7dd3fc;">(${escapeHtml(td('insp.termTarget'))}: ${escapeHtml(shortSeat(agent.id))})</span></summary>
                 <form class="ctrl-input-form" data-seat="${escapeHtml(agent.id)}" onsubmit="submitAgentPrompt(this.dataset.seat, event, 'terminalCmdInput', 'cmdSendStatus')">
                   <div class="ctrl-prompt-tag">&gt;</div>
-                  <input type="text" id="terminalCmdInput" class="ctrl-input" placeholder="${escapeHtml(td('insp.cmdPlaceholder'))}" autocomplete="off" onkeydown="handleHistoryKey(event, 'terminalCmdInput')" />
-                  <button type="submit" class="cyber-btn active ctrl-send-btn"${getControlLockAttrs(buildSeatScopeKey(agent.id))}>${td('insp.sendBtn')}</button>
+                  <input type="text" id="terminalCmdInput" class="ctrl-input" placeholder="${escapeHtml(td('insp.cmdPlaceholder'))}" autocomplete="off" ${controlsDisabled ? 'disabled' : ''} onkeydown="handleHistoryKey(event, 'terminalCmdInput')" />
+                  <button type="submit" class="cyber-btn active ctrl-send-btn"${sendLockAttrs}>${td('insp.sendBtn')}</button>
                 </form>
               </details>
             </div>
             `}
           </div>
         </details>
-
-        <!-- SA Level 3: Verified Action Audit Trail (Always visible when records exist) -->
-        <div id="inspActionAudit">${renderActionAuditHtml(ctx, agent.id)}</div>
 
         <!-- Reference & Rare Metadata Accordion (Collapsed by default) -->
         <details ${inspectorRefOpen ? 'open' : ''} ontoggle="setInspectorRefOpen(this.open)" style="border-top:1px solid rgba(56,189,248,0.14); padding-top:6px;">
@@ -1004,13 +1421,31 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
 
   updateTerminalScreen(document.getElementById('tmuxScreenBox'), screenOrSwarmText, 35);
 
-  const visibleQItems = currentRigFilter === 'all'
-    ? queueItems
-    : queueItems.filter(q => {
-        const sfx = '@' + currentRigFilter;
-        return String(q.fromId || q.from || '').endsWith(sfx) || String(q.toId || q.to || '').endsWith(sfx);
-      });
-  document.getElementById('queueCountBadge').textContent = `${visibleQItems.length} ${td('insp.itemsUnit')}`;
+  // --- LENS 2: ACTIVE OBLIGATIONS (Explicit Scope + Honest Clicks + Flipped Card Hierarchy) ---
+  const countBadgeEl = document.getElementById('queueCountBadge');
+  if (countBadgeEl) {
+    countBadgeEl.textContent = `${scopedQ.totalMatching} ${td('insp.itemsUnit')}`;
+  }
+  const qToolbarEl = document.getElementById('queueScopeToolbar');
+  if (qToolbarEl) {
+    const qToolbarHtml = `
+      <div class="insp-scope-toolbar">
+        <div class="insp-scope-seg">
+          <button type="button" class="insp-scope-btn ${scopedQ.scope === 'seat' ? 'is-active' : ''}" onclick="setInspectorQueueScope('seat')">${escapeHtml(td('insp.qScopeSeat'))} <span>${scopedQ.counts.seat}</span></button>
+          <button type="button" class="insp-scope-btn ${scopedQ.scope === 'rig' ? 'is-active' : ''}" onclick="setInspectorQueueScope('rig')">${escapeHtml(td('insp.qScopeRig'))} <span>${scopedQ.counts.rig}</span></button>
+          <button type="button" class="insp-scope-btn ${scopedQ.scope === 'fleet' ? 'is-active' : ''}" onclick="setInspectorQueueScope('fleet')">${escapeHtml(td('insp.qScopeFleet'))} <span>${scopedQ.counts.fleet}</span></button>
+        </div>
+        <div class="insp-scope-sub">
+          <label class="insp-scope-check"><input type="checkbox" ${scopedQ.onlyBlocked ? 'checked' : ''} onchange="toggleInspectorQueueBlocked(this.checked)" /> <span>${escapeHtml(td('insp.qOnlyBlocked'))}</span></label>
+          <span class="insp-scope-hint">${escapeHtml(td('insp.qClickHint'))}</span>
+        </div>
+      </div>
+    `;
+    if (qToolbarEl.__lastHtml !== qToolbarHtml) {
+      qToolbarEl.innerHTML = qToolbarHtml;
+      qToolbarEl.__lastHtml = qToolbarHtml;
+    }
+  }
 
   // Index Gantt history once for all queue cards.
   const ganttBySlice = new Map();
@@ -1022,32 +1457,22 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     ganttBySlice.get(sl).push(g);
   }
 
-  const seatShort = getNodeDisplayTitle(agent);
-  const isInvolvedItem = (q) => {
-    const fromDisp = shortSeat(q.fromId || q.from);
-    const toDisp = shortSeat(q.toId || q.to);
-    return fromDisp === seatShort || toDisp === seatShort ||
-      (q.fromId && q.fromId === agent.id) || (q.toId && q.toId === agent.id);
-  };
-  const sortedQItems = visibleQItems.slice().sort((a, b) => (isInvolvedItem(b) ? 1 : 0) - (isInvolvedItem(a) ? 1 : 0));
   const QUEUE_PACKETS_LIMIT = 24;
   const showAllQ = Boolean(showAllQueuePackets);
-  const renderedQItems = showAllQ ? sortedQItems : sortedQItems.slice(0, QUEUE_PACKETS_LIMIT);
-  const hiddenQCount = Math.max(0, sortedQItems.length - renderedQItems.length);
-
-  const qListEl = document.getElementById('queuePacketsList');
-  const nextQueueHtml = renderedQItems.map(q => {
-    const fromDisp = shortSeat(q.fromId || q.from);
-    const toDisp = shortSeat(q.toId || q.to);
-    const isNodeInvolved = isInvolvedItem(q);
+  let renderedCount = 0;
+  const renderQueueCardHtml = (q) => {
+    const rawFrom = q.fromId || q.from || '';
+    const rawTo = q.toId || q.to || '';
+    const fromDisp = shortSeat(rawFrom);
+    const toDisp = shortSeat(rawTo);
+    const isNodeInvolved = scopedQ.isSeatInvolved(q);
     const borderStyle = isNodeInvolved
       ? `border: 1px solid ${escapeHtml(q.color)}; border-left: 4px solid ${escapeHtml(q.color)}; background: rgba(0, 240, 255, 0.08);`
       : `border-left: 3px solid ${escapeHtml(q.color)};`;
     const cleanSlice = String(q.slice || '').replace(/^slice:/, '');
     const envKey = q.id || `${fromDisp}-${toDisp}-${cleanSlice}`;
     const rawRelated = cleanSlice ? (ganttBySlice.get(cleanSlice) || []) : [];
-    const hasHistory = rawRelated.length > 1;
-    const isExpanded = hasHistory && expandedQueueEnvelopes.has(envKey);
+    const isExpanded = expandedQueueEnvelopes.has(envKey);
     const related = isExpanded
       ? rawRelated
           .slice()
@@ -1055,75 +1480,150 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
           .slice(0, 8)
       : rawRelated;
     const tsStr = formatEnvelopeClock(q.ts);
-    const historyHtml = isExpanded ? `
-      <div class="env-history-timeline">
-        ${related.map(ev => {
-          const evColor = ev.state === 'in-progress' ? '#00ff9d' : ev.state === 'canceled' ? '#fda4af' : ev.state === 'blocked' ? '#fb923c' : '#7dd3fc';
-          const evTs = formatEnvelopeClock(ev.endAt || ev.claimedAt || ev.createdAt);
-          const evAge = ageLabel(ev.endAt || ev.claimedAt || ev.createdAt);
-          const evIdShort = String(ev.id || '').slice(-8);
-          return `
-            <div class="env-history-row">
-              <div class="env-history-row-head">
-                <span style="color:#e2e8f0; font-weight:700;">${escapeHtml(shortSeat(ev.from))} ▶ ${escapeHtml(shortSeat(ev.to))}</span>
-                <span style="display:flex; align-items:center; gap:5px;">
-                  <span style="color:${evColor}; font-weight:700;">${escapeHtml(ev.state)}</span>
-                  ${evTs ? `<span style="color:#94a3b8;">${escapeHtml(evTs)}${evAge ? ` · ${escapeHtml(evAge)}` : ''}</span>` : ''}
-                  ${ev.id ? `<button type="button" class="env-copy-btn" title="rig queue show ${escapeHtml(ev.id)} --full" data-cmd="rig queue show ${escapeHtml(ev.id)} --full" onclick="event.stopPropagation(); copyCmd(this.dataset.cmd)">${CMD_COPY_LABEL_HTML}</button>` : ''}
-                </span>
+    const relAge = q.ts ? ageLabel(q.ts) : '';
+    const historyHtml = isExpanded
+      ? (related.length > 0 ? `
+        <div class="env-history-timeline">
+          ${related.map(ev => {
+            const evColor = ev.state === 'in-progress' ? '#00ff9d' : ev.state === 'canceled' ? '#fda4af' : ev.state === 'blocked' ? '#fb923c' : '#7dd3fc';
+            const evTs = formatEnvelopeClock(ev.endAt || ev.claimedAt || ev.createdAt);
+            const evAge = ageLabel(ev.endAt || ev.claimedAt || ev.createdAt);
+            const evIdShort = String(ev.id || '').slice(-8);
+            return `
+              <div class="env-history-row">
+                <div class="env-history-row-head">
+                  <span style="color:#e2e8f0; font-weight:700;">${escapeHtml(shortSeat(ev.from))} ▶ ${escapeHtml(shortSeat(ev.to))}</span>
+                  <span style="display:flex; align-items:center; gap:5px;">
+                    <span style="color:${evColor}; font-weight:700;">${escapeHtml(ev.state)}</span>
+                    ${evTs ? `<span style="color:#94a3b8;">${escapeHtml(evTs)}${evAge ? ` · ${escapeHtml(evAge)}` : ''}</span>` : ''}
+                    ${ev.id ? `<button type="button" class="env-copy-btn" title="rig queue show ${escapeHtml(ev.id)} --full" data-cmd="rig queue show ${escapeHtml(ev.id)} --full" onclick="event.stopPropagation(); copyCmd(this.dataset.cmd)">${CMD_COPY_LABEL_HTML}</button>` : ''}
+                  </span>
+                </div>
+                <div style="font-size:11px; color:#cbd5e1; line-height:1.35;">${escapeHtml(ev.summary || td('xray.emptySummary', { id: evIdShort || '—' })).slice(0, 220)}</div>
               </div>
-              <div style="font-size:11px; color:#cbd5e1; line-height:1.35;">${escapeHtml(ev.summary || td('xray.emptySummary', { id: evIdShort || '—' })).slice(0, 220)}</div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    ` : '';
-    return `
-      <div class="insp-stat" style="padding:8px 10px; ${borderStyle} cursor:pointer;" ${hasHistory ? `data-envelope="${escapeHtml(envKey)}" onclick="toggleQueueEnvelope(this.dataset.envelope)"` : `data-cmd="rig queue show ${escapeHtml(q.id)} --full" onclick="copyCmd(this.dataset.cmd)"`}>
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-family:var(--font-mono); font-size:11px; font-weight:700; flex-wrap:wrap;">
-          <span style="color:var(--cyan);">📨 ${escapeHtml(String(q.id || '').slice(0, 23))}</span>
-          <span style="display:flex; align-items:center; gap:5px;">
-            <span style="color:${escapeHtml(q.color)};">${escapeHtml(q.state)}</span>
-            ${tsStr ? `<span style="color:#94a3b8; font-weight:500;">${escapeHtml(tsStr)}</span>` : ''}
-            ${hasHistory ? `<span class="env-history-toggle ${isExpanded ? 'open' : ''}">📜 ${td('xray.eventsCount', { n: rawRelated.length })} ${isExpanded ? '▴' : '▾'}</span>` : ''}
-            ${q.id ? `<button type="button" class="env-copy-btn" style="border-color:rgba(56,189,248,0.45); color:#7dd3fc;" title="${escapeHtml(td('ctx.openTip'))}" data-qitem="${escapeHtml(q.id)}" onclick="event.stopPropagation(); openQueueItemContext(this.dataset.qitem)">${escapeHtml(td('ctx.openBtn'))}</button>` : ''}
-            <button type="button" class="env-copy-btn" title="rig queue show ${escapeHtml(q.id)} --full" data-cmd="rig queue show ${escapeHtml(q.id)} --full" onclick="event.stopPropagation(); copyCmd(this.dataset.cmd)">${CMD_COPY_LABEL_HTML}</button>
-          </span>
+            `;
+          }).join('')}
         </div>
-        <div style="font-family:var(--font-mono); font-size:11px; color:#e2e8f0; margin: 3px 0;">
-          ${escapeHtml(fromDisp)} ──▶ ${escapeHtml(toDisp)} <span style="color:#94a3b8;">(${escapeHtml(q.slice)})</span>
+      ` : `<div class="env-history-timeline"><div class="env-history-row" style="font-size:10.5px; color:#94a3b8;">${escapeHtml(td('insp.qSingleEvent'))}${tsStr ? ` · ${escapeHtml(tsStr)}` : ''}</div></div>`)
+      : '';
+
+    const fromNodeHtml = rawFrom
+      ? `<button type="button" class="insp-seat-pivot-chip" data-seat="${escapeHtml(rawFrom)}" onclick="event.stopPropagation(); pivotInspectorSeat(this.getAttribute('data-seat'))">${escapeHtml(fromDisp)}</button>`
+      : escapeHtml(fromDisp);
+    const toNodeHtml = rawTo
+      ? `<button type="button" class="insp-seat-pivot-chip" data-seat="${escapeHtml(rawTo)}" onclick="event.stopPropagation(); pivotInspectorSeat(this.getAttribute('data-seat'))">${escapeHtml(toDisp)}</button>`
+      : escapeHtml(toDisp);
+
+    // Honest card interaction: clicking card ALWAYS toggles history/details — NEVER silently copies CLI!
+    return `
+      <div class="insp-stat insp-queue-card" style="padding:8px 10px; ${borderStyle} cursor:pointer;" data-envelope="${escapeHtml(envKey)}" onclick="toggleQueueEnvelope(this.dataset.envelope)">
+        <div class="insp-queue-summary">${escapeHtml(q.summary || td('xray.emptySummary', { id: String(q.id || '').slice(-8) }))}</div>
+        <div class="insp-queue-meta-row">
+          <span style="color:${escapeHtml(q.color)}; font-weight:700;">${escapeHtml(q.state)}</span>
+          ${relAge || tsStr ? `<span style="color:#94a3b8;">${escapeHtml(relAge || tsStr)}</span>` : ''}
+          ${q.slice ? `<span style="color:#94a3b8;">(${escapeHtml(q.slice)})</span>` : ''}
         </div>
         ${renderContextBadgesHtml(ctx, q)}
-        <div style="font-size:12px; color:#cbd5e1; line-height:1.38;">${escapeHtml(q.summary || td('xray.emptySummary', { id: String(q.id || '').slice(-8) }))}</div>
+        <div class="insp-queue-route-row">
+          <span>${fromNodeHtml} ──▶ ${toNodeHtml}</span>
+          <span style="display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;">
+            <span class="env-history-toggle ${isExpanded ? 'open' : ''}">${rawRelated.length > 1 ? `📜 ${td('xray.eventsCount', { n: rawRelated.length })}` : `…${escapeHtml(String(q.id || '').slice(-6))}`} ${isExpanded ? '▴' : '▾'}</span>
+            ${q.id ? `<button type="button" class="env-copy-btn" style="border-color:rgba(56,189,248,0.45); color:#7dd3fc;" title="${escapeHtml(td('ctx.openTip'))}" data-qitem="${escapeHtml(q.id)}" onclick="event.stopPropagation(); openQueueItemContext(this.dataset.qitem)">${escapeHtml(td('ctx.openBtn'))}</button>` : ''}
+            ${q.id ? `<button type="button" class="env-copy-btn" title="rig queue show ${escapeHtml(q.id)} --full" data-cmd="rig queue show ${escapeHtml(q.id)} --full" onclick="event.stopPropagation(); copyCmd(this.dataset.cmd)">${CMD_COPY_LABEL_HTML}</button>` : ''}
+          </span>
+        </div>
         ${historyHtml}
       </div>
     `;
-  }).join('') + (hiddenQCount > 0
-    ? `<button type="button" class="action-pill" style="width:100%; justify-content:center; margin-top:4px;" onclick="window.__showAllQueuePackets = true; renderInspectorAndScorecards(false);">${deckLang === 'en' ? `Show all ${sortedQItems.length} queue items (+${hiddenQCount})` : `Показать все ${sortedQItems.length} задач (+${hiddenQCount})`}</button>`
-    : (showAllQ && sortedQItems.length > QUEUE_PACKETS_LIMIT
-      ? `<button type="button" class="action-pill" style="width:100%; justify-content:center; margin-top:4px;" onclick="window.__showAllQueuePackets = false; renderInspectorAndScorecards(false);">${deckLang === 'en' ? `Collapse to top ${QUEUE_PACKETS_LIMIT}` : `Свернуть до ${QUEUE_PACKETS_LIMIT}`}</button>`
-      : ''));
+  };
+
+  let nextQueueHtml = '';
+  if (scopedQ.totalMatching === 0) {
+    nextQueueHtml = `<div class="insp-empty-lens">${escapeHtml(td('insp.qEmpty'))}</div>`;
+  } else {
+    const groupLabelOf = (gid) =>
+      gid === 'inbound' ? td('insp.qInbound') :
+      gid === 'outbound' ? td('insp.qOutbound') :
+      gid === 'related' ? td('insp.qRelated', { name: shortSeat(agent.id) }) :
+      td('insp.qOther');
+
+    for (const grp of scopedQ.groups) {
+      const remaining = showAllQ ? grp.items.length : Math.max(0, QUEUE_PACKETS_LIMIT - renderedCount);
+      if (remaining <= 0) break;
+      const sliceItems = grp.items.slice(0, remaining);
+      renderedCount += sliceItems.length;
+      nextQueueHtml += `<div class="insp-queue-group-hdr">${escapeHtml(groupLabelOf(grp.id))} (${grp.items.length})</div>`;
+      nextQueueHtml += sliceItems.map(renderQueueCardHtml).join('');
+    }
+    const hiddenQCount = Math.max(0, scopedQ.totalMatching - renderedCount);
+    if (hiddenQCount > 0) {
+      nextQueueHtml += `<button type="button" class="action-pill" style="width:100%; justify-content:center; margin-top:4px;" onclick="window.__showAllQueuePackets = true; renderInspectorAndScorecards(false);">${deckLang === 'en' ? `Show all ${scopedQ.totalMatching} obligations (+${hiddenQCount})` : `Показать все ${scopedQ.totalMatching} обязательств (+${hiddenQCount})`}</button>`;
+    } else if (showAllQ && scopedQ.totalMatching > QUEUE_PACKETS_LIMIT) {
+      nextQueueHtml += `<button type="button" class="action-pill" style="width:100%; justify-content:center; margin-top:4px;" onclick="window.__showAllQueuePackets = false; renderInspectorAndScorecards(false);">${deckLang === 'en' ? `Collapse to top ${QUEUE_PACKETS_LIMIT}` : `Свернуть до ${QUEUE_PACKETS_LIMIT}`}</button>`;
+    }
+  }
+  const qListEl = document.getElementById('queuePacketsList');
   if (qListEl && qListEl.__lastHtml !== nextQueueHtml) {
     qListEl.innerHTML = nextQueueHtml;
     qListEl.__lastHtml = nextQueueHtml;
   }
 
-  const coders = agents.filter(a => a.reworkHistory && (currentRigFilter === 'all' || a.id.endsWith('@' + currentRigFilter)));
+  // --- LENS 3: CODERS QA (Diagnostic Framing + Sample Confidence + Bounce Drill-Down) ---
+  const qaToolbarEl = document.getElementById('qaScopeToolbar');
+  if (qaToolbarEl) {
+    const rigName = qaModel.rig || 'local';
+    const noteHtml = !qaModel.selectedIsCoder
+      ? `<div class="insp-qa-context-note">${escapeHtml(qaModel.rigCount === 0 ? td('insp.qaNoRigCoders', { rig: rigName }) : td('insp.qaNonCoderNote', { name: shortSeat(agent.id), rig: rigName }))}</div>`
+      : '';
+    const qaToolbarHtml = `
+      <div class="insp-scope-toolbar">
+        <div class="insp-scope-seg">
+          <button type="button" class="insp-scope-btn ${qaModel.scope === 'rig' ? 'is-active' : ''}" ${qaModel.rigCount === 0 ? 'disabled' : ''} onclick="setInspectorQaScope('rig')">${escapeHtml(td('insp.qaScopeRig'))}: ${escapeHtml(rigName)} <span>${qaModel.rigCount}</span></button>
+          <button type="button" class="insp-scope-btn ${qaModel.scope === 'fleet' ? 'is-active' : ''}" onclick="setInspectorQaScope('fleet')">${escapeHtml(td('insp.qaScopeFleet'))} <span>${qaModel.fleetCount}</span></button>
+        </div>
+        ${noteHtml}
+        <div class="insp-qa-disclaimer">${escapeHtml(td('insp.qaDisclaimer'))}</div>
+      </div>
+    `;
+    if (qaToolbarEl.__lastHtml !== qaToolbarHtml) {
+      qaToolbarEl.innerHTML = qaToolbarHtml;
+      qaToolbarEl.__lastHtml = qaToolbarHtml;
+    }
+  }
+
   const scoreEl = document.getElementById('coderScorecards');
-  const nextScoreHtml = coders.map(c => {
+  const nextScoreHtml = qaModel.cards.map(card => {
+    const c = card.agent;
     const isCurrent = c.id === selectedAgentId;
-    const dots = c.reworkHistory.map(r =>
-      `<span class="round-dot round-${Math.min(4, r)}" title="${deckLang === 'en' ? `Accepted on QA round ${r}` : `Принят с ${r}-го круга QA`}">${r} ${td('insp.roundsUnit')}</span>`
-    ).join('');
+    const isInsufficient = card.confidenceTier === 'insufficient';
+    const avgColor = isInsufficient ? '#94a3b8' : (card.avgRounds > 2.0 ? '#fcd34d' : '#6ee7b7');
+    const sampleNote = isInsufficient
+      ? `<span class="insp-qa-sample-pill is-muted">n=${card.sampleSize} · ${escapeHtml(td('insp.qaInsufficient'))}</span>`
+      : card.confidenceTier === 'low'
+        ? `<span class="insp-qa-sample-pill is-muted">n=${card.sampleSize} · ${escapeHtml(td('insp.qaLowSample'))}</span>`
+        : `<span class="insp-qa-sample-pill">n=${card.sampleSize}</span>`;
+    const firstPassText = isInsufficient
+      ? '—'
+      : `${card.firstPassPct}% (${card.firstPassCount}/${card.sampleSize})`;
+
+    const dots = card.rounds.map(r => {
+      const dotCls = isInsufficient ? 'round-dot is-insufficient' : `round-dot round-${Math.min(4, r.rounds)}`;
+      const baseTip = deckLang === 'en' ? `Accepted on QA round ${r.rounds}` : `Принят с ${r.rounds}-го круга QA`;
+      const fullTip = r.envelopeId ? `${baseTip} (${r.slice || r.envelopeId.slice(-8)}) — ${td('insp.qaRoundTip')}` : baseTip;
+      if (r.envelopeId && r.rounds > 1) {
+        return `<button type="button" class="${dotCls} is-clickable" title="${escapeHtml(fullTip)}" data-qitem="${escapeHtml(r.envelopeId)}" onclick="event.stopPropagation(); openQueueItemContext(this.getAttribute('data-qitem'))">${r.rounds} ${td('insp.roundsUnit')}</button>`;
+      }
+      return `<span class="${dotCls}" title="${escapeHtml(fullTip)}">${r.rounds} ${td('insp.roundsUnit')}</span>`;
+    }).join('');
 
     return `
-      <div class="insp-stat" style="padding:8px 10px; cursor:pointer; ${isCurrent ? 'border-color:var(--cyan); background:rgba(0,240,255,0.09);' : ''}" data-seat="${escapeHtml(c.id)}" onclick="selectAgent(this.dataset.seat)">
-        <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:12.5px; font-weight:700;">
-          <span>${escapeHtml(c.icon)} ${escapeHtml(getNodeDisplayTitle(c))} (${escapeHtml(c.model)})</span>
-          <span style="color:${c.reworkAvg > 2.0 ? '#fcd34d' : '#6ee7b7'}">🪃 Avg: ${c.reworkAvg} ${td('insp.roundsUnit')}</span>
+      <div class="insp-stat" style="padding:8px 10px; cursor:pointer; ${isCurrent ? 'border-color:var(--cyan); background:rgba(0,240,255,0.09);' : ''}" data-seat="${escapeHtml(c.id)}" onclick="pivotInspectorSeat(this.dataset.seat)">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:6px; font-family:var(--font-mono); font-size:12px; font-weight:700; flex-wrap:wrap;">
+          <span>${escapeHtml(c.icon)} ${escapeHtml(getNodeDisplayTitle(c))} <span style="color:#94a3b8; font-weight:500;">(${escapeHtml(c.model)})</span></span>
+          <span style="color:${avgColor}; display:inline-flex; align-items:center; gap:5px;">Avg: ${card.avgRounds} ${td('insp.roundsUnit')} ${sampleNote}</span>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px;">
-          <span style="font-family:var(--font-mono); font-size:11px; color:#cbd5e1;">${td('insp.firstPass')} ${c.firstPassPct} • ${td('insp.calls')} ${c.callsIn + c.callsOut}</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:5px; flex-wrap:wrap;">
+          <span style="font-family:var(--font-mono); font-size:11px; color:#cbd5e1;">${td('insp.firstPass')} ${escapeHtml(firstPassText)} • ${td('insp.calls')} ${card.callsTotal}</span>
           <div class="rework-history-dots">${dots}</div>
         </div>
       </div>
@@ -1228,13 +1728,20 @@ export function renderSeatGitWorktreeHtml(ctx, agent) {
   }
   if (g.isSharedWriteHazard) {
     banners.push(`<div class="git-conflict-banner is-warn">${escapeHtml(td('git.sharedHazard'))}</div>`);
+  } else if (g.isSharedCheckout && g.dirtyCount > 0) {
+    const allAgents = Array.isArray(ctx.agents) ? ctx.agents : [];
+    const activePeers = sharedSeats.filter(sid => {
+      const peer = allAgents.find(a => a && a.id === sid);
+      return peer && (peer.state === 'working' || peer.state === 'urgent');
+    });
+    const peerHtml = activePeers.length > 0
+      ? `<div style="margin-top:3px; display:flex; flex-wrap:wrap; align-items:center; gap:4px;"><span>${escapeHtml(td('insp.gitActiveNeighbors'))}</span>${activePeers.slice(0, 4).map(sid => `<button type="button" class="insp-seat-pivot-chip" data-seat="${escapeHtml(sid)}" onclick="pivotInspectorSeat(this.getAttribute('data-seat'))">● ${escapeHtml(shortSeat(sid))}</button>`).join('')}</div>`
+      : `<div style="margin-top:2px; color:#94a3b8;">${escapeHtml(td('insp.gitNoActiveNeighbors'))}</div>`;
+    banners.push(`<div class="git-conflict-banner is-warn"><div>${escapeHtml(td('insp.gitSharedBoundary', { n: sharedTotal }))}</div>${peerHtml}</div>`);
   }
 
   const conflictSet = new Set(g.conflictFiles || []);
-  const allFilePaths = Array.isArray(g.files)
-    ? g.files.map(f => (typeof f === 'string' ? f : f && f.path)).filter(Boolean)
-    : [];
-  const sortedDirty = [...allFilePaths].sort((a, b) => Number(conflictSet.has(b)) - Number(conflictSet.has(a)));
+  const sortedDirty = sortGitWorktreeFiles(g);
   const shownFiles = sortedDirty.slice(0, 6);
   const hiddenCount = Math.max(0, (g.dirtyCount || sortedDirty.length) - shownFiles.length);
   const filePillsHtml = shownFiles.length > 0

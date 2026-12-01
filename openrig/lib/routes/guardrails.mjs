@@ -1,4 +1,5 @@
 import { normalizeGanttSpans, buildHandoffSequenceModel } from '../../assets/domain/gantt-model.js';
+import { evaluateHitlRiskRules, stripAnsiAndRedact } from '../ai-evaluator/index.mjs';
 
 export function registerGuardrailRoutes({ get, post }, {
   guardrailStatus, actionAudit, circuitBreaker, telegramBridge, aiEvaluator, getFleetSnapshot, captureSeatScreen
@@ -61,6 +62,35 @@ export function registerGuardrailRoutes({ get, post }, {
     const slotRole = body.slot === 'system2' ? 'system2' : 'system1';
     const result = await aiEvaluator.discoverSlotModels(slotRole, body.binding || null);
     await json(200, { ok: true, slot: slotRole, ...result });
+  });
+
+  post('/api/evaluator/dry-run', async ({ body, json }) => {
+    const rawCommand = String(body.command || '').trim().slice(0, 800);
+    const { redactedText, redactionCount } = stripAnsiAndRedact(rawCommand, { redactPaths: true });
+    const hitl = evaluateHitlRiskRules(rawCommand);
+    const cfg = aiEvaluator.getPublicConfig();
+    const threshold = cfg.escalationEntropyThreshold ?? 0.65;
+    const isRisky = hitl.riskLevel === 'destructive_block';
+    const isRoutineSafe = hitl.riskLevel === 'safe_routine';
+    const entropy = isRisky ? 0.12 : isRoutineSafe ? 0.14 : 0.74;
+    const escalated = !isRisky && !isRoutineSafe && cfg.autoEscalateS2 && entropy >= threshold;
+    await json(200, {
+      ok: true,
+      redactedCommand: redactedText,
+      redactionCount,
+      riskLevel: hitl.riskLevel,
+      vetoCode: hitl.vetoCode || null,
+      reason: hitl.reason || '',
+      entropy,
+      threshold,
+      route: isRisky
+        ? 'Tier 0 Veto -> BLOCK / HITL'
+        : isRoutineSafe
+          ? 'Tier 0 / S1 -> SAFE'
+          : escalated
+            ? `S1 (H=${entropy}) -> S2 Reasoner -> HITL`
+            : `S1 (H=${entropy}) -> Advisory HITL`
+    });
   });
 
   post('/api/evaluator/run', async ({ body, json }) => {

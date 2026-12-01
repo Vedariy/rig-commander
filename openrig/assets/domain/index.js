@@ -233,4 +233,27 @@ export {
   normalizeSwarmCluster
 } from './swarm-model.js';
 
+export {
+  INSPECTOR_LENSES,
+  INSPECTOR_QUEUE_SCOPES,
+  INSPECTOR_QA_SCOPES,
+  HITL_STALE_THRESHOLD_MS,
+  HITL_SHIFT_GUARD_MS,
+  TELEMETRY_STALE_MS,
+  fnv1aHash,
+  extractSeatRig,
+  detectWatchdogStaleSample,
+  splitSeatAndFleetFindings,
+  computeBlastRadius,
+  classifyInspectorLifecycleState,
+  buildSeatTruthEvidence,
+  buildExecutiveVerdict,
+  evaluateHitlSnapshotGuard,
+  scopeQueueEnvelopes,
+  classifyQaScorecards,
+  buildInspectorCatchUpEvents,
+  sortGitWorktreeFiles
+} from './inspector-model.js';
+
+
 

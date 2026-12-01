@@ -1,18 +1,23 @@
 /** Topology views: explicit state/browser adapters plus pure geometry and markup builders. */
-import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, classifyQuietRigClusters } from '../domain/topology-layout.js';
+import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, estimateNodeBox } from '../domain/topology-layout.js';
 
 export function renderStateIndicatorHtml(agent, { escapeHtml, deckLang = 'en', td }) {
   if (agent.state === 'working') {
-    const isStandaloneTmux = !String(agent.id || '').includes('@');
-    const suffix = (agent.activityLabel || '').includes('ELB-003')
-      ? 'ELB-003'
-      : (!isStandaloneTmux && agent.assignedWorkCount)
-        ? `${agent.assignedWorkCount}`
-        : (deckLang === 'ru' ? 'РАБОТАЕТ' : 'WORK');
-    return `<span class="heart-anim work-status-dot" aria-hidden="true" title="${escapeHtml(td ? td('demo.harnessWorking') : 'Working')}">●</span><span>${escapeHtml(suffix)}</span>`;
+    const rawCount = Number(agent.assignedWorkCount);
+    const hasCount = agent.assignedWorkCount != null && Number.isSafeInteger(rawCount) && rawCount >= 0;
+    const count = hasCount ? rawCount : 0;
+    const taskWord = deckLang === 'ru'
+      ? (count % 10 === 1 && count % 100 !== 11 ? 'задача' :
+          count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? 'задачи' : 'задач')
+      : (count === 1 ? 'task' : 'tasks');
+    const suffix = `${deckLang === 'ru' ? 'Работает' : 'Working'}${hasCount ? ` · ${count} ${taskWord}` : ''}`;
+    return `<span class="heart-anim" aria-hidden="true">♥</span><span>${escapeHtml(suffix)}</span>`;
   }
   if (agent.state === 'idle') {
     return `<span class="zzz-anim" title="${escapeHtml(td ? td('demo.harnessSleeping') : 'Sleeping (idle)')}"><span>Z</span><span>z</span><span>z...</span></span>`;
+  }
+  if (agent.state === 'unknown') {
+    return `<span title="${escapeHtml(agent.activityLabel || '')}">${deckLang === 'ru' ? 'Неизвестно' : 'Unknown'}</span>`;
   }
   if (agent.state === 'waiting') {
     return agent.shellExited
@@ -22,7 +27,7 @@ export function renderStateIndicatorHtml(agent, { escapeHtml, deckLang = 'en', t
   if (agent.state === 'urgent') {
     return `<span class="urgent-status-dot" aria-hidden="true">●</span><span>${deckLang === 'en' ? 'NEEDS INPUT' : 'ЖДЁТ ВВОДА'}</span>`;
   }
-  return `<span>${escapeHtml(agent.activityLabel || 'IDLE')}</span>`;
+  return `<span>${escapeHtml(agent.activityLabel || (deckLang === 'ru' ? 'Неизвестно' : 'Unknown'))}</span>`;
 }
 
 export function getNodeThermalFillGrad(ctxPct) {
@@ -266,7 +271,7 @@ export function renderTopologyEdgesHtml({
     if (!node || collapsedIdleIds.has(id)) continue;
     if (currentRigFilter !== 'all' && !id.endsWith('@' + currentRigFilter)) continue;
     const sz = boxSizes[id] || { hw: 100, hh: 32 };
-    visibleNodeBoxes.push({ id, cx: (node.x / 100) * cw, cy: (node.y / 100) * ch, hw: sz.hw, hh: sz.hh });
+    visibleNodeBoxes.push({ id, cx: (node.x / 100) * cw, cy: (node.y / 100) * ch + (sz.cyOffset || 0), hw: sz.hw, hh: sz.hh });
   }
 
   const pairTotal = new Map();
@@ -281,6 +286,7 @@ export function renderTopologyEdgesHtml({
     return true;
   });
   const pairSeen = new Map();
+  const placedBadges = [];
 
   return EDGES.map((edge, edgeIdx) => {
     if (!visibleMask[edgeIdx]) return '';
@@ -288,9 +294,9 @@ export function renderTopologyEdgesHtml({
     const n2 = nodeMap[edge.to];
 
     const cx1 = (n1.x / 100) * cw;
-    const cy1 = (n1.y / 100) * ch;
+    const cy1 = (n1.y / 100) * ch + (boxSizes[n1.id]?.cyOffset || 0);
     const cx2 = (n2.x / 100) * cw;
-    const cy2 = (n2.y / 100) * ch;
+    const cy2 = (n2.y / 100) * ch + (boxSizes[n2.id]?.cyOffset || 0);
 
     const sz1 = boxSizes[n1.id] || { hw: 100, hh: 32 };
     const sz2 = boxSizes[n2.id] || { hw: 100, hh: 32 };
@@ -313,7 +319,7 @@ export function renderTopologyEdgesHtml({
     }
 
     const obstacles = visibleNodeBoxes.filter(b => b.id !== n1.id && b.id !== n2.id);
-    const { pathD, trunkPathD, mx, my } = computeAdaptiveEdgePath({
+    const { pathD, trunkPathD, mx, my, p1, p2 } = computeAdaptiveEdgePath({
       cx1, cy1, sz1,
       cx2, cy2, sz2,
       obstacles,
@@ -358,7 +364,12 @@ export function renderTopologyEdgesHtml({
       badgeText = `⚡ ${edge.calls} ${deckLang === 'en' ? 'calls' : 'выз.'}`;
     }
     const badgeWidth = Math.max(76, badgeText.length * 7.2 + 16);
-    const badgeX = mx - badgeWidth / 2;
+    const badge = showBadge ? placeEdgeBadgeRect({
+      mx, my, width: badgeWidth, canvasWidth: cw, canvasHeight: ch,
+      obstacles: [...visibleNodeBoxes, ...placedBadges,
+        { cx: p1.x, cy: p1.y, hw: 8, hh: 8 }, { cx: p2.x, cy: p2.y, hw: 8, hh: 8 }]
+    }) : null;
+    if (badge) placedBadges.push({ cx: badge.cx, cy: badge.cy, hw: badge.width / 2, hh: badge.height / 2 });
     const tooltipText = edge.statusTooltip || `${badgeText} (${shortSeat(edge.from)} → ${shortSeat(edge.to)})`;
 
     return `
@@ -370,9 +381,9 @@ export function renderTopologyEdgesHtml({
           <path d="${pathD}" class="edge-stream live-active" stroke="${edgeColor}" stroke-width="${streamWidth}"
                 style="--stream-speed:${edge.speed}; --edge-glow:${edgeColor};" marker-end="url(#${edgeMarker})" />
         ` : ''}
-        ${showBadge ? `
-          <rect x="${badgeX}" y="${my - 9}" width="${badgeWidth}" height="18" rx="4" class="edge-badge-bg" />
-          <text x="${mx}" y="${my + 3.5}" text-anchor="middle" class="edge-badge-text">${escapeHtml(badgeText)}</text>
+        ${badge ? `
+          <rect x="${badge.x}" y="${badge.y}" width="${badge.width}" height="${badge.height}" rx="4" class="edge-badge-bg" />
+          <text x="${badge.cx}" y="${badge.cy + 3.5}" text-anchor="middle" class="edge-badge-text">${escapeHtml(badgeText)}</text>
         ` : ''}
       </g>
     `;
@@ -537,26 +548,42 @@ export function renderTopology(deps) {
   const renderDeps = useCompactClusterTitle ? { ...deps, getNodeDisplayTitle: resolveCardTitle } : deps;
 
   const measuredBoxes = {};
+  const collapsedBoxes = viewState.collapsedNodeBoxes ||= new Map();
+  for (const id of collapsedBoxes.keys()) if (!nodeMap[id]) collapsedBoxes.delete(id);
   const visibleById = new Map(visibleAgents.map(a => [a.id, a]));
   const densityChanged = viewState.lastDetailed !== undefined && viewState.lastDetailed !== isDetailed;
   viewState.lastDetailed = isDetailed;
   if (!densityChanged) {
     nodesLayer.querySelectorAll('.agent-node').forEach(domEl => {
       const aid = domEl.getAttribute('data-agent-id');
-      if (!aid || aid === hoveredAgentId || domEl.style.display === 'none') return;
+      if (!aid || domEl.style.display === 'none') return;
       const ag = visibleById.get(aid);
       if (!ag) return;
       const nameEl = domEl.querySelector('.node-name');
       const expectedTitle = resolveCardTitle(ag);
       // Ignore stale DOM measurements when rig filter or title just changed!
       if (nameEl && nameEl.textContent !== expectedTitle) return;
+      const tier = domEl.getAttribute('data-activity-tier') || 'active';
+      const expanded = !isDetailed && (aid === hoveredAgentId || aid === selectedAgentId ||
+        domEl.classList.contains('selected') || domEl.matches?.(':hover'));
+      const cached = collapsedBoxes.get(aid);
+      if (expanded) {
+        const box = cached && cached.title === expectedTitle && cached.tier === tier && !cached.detailed
+          ? cached : { ...estimateNodeBox(ag, tier), title: expectedTitle, tier, detailed: false };
+        measuredBoxes[aid] = box;
+        collapsedBoxes.set(aid, box);
+        return;
+      }
       if (domEl.offsetWidth > 30 && domEl.offsetHeight > 16) {
+        const rect = !isDetailed ? domEl.getBoundingClientRect?.() : null;
         measuredBoxes[aid] = {
-          width: domEl.offsetWidth,
-          height: domEl.offsetHeight,
-          tier: domEl.getAttribute('data-activity-tier') || 'active',
+          width: rect?.width || domEl.offsetWidth,
+          height: rect?.height || domEl.offsetHeight,
+          title: expectedTitle,
+          tier,
           detailed: isDetailed
         };
+        collapsedBoxes.set(aid, measuredBoxes[aid]);
       }
     });
   }
@@ -816,10 +843,27 @@ export function renderTopology(deps) {
     const aid = domEl.getAttribute('data-agent-id');
     if (!aid) return;
     cachedDomById.set(aid, domEl);
+    if (!isDetailed) {
+      const expanded = aid === hoveredAgentId || aid === selectedAgentId ||
+        domEl.classList.contains('selected') || domEl.matches?.(':hover');
+      if (!expanded && domEl.offsetWidth > 30 && domEl.offsetHeight > 16) {
+        const rect = domEl.getBoundingClientRect?.();
+        collapsedBoxes.set(aid, { width: rect?.width || domEl.offsetWidth, height: rect?.height || domEl.offsetHeight,
+          tier: layoutResult.tiers[aid] || 'active', detailed: false, title: resolveCardTitle(nodeMap[aid]) });
+      }
+      const collapsed = collapsedBoxes.get(aid) ||
+        estimateNodeBox(nodeMap[aid], layoutResult.tiers[aid] || 'active');
+      domEl.style.setProperty('--node-anchor-half-height', `${collapsed.height / 2}px`);
+      domEl.style.setProperty('--node-collapsed-width', `${collapsed.width}px`);
+    }
     const haloPad = domEl.classList.contains('selected') ? 7 : 2;
+    const bounds = domEl.getBoundingClientRect?.();
+    const width = bounds?.width || domEl.offsetWidth;
+    const height = bounds?.height || domEl.offsetHeight;
     cachedBoxSizes[aid] = {
-      hw: (domEl.offsetWidth ? domEl.offsetWidth / 2 : 80) + haloPad,
-      hh: (domEl.offsetHeight ? domEl.offsetHeight / 2 : 18) + haloPad
+      hw: (width ? width / 2 : 80) + haloPad,
+      hh: (height ? height / 2 : 18) + haloPad,
+      cyOffset: !isDetailed ? (height - (collapsedBoxes.get(aid)?.height || height)) / 2 : 0
     };
   });
 

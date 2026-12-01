@@ -342,10 +342,17 @@ export const EVAL_HARDWARE_PROFILES = Object.freeze([
   })
 ]);
 
+export const EVAL_ENTROPY_PRESETS = Object.freeze([
+  Object.freeze({ value: 0.45, id: 'strict', labelEn: 'Strict (H>0.45)', labelRu: 'Строгий (H>0.45)' }),
+  Object.freeze({ value: 0.65, id: 'balanced', labelEn: 'Balanced (H>0.65)', labelRu: 'Баланс (H>0.65)' }),
+  Object.freeze({ value: 0.80, id: 'relaxed', labelEn: 'Relaxed (H>0.80)', labelRu: 'Мягкий (H>0.80)' })
+]);
+
 export const DEFAULT_EVALUATOR_CONFIG = Object.freeze({
   privacyMode: 'local_only', // 'local_only' | 'configured_endpoints'
   autoSystem1Hitl: false,    // opt-in background S1 on ambiguous HITL (local loopback S1 only)
   autoEscalateS2: false,     // opt-in auto S1->S2 escalation on high Shannon entropy
+  escalationEntropyThreshold: 0.65,
   maxCallsPerHour: 60,
   maxDailyUsd: 2.0,
   redactPaths: true,
@@ -438,17 +445,76 @@ export function sanitizeEvaluatorConfig(raw, existing = null) {
   );
   const maxCallsPerHour = Math.max(1, Math.min(500, Math.round(Number(src.maxCallsPerHour ?? base.maxCallsPerHour) || 60)));
   const maxDailyUsd = Math.max(0.05, Math.min(100, Math.round((Number(src.maxDailyUsd ?? base.maxDailyUsd) || 2.0) * 100) / 100));
+  const rawEntropy = Number(src.escalationEntropyThreshold ?? base.escalationEntropyThreshold ?? 0.65);
+  const escalationEntropyThreshold = Number.isFinite(rawEntropy)
+    ? Math.max(0.25, Math.min(0.95, Math.round(rawEntropy * 100) / 100))
+    : 0.65;
 
   return {
     privacyMode,
     autoSystem1Hitl: typeof src.autoSystem1Hitl === 'boolean' ? src.autoSystem1Hitl : Boolean(base.autoSystem1Hitl),
     autoEscalateS2: typeof src.autoEscalateS2 === 'boolean' ? src.autoEscalateS2 : Boolean(base.autoEscalateS2),
+    escalationEntropyThreshold,
     maxCallsPerHour,
     maxDailyUsd,
     redactPaths: typeof src.redactPaths === 'boolean' ? src.redactPaths : Boolean(base.redactPaths),
     system1: sanitizeSlotBinding(src.system1 ?? base.system1, 'system1', base.system1?.apiKey || ''),
     system2: sanitizeSlotBinding(src.system2 ?? base.system2, 'system2', base.system2?.apiKey || '')
   };
+}
+
+/**
+ * Returns the matching hardware profile id if cfg matches a profile's presets & privacyMode, else null.
+ */
+export function detectMatchingHardwareProfile(cfg, profiles = EVAL_HARDWARE_PROFILES, slotPresets = EVAL_SLOT_PRESETS) {
+  if (!cfg || !Array.isArray(profiles)) return null;
+  for (const prof of profiles) {
+    if (cfg.privacyMode !== prof.privacyMode) continue;
+    const s1p = slotPresets?.system1?.[prof.s1Preset];
+    const s2p = slotPresets?.system2?.[prof.s2Preset];
+    if (!s1p || !s2p) continue;
+    const s1Match = cfg.system1?.presetId === prof.s1Preset
+      && cfg.system1?.dialect === s1p.dialect
+      && cfg.system1?.model === s1p.model
+      && (cfg.system1?.baseUrl || '') === (s1p.baseUrl || '');
+    const s2Match = cfg.system2?.presetId === prof.s2Preset
+      && cfg.system2?.dialect === s2p.dialect
+      && cfg.system2?.model === s2p.model
+      && (cfg.system2?.baseUrl || '') === (s2p.baseUrl || '');
+    if (s1Match && s2Match) return prof.id;
+  }
+  return null;
+}
+
+/**
+ * Detects when `local_only` privacy mode conflicts with a non-loopback endpoint URL.
+ */
+export function detectPrivacyBoundaryConflict(cfg) {
+  if (!cfg || cfg.privacyMode !== 'local_only') {
+    return { hasConflict: false, conflictingSlots: [] };
+  }
+  const conflictingSlots = [];
+  for (const role of ['system1', 'system2']) {
+    const slot = cfg[role];
+    if (!slot || slot.enabled === false || slot.dialect === 'disabled') continue;
+    if (slot.baseUrl && !isLoopbackEndpoint(slot.baseUrl)) {
+      conflictingSlots.push(role);
+    }
+  }
+  return { hasConflict: conflictingSlots.length > 0, conflictingSlots };
+}
+
+/**
+ * Returns true when every enabled evaluator slot targets a loopback endpoint.
+ */
+export function areBothSlotsLocal(cfg) {
+  if (!cfg) return true;
+  for (const role of ['system1', 'system2']) {
+    const slot = cfg[role];
+    if (!slot || slot.enabled === false || slot.dialect === 'disabled') continue;
+    if (slot.baseUrl && !isLoopbackEndpoint(slot.baseUrl)) return false;
+  }
+  return true;
 }
 
 /**

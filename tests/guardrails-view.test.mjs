@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 import { PLAYBOOK_RULE_IDS, PLAYBOOK_RULES_META } from '../openrig/assets/domain/playbooks-model.js';
-import { EVAL_HARDWARE_PROFILES, EVAL_SLOT_PRESETS } from '../openrig/assets/domain/evaluator-model.js';
+import {
+  DEFAULT_EVALUATOR_CONFIG,
+  EVAL_HARDWARE_PROFILES,
+  EVAL_SLOT_PRESETS,
+  areBothSlotsLocal,
+  detectMatchingHardwareProfile,
+  detectPrivacyBoundaryConflict,
+  sanitizeEvaluatorConfig
+} from '../openrig/assets/domain/evaluator-model.js';
 import {
   renderGuardrailsModal, renderGuardrailsSettingsHtml,
   renderPlaybooksSettingsHtml, renderAiEvaluatorSettingsHtml,
@@ -164,5 +172,47 @@ test('Injected form readers preserve populated values and absent-control fallbac
   const missing = readEvaluatorFormPayload(formDoc({}));
   assert.equal(missing.privacyMode, 'local_only');
   assert.equal(missing.maxCallsPerHour, 60);
+  assert.equal(missing.escalationEntropyThreshold, 0.65);
   assert.equal(missing.system2.thinkingLevel, 'medium');
+});
+
+test('AI Evaluator profile detection, boundary conflict, and dry-run drawer render safely', () => {
+  const defaultCfg = sanitizeEvaluatorConfig(DEFAULT_EVALUATOR_CONFIG);
+  assert.equal(detectMatchingHardwareProfile(defaultCfg), 'local_32gb');
+  assert.equal(areBothSlotsLocal(defaultCfg), true);
+  assert.deepEqual(detectPrivacyBoundaryConflict(defaultCfg), { hasConflict: false, conflictingSlots: [] });
+
+  const conflictCfg = sanitizeEvaluatorConfig({
+    ...defaultCfg,
+    privacyMode: 'local_only',
+    system2: { ...defaultCfg.system2, baseUrl: 'https://generativelanguage.googleapis.com' }
+  });
+  assert.equal(detectMatchingHardwareProfile(conflictCfg), null);
+  assert.equal(areBothSlotsLocal(conflictCfg), false);
+  assert.deepEqual(detectPrivacyBoundaryConflict(conflictCfg), { hasConflict: true, conflictingSlots: ['system2'] });
+
+  const view = renderGuardrailsModal({
+    ...deps('en'),
+    activeGuardrailsTab: 'evaluator',
+    evaluator: {
+      config: conflictCfg,
+      dryRunOpen: true,
+      dryRunCommand: 'echo "<img src=x onerror=alert(1)>"',
+      dryRunResult: {
+        route: 'S1 -> S2',
+        redactedCommand: 'echo "[REDACTED]"',
+        redactionCount: 1,
+        riskLevel: 'needs_review',
+        reason: 'Test reason'
+      },
+      isDirty: true
+    }
+  });
+  assert.deepEqual(view.badge, { text: 'BOUNDARY CONFLICT', borderColor: '#ff0055', color: '#fda4af' });
+  includes(view.html, 'allowCloudEvaluators()');
+  includes(view.html, 'toggleEvalEndpointDrawer(');
+  includes(view.html, 'runEvalDryRunPreview()');
+  includes(view.html, 'resetEvaluatorConfig()');
+  includes(view.html, 'id="evalEntropyThreshold"');
+  assert.ok(!view.html.includes('<img src=x'));
 });

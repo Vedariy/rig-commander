@@ -268,7 +268,9 @@ export class TieredEvaluatorRouter {
           totalUsage.outputTokens += s1Res.usage?.outputTokens || 0;
           totalUsage.estUsd = +(totalUsage.estUsd + (s1Res.usage?.estUsd || 0)).toFixed(6);
 
-          s1Gate = evaluateS1EscalationGate(s1Res.vector);
+          s1Gate = evaluateS1EscalationGate(s1Res.vector, {
+            entropyThreshold: cfg.escalationEntropyThreshold ?? 0.65
+          });
           const tpl = renderS1TemplateSummary(s1Res.vector, tier0.facts, lang);
           const rawS1Obj = {
             riskLevel: s1Res.vector.riskLevel?.choice || EVAL_RISK_LEVELS.REVIEW,

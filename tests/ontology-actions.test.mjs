@@ -190,7 +190,7 @@ test('parked seat whose agent exited to bare shell offers rig seat launch --fres
   };
   const actions = getSeatContextualActions(shellSeat);
   assert.deepEqual(actions.map(a => a.id), ['copy_restart_shell']);
-  assert.equal(actions[0].transport, 'clipboard');
+  assert.equal(actions[0].transport, 'resilience_modal');
   assert.equal(actions[0].payload, 'rig seat launch dev-operator@rig --fresh --stop --reason "shell exited"');
 
   const resolved = resolveActionFromFinding(
@@ -198,7 +198,7 @@ test('parked seat whose agent exited to bare shell offers rig seat launch --fres
     shellSeat
   );
   assert.equal(resolved.id, 'copy_restart_shell');
-  assert.equal(resolved.transport, 'clipboard');
+  assert.equal(resolved.transport, 'resilience_modal');
   assert.equal(resolved.payload, 'rig seat launch dev-operator@rig --fresh --stop --reason "shell exited"');
 });
 
@@ -221,7 +221,7 @@ test('buildNudgeQueueAction and resolveActionFromFinding(nudge_queue) enforce ca
     { id: 'dev-operator@rig', harness: 'terminal', shellExited: true }
   );
   assert.equal(guarded.id, 'copy_restart_shell');
-  assert.equal(guarded.transport, 'clipboard');
+  assert.equal(guarded.transport, 'resilience_modal');
   assert.equal(guarded.payload, 'rig seat launch dev-operator@rig --fresh --stop --reason "shell exited"');
 });
 

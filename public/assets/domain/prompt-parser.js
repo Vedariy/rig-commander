@@ -35,20 +35,18 @@ export function parseInteractivePromptOptions(screenText) {
   const hasStrongNav = HITL_STRONG_NAV_RE.test(bottom6);
 
   // 1. Multi-line numbered selector (Codex / Claude Code / Antigravity / Gemini CLI)
-  // Collects each numbered option along with up to 2 continuation lines for narrow wrapped panes.
+  // Keep all visible continuation lines; long scopes can wrap across many rows.
   const candidates = [];
   for (let idx = 0; idx < tailLines.length; idx++) {
     const m = tailLines[idx].match(NUMBERED_OPT_RE);
     if (m) {
       let text = m[2].trim();
-      for (let look = 1; look <= 2 && idx + look < tailLines.length; look++) {
+      for (let look = 1; idx + look < tailLines.length; look++) {
         const nextLine = tailLines[idx + look].trim();
         if (!nextLine || NUMBERED_OPT_RE.test(nextLine) || HITL_STRONG_NAV_RE.test(nextLine) || HITL_WEAK_CANCEL_RE.test(nextLine) || /^[─━─-]{4,}$/.test(nextLine)) {
           break;
         }
-        if (text.length < 70) {
-          text += ' ' + nextLine;
-        }
+        text += ' ' + nextLine;
       }
       candidates.push({ num: Number(m[1]), text, lineIdx: idx });
     }
