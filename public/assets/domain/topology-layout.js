@@ -856,37 +856,63 @@ function cubicBezierHitsBox(p1, c1, c2, p2, cx, cy, hw, hh) {
   return false;
 }
 
-/** Places the full badge rectangle in canvas free space, including endpoint/port clearance. */
-export function placeEdgeBadgeRect({ mx, my, width, height = 18, canvasWidth, canvasHeight, obstacles = [], gap = 12 }) {
+// B(t) and its derivative share the exact control points used by the SVG route.
+// The short straight landing segment belongs to the arrowhead, never to a label.
+function edgeBadgeFrame(route, t) {
+  const { p1, p2, c1, c2, p2Lead } = route;
+  let dx = p2.x - p1.x, dy = p2.y - p1.y;
+  let cx = p1.x + t * dx, cy = p1.y + t * dy;
+  if (route.curved) {
+    const u = 1 - t;
+    const point = k => u ** 3 * p1[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t ** 3 * p2Lead[k];
+    const tangent = k => u * u * (c1[k] - p1[k]) + 2 * u * t * (c2[k] - c1[k]) + t * t * (p2Lead[k] - c2[k]);
+    cx = point('x'); cy = point('y');
+    dx = tangent('x'); dy = tangent('y');
+  }
+  const length = Math.hypot(dx, dy);
+  if (!(length > 1e-8) || !Number.isFinite(length)) return null;
+  // Canonical vertical reads top to bottom for either direction of travel.
+  const sign = dx < 0 || (dx === 0 && dy < 0) ? -1 : 1;
+  const ux = sign * dx / length, uy = sign * dy / length;
+  return { cx, cy, ux, uy, angle: Math.atan2(uy, ux) * 180 / Math.PI };
+}
+
+// Separating axes of the two rectangles. Cards and ports have canvas-aligned axes.
+function badgeClearsBox(badge, box, gap) {
+  const { ux, uy } = badge;
+  const bx = box.ux ?? 1, by = box.uy ?? 0;
+  const dx = box.cx - badge.cx, dy = box.cy - badge.cy;
+  const along = Math.abs(ux * bx + uy * by);
+  const across = Math.abs(ux * by - uy * bx);
+  return Math.abs(dx * ux + dy * uy) >= badge.hw + box.hw * along + box.hh * across + gap ||
+    Math.abs(dy * ux - dx * uy) >= badge.hh + box.hw * across + box.hh * along + gap ||
+    Math.abs(dx * bx + dy * by) >= box.hw + badge.hw * along + badge.hh * across + gap ||
+    Math.abs(dy * bx - dx * by) >= box.hh + badge.hw * across + badge.hh * along + gap;
+}
+
+/** Search outwards from the midpoint, keeping the entire rigid label on a safe tangent. */
+export function placeEdgeBadgeRect({ route, width, height = 18, canvasWidth, canvasHeight, obstacles = [], gap = 12 }) {
+  if (!route || ![width, height, canvasWidth, canvasHeight].every(n => Number.isFinite(n) && n > 0)) return null;
   const hw = width / 2, hh = height / 2;
-  if (![mx, my, width, height, canvasWidth, canvasHeight].every(Number.isFinite) ||
-      width <= 0 || height <= 0 || width + 8 > canvasWidth || height + 8 > canvasHeight) return null;
-  const clampX = x => Math.max(hw + 4, Math.min(canvasWidth - hw - 4, x));
-  const clampY = y => Math.max(hh + 4, Math.min(canvasHeight - hh - 4, y));
-  const clear = (x, y) => obstacles.every(o =>
-    Math.abs(x - o.cx) >= hw + o.hw + gap || Math.abs(y - o.cy) >= hh + o.hh + gap);
-  const result = (x, y) => ({ x: x - hw, y: y - hh, width, height, cx: x, cy: y });
-  const x0 = clampX(mx), y0 = clampY(my);
-  if (clear(x0, y0)) return result(x0, y0);
-  // Rectangle boundaries partition free space; test their intersections nearest the route anchor.
-  const xs = new Set([x0, hw + 4, canvasWidth - hw - 4]);
-  const ys = new Set([y0, hh + 4, canvasHeight - hh - 4]);
-  for (const o of obstacles) {
-    xs.add(clampX(o.cx - o.hw - hw - gap));
-    xs.add(clampX(o.cx + o.hw + hw + gap));
-    ys.add(clampY(o.cy - o.hh - hh - gap));
-    ys.add(clampY(o.cy + o.hh + hh + gap));
+  const at = t => {
+    const frame = edgeBadgeFrame(route, t);
+    if (!frame) return null;
+    const { cx, cy, ux, uy } = frame;
+    const extentX = Math.abs(ux) * hw + Math.abs(uy) * hh;
+    const extentY = Math.abs(uy) * hw + Math.abs(ux) * hh;
+    if (cx - extentX < 4 || cy - extentY < 4 || cx + extentX > canvasWidth - 4 || cy + extentY > canvasHeight - 4) return null;
+    const badge = { ...frame, hw, hh, width, height };
+    return obstacles.every(box => badgeClearsBox(badge, box, gap)) ? badge : null;
+  };
+  const midpoint = at(0.5);
+  if (midpoint) return midpoint;
+  // Bounded deterministic search. If the route is crowded the edge title carries the label.
+  for (let step = 1; step <= 48; step++) {
+    const offset = step / 96;
+    const badge = at(0.5 - offset) || at(0.5 + offset);
+    if (badge) return badge;
   }
-  let best = null, bestDistance = Infinity;
-  for (const x of xs) for (const y of ys) {
-    const distance = (x - mx) ** 2 + (y - my) ** 2;
-    if (distance < bestDistance && clear(x, y)) {
-      best = result(x, y);
-      bestDistance = distance;
-    }
-  }
-  // A saturated canvas keeps the full label in the edge tooltip rather than covering a card.
-  return best;
+  return null;
 }
 
 /**

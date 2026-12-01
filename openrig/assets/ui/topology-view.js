@@ -286,10 +286,10 @@ export function renderTopologyEdgesHtml({
     return true;
   });
   const pairSeen = new Map();
-  const placedBadges = [];
 
-  return EDGES.map((edge, edgeIdx) => {
-    if (!visibleMask[edgeIdx]) return '';
+  const portBoxes = [];
+  const routes = EDGES.map((edge, edgeIdx) => {
+    if (!visibleMask[edgeIdx]) return null;
     const n1 = nodeMap[edge.from];
     const n2 = nodeMap[edge.to];
 
@@ -319,7 +319,7 @@ export function renderTopologyEdgesHtml({
     }
 
     const obstacles = visibleNodeBoxes.filter(b => b.id !== n1.id && b.id !== n2.id);
-    const { pathD, trunkPathD, mx, my, p1, p2 } = computeAdaptiveEdgePath({
+    const route = computeAdaptiveEdgePath({
       cx1, cy1, sz1,
       cx2, cy2, sz2,
       obstacles,
@@ -329,6 +329,16 @@ export function renderTopologyEdgesHtml({
       padEnd: 8
     });
 
+    for (const port of [route.p1, route.p2]) portBoxes.push({ cx: port.x, cy: port.y, hw: 8, hh: 8 });
+    return { route, statusKey, isLive, isQueuedStatic, isGhost };
+  });
+
+  const badgeObstacles = [...visibleNodeBoxes, ...portBoxes];
+  return EDGES.map((edge, edgeIdx) => {
+    if (!routes[edgeIdx]) return '';
+    const { route, statusKey, isLive, isQueuedStatic, isGhost } = routes[edgeIdx];
+    const { pathD, trunkPathD } = route;
+    const n1 = nodeMap[edge.from], n2 = nodeMap[edge.to];
     const segClass = isLive ? 'is-live' : (isQueuedStatic ? `is-${statusKey}` : 'is-ghost');
     const isDormantGhost = isGhost &&
       (layoutResult.tiers[edge.from] === 'dormant' || layoutResult.tiers[edge.to] === 'dormant');
@@ -365,12 +375,14 @@ export function renderTopologyEdgesHtml({
     }
     const badgeWidth = Math.max(76, badgeText.length * 7.2 + 16);
     const badge = showBadge ? placeEdgeBadgeRect({
-      mx, my, width: badgeWidth, canvasWidth: cw, canvasHeight: ch,
-      obstacles: [...visibleNodeBoxes, ...placedBadges,
-        { cx: p1.x, cy: p1.y, hw: 8, hh: 8 }, { cx: p2.x, cy: p2.y, hw: 8, hh: 8 }]
+      route, width: badgeWidth, canvasWidth: cw, canvasHeight: ch, obstacles: badgeObstacles
     }) : null;
-    if (badge) placedBadges.push({ cx: badge.cx, cy: badge.cy, hw: badge.width / 2, hh: badge.height / 2 });
-    const tooltipText = edge.statusTooltip || `${badgeText} (${shortSeat(edge.from)} → ${shortSeat(edge.to)})`;
+    if (badge) badgeObstacles.push(badge);
+    let tooltipText = edge.statusTooltip || `${badgeText} (${shortSeat(edge.from)} → ${shortSeat(edge.to)})`;
+
+    if (showBadge && !badge && edge.statusTooltip && sliceLabel && !tooltipText.includes(sliceLabel)) {
+      tooltipText = `${badgeText} — ${tooltipText}`;
+    }
 
     return `
       <g class="edge-group ${segClass} ${isP0 ? 'is-p0-anomaly' : ''} ${isDormantGhost ? 'is-dormant-edge' : ''} ${dimmedClass} ${hoverFocusClass}" style="--edge-stroke:${edgeColor};" data-from="${escapeHtml(edge.from)}" data-to="${escapeHtml(edge.to)}" data-slice="${escapeHtml(edge.slice)}" data-edge-status="${escapeHtml(statusKey)}" data-edge-severity="${isP0 ? 'p0' : 'routine'}" onclick="selectEdge(${edgeIdx}, event)">
@@ -382,8 +394,10 @@ export function renderTopologyEdgesHtml({
                 style="--stream-speed:${edge.speed}; --edge-glow:${edgeColor};" marker-end="url(#${edgeMarker})" />
         ` : ''}
         ${badge ? `
-          <rect x="${badge.x}" y="${badge.y}" width="${badge.width}" height="${badge.height}" rx="4" class="edge-badge-bg" />
-          <text x="${badge.cx}" y="${badge.cy + 3.5}" text-anchor="middle" class="edge-badge-text">${escapeHtml(badgeText)}</text>
+          <g transform="translate(${badge.cx} ${badge.cy}) rotate(${badge.angle})">
+            <rect x="${-badge.hw}" y="${-badge.hh}" width="${badge.width}" height="${badge.height}" rx="4" class="edge-badge-bg" />
+            <text x="0" y="3.5" text-anchor="middle" class="edge-badge-text">${escapeHtml(badgeText)}</text>
+          </g>
         ` : ''}
       </g>
     `;
