@@ -561,7 +561,7 @@
         <span>·</span>
         <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener"><span data-lang-block="ru">Сообщить об уязвимости</span><span data-lang-block="en">Security Advisories</span></a>
         <span>·</span>
-        <a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:#6ee7b7;">379/379 PASS (CI) ↗</a>
+        <a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:#6ee7b7;">465/465 PASS (CI) ↗</a>
         <span>·</span>
         <a href="https://github.com/Vedariy/rig-commander/tree/v3.14.4/tests" target="_blank" rel="noopener"><span data-lang-block="ru">Тесты v3.14.4</span><span data-lang-block="en">Tests v3.14.4</span></a>
       </div>
@@ -651,7 +651,7 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.tests.l">Автотесты</div>
-          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">379 / 379 PASS ↗</a></div>
+          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">465 / 465 PASS ↗</a></div>
           <div class="kpi-note" data-i18n="kpi.tests.n">45 тестовых наборов • ~3s локально</div>
         </div>
         <div class="kpi-card">
@@ -755,7 +755,7 @@
           <ul>
             <li><span data-lang-block="ru"><strong>Безопасные действия:</strong> каждая кнопка управления учитывает тип харнеса, проверяет предусловия, блокирует двойную отправку и сверяет фактический результат в журнале аудита.</span><span data-lang-block="en"><strong>Safe Controls:</strong> every operator action respects the agent runtime, checks preconditions, prevents duplicate sends, and verifies the post-action outcome automatically.</span></li>
             <li><span data-lang-block="ru"><strong>Авто-тормоз и Telegram HITL:</strong> настраиваемые лимиты бюджета и циклов доработок QA плюс удалённое подтверждение критичных запросов с телефона.</span><span data-lang-block="en"><strong>Circuit-Breaker &amp; Telegram HITL:</strong> configurable spend/rework caps plus optional remote confirmation of critical prompts from your phone.</span></li>
-            <li><span data-lang-block="ru"><strong>Прозрачный open-source цикл:</strong> запуск одной командой <code>npx rig-commander@3.14.4 --read-only</code>, встроенное безопасное самообновление и 379 автоматических тестов.</span><span data-lang-block="en"><strong>Transparent Open-Source Delivery:</strong> single-command <code>npx rig-commander@3.14.4 --read-only</code> launch, built-in safe self-update, and 379 automated tests.</span></li>
+            <li><span data-lang-block="ru"><strong>Прозрачный open-source цикл:</strong> запуск одной командой <code>npx rig-commander@3.14.4 --read-only</code>, встроенное безопасное самообновление и 465 автоматических тестов.</span><span data-lang-block="en"><strong>Transparent Open-Source Delivery:</strong> single-command <code>npx rig-commander@3.14.4 --read-only</code> launch, built-in safe self-update, and 465 automated tests.</span></li>
           </ul>
         </div>
       </div>
@@ -891,7 +891,7 @@
     <section id="quality">
       <div class="sec-head">
         <h2 data-i18n="s5.title">5. Верификация, тестирование и запуск</h2>
-        <span class="sec-tag">NODE --TEST • 379/379 PASS</span>
+        <span class="sec-tag">NODE --TEST • 465/465 PASS</span>
       </div>
       <table>
         <thead>
@@ -899,18 +899,18 @@
         </thead>
         <tbody>
           <tr>
-            <td><b><span data-lang-block="ru">Локальный мост, SSE Push и Discovery</span><span data-lang-block="en">Local Bridge, SSE Push &amp; Discovery</span></b></td>
-            <td><span data-lang-block="ru">Потоковая доставка дельт телеметрии и экранов TMUX, 0% CPU без открытых вкладок, автообнаружение OpenRig, <code>tmux</code>/JSONL и нативных роёв, инкрементальное чтение больших логов</span><span data-lang-block="en">Delta SSE telemetry &amp; deduplicated Live TMUX streaming, 0% CPU with no open tabs, OpenRig + standalone <code>tmux</code>/JSONL + native swarm discovery, chunked large-log reading</span></td>
+            <td><b><span data-lang-block="ru">Локальный мост, Live-First старт и Discovery</span><span data-lang-block="en">Local Bridge, Live-First Startup &amp; Discovery</span></b></td>
+            <td><span data-lang-block="ru">7-этапный честный старт без подмешивания демо, разделение отключённых и живых кресел, потоковые дельты SSE и экранов TMUX, 0% CPU без вкладок, OpenRig + <code>tmux</code>/JSONL + рои</span><span data-lang-block="en">7-stage honest startup with zero sample seeding, disconnected vs. live seat separation, delta SSE telemetry &amp; Live TMUX streaming, 0% idle CPU, OpenRig + standalone <code>tmux</code>/JSONL + native swarms</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
             <td><b><span data-lang-block="ru">Безопасность, --read-only, TOCTOU и Идемпотентность</span><span data-lang-block="en">Security, --read-only, TOCTOU &amp; Idempotency</span></b></td>
-            <td><span data-lang-block="ru">Нулевая запись <code>--read-only</code> (<code>403</code>), редакция секретов, защита CSRF/Origin, отмена при дрейфе TOCTOU (SHA-256), QR + PIN спаривание, блокировка перебора, защита от двойного клика и allowlist быстрых клавиш</span><span data-lang-block="en"><code>--read-only</code> zero-write (<code>403</code>), secret redaction, CSRF/Origin guards, TOCTOU SHA-256 prompt-drift aborts, QR + PIN pairing, brute-force lockout, double-send protection, and quick-action key allowlist</span></td>
+            <td><span data-lang-block="ru">Нулевая запись <code>--read-only</code> (<code>403</code>), редакция секретов, CSRF/Origin, отмена при дрейфе TOCTOU (SHA-256), таймер второго клика HITL, подтверждение <code>/new</code> и <code>/clear</code>, QR + PIN спаривание и allowlist клавиш</span><span data-lang-block="en"><code>--read-only</code> zero-write (<code>403</code>), secret redaction, CSRF/Origin guards, TOCTOU SHA-256 prompt-drift aborts, bounded second-click HITL countdowns, <code>/new</code> &amp; <code>/clear</code> continuity guards, QR + PIN pairing, and key allowlist</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Цифровой двойник, Действия и Аудит</span><span data-lang-block="en">Operational Twin, Actions &amp; Audit</span></b></td>
-            <td><span data-lang-block="ru">Предусловия кнопок управления, отсутствие лишних контролов на здоровых idle-узлах, защита мёртвых shell-сессий и автоматическая сверка postcondition</span><span data-lang-block="en">Action preconditions, zero noise on healthy idle seats, bare-shell protection, and automatic postcondition audit verification</span></td>
+            <td><b><span data-lang-block="ru">3-линзовый Инспектор, Онтология и Аудит</span><span data-lang-block="en">3-Lens Inspector, Operational Twin &amp; Audit</span></b></td>
+            <td><span data-lang-block="ru">Закреплённая шапка кресла с 4 доказательствами, вердикт с явным «Не вмешиваться», линзы Агент / Обязательства / QA, честные клики карточек, быстрый <code>/compact</code> с 50% и автоматическая сверка postcondition</span><span data-lang-block="en">Pinned seat chrome with 4-step proof bar, Executive Verdict with explicit "Do not intervene", Agent / Obligations / QA lenses, honest card clicks, inline <code>/compact</code> from 50%, and postcondition audit verification</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
@@ -919,13 +919,13 @@
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Топология, Гант, Контекст и Палитра ⌘K</span><span data-lang-block="en">Topology, Gantt, Lineage &amp; ⌘K Palette</span></b></td>
-            <td><span data-lang-block="ru">Адаптивная анти-коллинеарная раскладка графа (0–17+ узлов), поддорожечный Гант без наложений, граф зависимостей задач, нечёткий поиск и безопасный триаж очереди</span><span data-lang-block="en">Anti-collinear Dynamic/Fixed layout (0–17+ seats), non-overlapping sub-lane Gantt, cross-task context lineage, fuzzy palette search, and safe queue triage</span></td>
+            <td><b><span data-lang-block="ru">Топология, Мульти-риг, Гант и Палитра ⌘K</span><span data-lang-block="en">Topology, Multi-Rig, Gantt &amp; ⌘K Palette</span></b></td>
+            <td><span data-lang-block="ru">Чекбоксовый мультивыбор ригов, бейджи магистралей по касательной, стабильное раскрытие карточек вниз, анти-коллинеарная раскладка (0–17+ узлов), поддорожечный Гант и палитра ⌘K</span><span data-lang-block="en">Checkbox Multi-Rig picker, tangent-aligned highway badges, stable downward card expansion, anti-collinear Dynamic/Fixed layout (0–17+ seats), sub-lane Gantt, and ⌘K palette</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Guardrails, Telegram и Advisory AI</span><span data-lang-block="en">Guardrails, Telegram &amp; Advisory AI</span></b></td>
-            <td><span data-lang-block="ru">Авто-тормоз бюджета и петель QA, авторизация Telegram HITL, редакция секретов и неперебиваемые правила безопасности в AI-оценщике</span><span data-lang-block="en">Budget &amp; rework circuit-breaker, Telegram chat allowlist, secret redaction, and hard safety veto supremacy in the Advisory AI Evaluator</span></td>
+            <td><b><span data-lang-block="ru">Guardrails, Telegram и AI Оценщик v2</span><span data-lang-block="en">Guardrails, Telegram &amp; AI Evaluator v2</span></b></td>
+            <td><span data-lang-block="ru">Авто-тормоз бюджета и петель QA, авторизация Telegram HITL, Fail-Closed проверка приватности, Dry-Run тест пайплайна (0 записей в tmux) и неперебиваемые правила безопасности в AI-оценщике</span><span data-lang-block="en">Budget &amp; rework circuit-breaker, Telegram chat allowlist, Fail-Closed privacy conflict guard, Dry-Run pipeline check (0 tmux writes), and hard safety veto supremacy in the Advisory AI Evaluator</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
         </tbody>

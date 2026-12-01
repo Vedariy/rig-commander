@@ -8,6 +8,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added & Improved
+- **3-Lens Seat Inspector (Variant A+):**
+  - Pinned seat header with 4-step proof bar (`Seat · Process · Session · Freshness`), seat back-stack breadcrumb navigation, and 3 always-discoverable lenses (`Agent` / `Obligations` / `QA`) so queue length never buries QA scorecards or terminal controls.
+  - Added **Executive Synthesis Verdict** (`Now · Team Impact / Blast Radius · Decision`), including explicit *"Do not intervene"* guidance during active hot-context work and honest parked-inbound summaries.
+  - Lowered contextual `⚡ /compact` readiness to `50%` and placed an inline `⚡ /compact` trigger directly on the top context strip (disabled on Pi and read-only Swarm seats).
+  - Added HITL snapshot freshness & shift guards, `/new` and `/clear` inline continuity confirmation, scoped queue filters (`This Seat` / `Rig` / `Fleet` + `Blocked only`), honest card click behavior (never copies CLI on card body), and sample-size confidence labeling in QA scorecards.
+- **Tiered AI Evaluator v2 UI (`Guardrails → AI Evaluator`):**
+  - Redesigned the Advisory-Only AI Evaluator configuration with a live decision-chain bar (`Tier 0 Vetoes → Playbooks → S1 → S2 → HITL`), 5 one-click hardware/subscription profiles, visual `System 1 → Entropy Escalation Gate → System 2` pipeline with collapsible endpoint drawers, runtime Fail-Closed privacy boundary conflict banner, and an interactive **Dry-Run Pipeline Check** (`0 tmux writes`) showing route and secret redaction.
+  - Achieved full EN/RU localization parity across all evaluator form labels, profile badges, and local-cost indicators.
+- **Live-First Startup Flow & Honest Lifecycle Separation:**
+  - Replaced premature sample seeding on live entry with a 7-stage diagnostic startup strip (`Browser → Bridge → Daemon → Discovery → Registry → History → Recovery`), per-tab allowlisted metadata retention, and automatic 4-second collapse once live telemetry connects.
+  - Separated `disconnected` / `detached` / `exited` / `recoverable` / `intentionallyStopped` seats from live panes (`hasLivePane: false`), displaying historical context as retained samples without triggering live critical alerts, and prioritizing live connected seats for default initial selection.
+- **Fleet Multi-Rig Picker, Unified Header Icons & Graph Polish:**
+  - Replaced single-rig `<select>` with a checkbox-based **Multi-Rig Selector** (`All Rigs` / explicit subset / empty scope) using a native popover with keyboard navigation, outside-click preservation, and union filtering across Graph, Gantt, Wait Radar, and Inspector.
+  - Relocated the floating bottom tool dock into compact unified inline header action icons with responsive Tools overflow.
+  - Aligned call highway badges along the local Bezier curve tangent with collision clearance, introduced compact beating-heart working badges (`❤️ N`) with full localized `aria-label` tooltips, added bounded second-click confirmation countdowns on risky HITL actions, preserved downward-anchored compact card expansion across rig filter changes, and preserved honest observed harness/model labels on terminal seats.
+
+### Fixed & Verified
+- Updated PWA Service Worker cache version (`rigcommander-pwa-v3.14.4`) and aligned `network-first` static asset comments.
+- Trimmed `skills/rig-commander-mission-control/references/operator-runbook.md` within the 200-line progressive-disclosure budget.
+- Expanded automated test suite to **465 / 465 passing tests** (`npm test`) with `npm run audit:exposure` passing cleanly.
+
 ---
 
 ## [3.14.4] - 2026-11-28
