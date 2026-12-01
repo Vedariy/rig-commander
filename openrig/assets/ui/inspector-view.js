@@ -3,7 +3,7 @@ import { seatInRigScope } from '../domain/rig-scope.js';
 /** Inspector, queue scorecards and context lineage. The deck supplies current state on each render. */
 import { getHitlPromptPresentation, detectLiveHitlPrompt, classifyTerminalScreen } from '../domain/prompt-parser.js';
 import { buildSeatScopeKey, buildSeatSendKey } from '../domain/action-guard.js';
-import { computeBurn, formatTokensShort, getContextThermal } from '../domain/thermal.js';
+import { buildThermalCurveSvgHtml, computeBurn, formatTokensShort, getContextThermal } from '../domain/thermal.js';
 import {
   extractSeatRig,
   splitSeatAndFleetFindings,
@@ -373,23 +373,42 @@ export function renderOntologyActionBtn(ctx, desc, opts = {}) {
       title: opts.compactLabel ? `${ctx.td('triage.restartShell')} — ${ctx.td('resilience.previewTitle')}` : ctx.td('resilience.previewTitle')
     };
   }
-  const baseClass = opts.className || (
+  const isThermalCompact = desc.id === 'compact_context' || desc.id === 'manual_compact';
+  let compactFillPct = null;
+  if (isThermalCompact) {
+    const matchedSeat = Array.isArray(ctx.agents) && desc.seatId
+      ? ctx.agents.find(a => a && a.id === desc.seatId)
+      : null;
+    const rawPct = Number.isFinite(Number(desc.ctxPct))
+      ? Number(desc.ctxPct)
+      : (matchedSeat && Number.isFinite(Number(matchedSeat.ctxPct)) ? Number(matchedSeat.ctxPct) : null);
+    if (rawPct !== null && rawPct > 0) {
+      compactFillPct = Math.min(100, Math.max(4, Math.round(rawPct)));
+    }
+  }
+  const baseClass = (opts.className || (
     desc.tone === 'proceed' ? 'action-pill key-pill key-proceed' :
     desc.tone === 'cancel' ? 'action-pill key-pill key-cancel' :
     'action-pill key-pill'
-  );
-  const toneStyle = opts.style || (
+  )) + (compactFillPct !== null ? ' is-thermal-compact' : '');
+  const baseToneStyle = opts.style || (
     desc.tone === 'critical' ? 'border-color:#ff0055; color:#fda4af;' :
     desc.tone === 'warn' ? 'border-color:#f59e0b; color:#fde68a;' : ''
   );
+  const toneStyle = compactFillPct !== null
+    ? `${baseToneStyle}${baseToneStyle && !baseToneStyle.trim().endsWith(';') ? ';' : ''} --ctx-fill-pct:${compactFillPct}%;`
+    : baseToneStyle;
   const statusElId = opts.statusElId || 'cmdSendStatus';
   const closeModal = opts.closeModal || '';
   const stop = opts.stopPropagation ? 'event.stopPropagation(); ' : '';
   const isCopyCmd = desc.transport === 'clipboard';
   const explicitCopyLabel = desc.label && desc.label !== 'Cmd' ? desc.label : (ctx.td ? ctx.td('cmd.copyCommand') : 'Copy cmd');
-  const btnLabelHtml = isCopyCmd
+  const rawBtnLabelHtml = isCopyCmd
     ? `<span class="cmd-copy-label">${escapeHtml(explicitCopyLabel)} · Cmd 📋</span>`
     : escapeHtml(desc.label || (ctx.deckLang === 'en' ? '⚡ Apply' : '⚡ Применить'));
+  const btnLabelHtml = compactFillPct !== null
+    ? `<span class="compact-thermal-bg" aria-hidden="true"><span class="compact-thermal-fill">${buildThermalCurveSvgHtml()}</span></span><span class="compact-btn-label">${rawBtnLabelHtml}</span>`
+    : rawBtnLabelHtml;
   const btnTitle = isCopyCmd && desc.payload
     ? `${desc.title || desc.label || 'Copy command'} (${desc.payload})`
     : (desc.title || desc.label || '');

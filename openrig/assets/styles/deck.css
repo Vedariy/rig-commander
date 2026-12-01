@@ -8473,6 +8473,39 @@ body.fleet-no-edges #nodesLayer .node-meta-row:empty {
   gap: 6px;
   margin-top: 6px;
 }
+
+/* Action-embedded exponential thermal curve on /compact buttons (direct perception-action coupling) */
+button.is-thermal-compact {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.compact-thermal-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+  opacity: 0.76;
+  transition: opacity 0.16s ease;
+}
+button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
+  opacity: 0.96;
+}
+.compact-thermal-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: inset(0 calc(100% - var(--ctx-fill-pct, 0%)) 0 0);
+  transition: clip-path 0.35s ease;
+}
+.compact-btn-label {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 1px 3px rgba(2, 6, 23, 0.92);
+}
 .diag-inline-hitl .hitl-btn-always::before {
   content: '';
   position: absolute;

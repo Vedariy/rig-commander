@@ -4,7 +4,7 @@ import test from 'node:test';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 import {
   dedupeRadarItemsByAgent, renderActionAuditHtml, renderContextBadgesHtml, renderContextLineageHtml, renderCurrentTaskHtml, renderHarnessQuickKeys,
-  renderInspectorAndScorecards, renderInteractivePromptOptionsHtml, renderSeatDiagnosisHtml, renderSeatGitWorktreeHtml, updateInspectorPromptOptions
+  renderInspectorAndScorecards, renderInteractivePromptOptionsHtml, renderOntologyActionBtn, renderSeatDiagnosisHtml, renderSeatGitWorktreeHtml, updateInspectorPromptOptions
 } from '../openrig/assets/ui/inspector-view.js';
 
 const seat = 'coder@example';
@@ -676,4 +676,37 @@ test('v3.12.2 P0 HITL renders inline 3-line redacted terminal context above Allo
   const choiceHtml = renderInteractivePromptOptionsHtml(context('en'), 'codex-tests', choiceScreen);
   assert.ok(choiceHtml.includes('Run dry-run diff only'), 'Option 2 non-Always label must be preserved verbatim');
   assert.ok(!choiceHtml.includes('Always (dir)'), 'Non-Always option #2 must never be mislabeled as Always (dir)');
+});
+
+test('compact_context buttons embed the seat exponential thermal curve clipped to real ctxPct and stay clean when unknown', () => {
+  const ctx = {
+    ...context('ru'),
+    agents: [
+      { id: 'dev-owner@streamdonation-pwa', ctxPct: 67 },
+      { id: 'unknown-ctx@rig', ctxPct: null }
+    ]
+  };
+  const hotBtn = renderOntologyActionBtn(ctx, {
+    id: 'compact_context',
+    transport: 'tmux_raw',
+    seatId: 'dev-owner@streamdonation-pwa',
+    payload: '/compact',
+    label: '⚡ Превентивный /compact',
+    tone: 'proceed'
+  });
+  assert.match(hotBtn, /class="[^"]*\bis-thermal-compact\b/);
+  assert.match(hotBtn, /--ctx-fill-pct:67%;/);
+  assert.match(hotBtn, /class="compact-thermal-bg"/);
+  assert.match(hotBtn, /class="node-thermal-svg"/);
+  assert.match(hotBtn, /class="compact-btn-label"/);
+
+  const noCtxBtn = renderOntologyActionBtn(ctx, {
+    id: 'compact_context',
+    transport: 'tmux_raw',
+    seatId: 'unknown-ctx@rig',
+    payload: '/compact',
+    label: '⚡ /compact',
+    tone: 'proceed'
+  });
+  assert.doesNotMatch(noCtxBtn, /is-thermal-compact|compact-thermal-bg/, 'Unknown context must not fabricate thermal heat on /compact button');
 });
