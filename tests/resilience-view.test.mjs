@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 import { buildDemoResilienceScenario } from '../openrig/assets/domain/resilience-model.js';
-import { renderCrashCartBannerHtml, renderResilienceModalHtml, createResilienceController } from '../openrig/assets/ui/resilience-view.js';
+import { renderCrashCartBannerHtml, renderResilienceExceptionPillsHtml, renderResilienceModalHtml, createResilienceController } from '../openrig/assets/ui/resilience-view.js';
 
 const deps = lang => ({ lang, td: (key, vars) => tDeck(lang, key, vars) });
 function status() {
@@ -241,4 +241,89 @@ test('an unresolved recovery blocks overlapping scopes and retains every bounded
  await x.root.click('plan',{scope:'seat',target:'owner@demo-fleet'});assert.equal(x.calls.length,0);
  rows.splice(0,rows.length,...Array.from({length:16},(_,i)=>({providerId:'openrig',scope:'rig',target:'held-'+i,attemptId:String(i)})));
  const full=setup({pendingStorage});await full.root.click('plan');assert.equal(full.calls.length,0);assert.equal(full.ui.getState().reconciliationRequired,true);
+});
+
+test('Dark Cockpit Slice 3: dual-target Exception Slot routes rig_down & hygiene to compact pills, keeps daemon_down as full bar, and stays silent when healthy (EN/RU)', async () => {
+  const fs = await import('node:fs');
+  const indexHtml = fs.readFileSync(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  assert.match(indexHtml, /id="topbarExceptionSlot"/);
+  assert.match(indexHtml, /id="topbarResiliencePillRoot"/);
+  assert.match(indexHtml, /id="topbarBreakerTripPill"[^>]*hidden[^>]*onclick="openGuardrailsModal\('guardrails'\)"/);
+  assert.match(indexHtml, /pillRoot:\s*document\.getElementById\('topbarResiliencePillRoot'\)/);
+
+  for (const lang of ['en', 'ru']) {
+    const d = deps(lang);
+    const root = surface(), pillRoot = surface(), modalRoot = surface(), calls = [];
+    const ui = createResilienceController({
+      root, pillRoot, modalRoot, td: d.td, lang: () => lang, isLive: () => true,
+      getJson: async endpoint => { calls.push([endpoint]); return buildDemoResilienceScenario('recovered'); },
+      postJson: async (endpoint, body) => {
+        calls.push([endpoint, body]);
+        if (endpoint.endsWith('/hygiene/plan')) {
+          return { plan: { scope: 'fleet', cutoffHours: 24, daemonLogBytes: 60e6, sqliteBytes: 20e6, totals: { staleOpgateCount: 12 }, warnings: [], commandPreview: 'rig queue list -A --json' }, planHash: 'hyg-1', expiresAt: new Date(Date.now() + 60_000).toISOString() };
+        }
+        return planResponse();
+      }
+    });
+
+    // 1. Healthy fleet renders zero banners and zero pills
+    ui.setStatus(buildDemoResilienceScenario('recovered'));
+    assert.equal(root.innerHTML, '');
+    assert.equal(pillRoot.innerHTML, '');
+
+    // 2. Single rig_down renders compact amber pill with 0 full-width banner height & opens Resurrect modal on click
+    const rigDown = status();
+    rigDown.report.tier = 'rig_down';
+    rigDown.providers[0].report.tier = 'rig_down';
+    ui.setStatus(rigDown);
+    assert.equal(root.innerHTML, '', 'rig_down must not render a Floor 3 full-width banner when pillRoot is mounted');
+    assert.match(pillRoot.innerHTML, /class="exception-pill is-warn"/);
+    assert.match(pillRoot.innerHTML, /demo-fleet/);
+    assert.match(pillRoot.innerHTML, /data-resilience-action="plan"/);
+    await pillRoot.click('plan');
+    assert.equal(ui.getState().phase, 'preview', 'clicking rig_down pill opens Resurrect plan modal directly');
+    ui.cancel();
+
+    // 3. Multiple offline rigs collapse into localized count pill and open Diagnostics probe modal with Recover Fleet & Forget buttons
+    const multiDown = status();
+    multiDown.report.tier = 'rig_down';
+    multiDown.report.offlineRigs = ['alpha-rig', 'beta-rig'];
+    multiDown.report.rigReports = [
+      { rigId: 'alpha-rig', online: false, recoverable: true, intentionallyStopped: false, snapshot: { freshness: 'fresh' } },
+      { rigId: 'beta-rig', online: false, recoverable: true, intentionallyStopped: false, snapshot: { freshness: 'stale' } }
+    ];
+    multiDown.providers[0].report = multiDown.report;
+    ui.setStatus(multiDown);
+    assert.equal(root.innerHTML, '');
+    assert.ok(pillRoot.innerHTML.includes(tDeck(lang, 'resilience.pillOfflineMany', { count: 2 })));
+    await pillRoot.click('probe-open');
+    assert.equal(ui.getState().phase, 'probe');
+    assert.match(modalRoot.innerHTML, /data-resilience-action="dismiss"/);
+    assert.ok(modalRoot.innerHTML.includes(tDeck(lang, 'resilience.resurrectFleetBtn')));
+    ui.cancel();
+
+    // 4. Actionable hygiene renders compact chip in pillRoot and opens 2-step Hygiene modal on click
+    const zombieCp = {
+      latency: { avgMs: 42, p95Ms: 80, consecutiveSlowCount: 0 },
+      files: { daemonLog: { bytes: 60 * 1024 * 1024 }, sqliteDb: { bytes: 10 * 1024 * 1024 } },
+      queue: { opgateOlderThan24h: 12, detachedTargetCount: 0, staleRuntimeHookCount: 0, byRig: {} },
+      daemonLogTail: { permanentRoutingErrorCount: 0, noHumanRegisteredCount: 0, stuckSweepCrashLoopLines: 0, consecutiveFailures: 0 }
+    };
+    ui.setStatus(buildDemoResilienceScenario('recovered'));
+    ui.setControlPlane(zombieCp);
+    assert.equal(root.innerHTML, '', 'hygiene must render in topbar exception slot instead of Floor 3 banner');
+    assert.ok(pillRoot.innerHTML.includes(tDeck(lang, 'hygiene.pillShort')));
+    await pillRoot.click('hygiene-plan', { scope: 'fleet', cutoffHours: '24' });
+    assert.equal(ui.getState().phase, 'preview');
+    assert.equal(ui.getState().operation, 'hygiene');
+    ui.cancel();
+
+    // 5. Critical daemon_down STILL renders full-width outage bar and clears pillRoot (no duplication)
+    ui.setControlPlane(null);
+    ui.setStatus(status());
+    assert.match(root.innerHTML, /class="resilience-banner/);
+    assert.equal(pillRoot.innerHTML, '', 'daemon_down uses full bar only, never duplicates pill');
+    assert.equal(renderResilienceExceptionPillsHtml(status(), d), '');
+    ui.destroy();
+  }
 });

@@ -56,6 +56,10 @@
 
     <div class="topbar-center">
       <button type="button" class="triage-badge" id="triageBadge" onclick="openFleetAdvisorModal('health')" title="Индекс здоровья и План действий (Triage)">🟢 LIVE TELEMETRY</button>
+      <div class="topbar-exception-slot" id="topbarExceptionSlot">
+        <span id="topbarResiliencePillRoot" class="topbar-exception-mount"></span>
+        <button type="button" class="exception-pill is-crit" id="topbarBreakerTripPill" hidden onclick="openGuardrailsModal('guardrails')" title="Сработал лимит Circuit-Breaker — нажмите для проверки и сброса">🛡️ <span id="topbarBreakerTripLabel" data-i18n="guard.trippedShort">СТОП-КРАН</span></button>
+      </div>
       <div class="finops-pill-wrap" id="finopsPillWrap">
         <button type="button" class="triage-refresh-btn finops-pill-btn" id="btnFinopsPill" aria-expanded="false" aria-haspopup="true" onclick="toggleReservoirsPopover(event)" title="FinOps & Peak CTX">
           <span id="finopsPillText">—</span>
@@ -1725,7 +1729,9 @@
       const demo = IS_OFFLINE_DEMO;
       const demoOutage = demo && new URLSearchParams(location.search).get('track') === 'resilience';
       resilienceUi = ResilienceView.createResilienceController({
-        root: document.getElementById('resilienceRoot'), modalRoot: document.getElementById('resilienceModalRoot'),
+        root: document.getElementById('resilienceRoot'),
+        pillRoot: document.getElementById('topbarResiliencePillRoot'),
+        modalRoot: document.getElementById('resilienceModalRoot'),
         td, lang: () => deckLang, demo, demoOutage, isLive: () => !IS_OFFLINE_DEMO,
         onStatus: value => { startupUi?.recovery(value); updateStartupPresentation(); },
         onError: () => startupUi?.recoveryError(),
@@ -6254,12 +6260,24 @@
 
     function updateGuardrailsBadge() {
       const btn = document.getElementById('btnGuardrails');
-      if (!btn || !window.GUARDRAILS_STATE) return;
+      if (!window.GUARDRAILS_STATE) return;
       const br = window.GUARDRAILS_STATE.breaker || {};
       const tripped = br.status === 'tripped';
-      btn.classList.toggle('is-alert', tripped);
+      if (btn) btn.classList.toggle('is-alert', tripped);
+      const tripPill = document.getElementById('topbarBreakerTripPill');
+      if (tripPill) {
+        tripPill.hidden = !tripped;
+        if (tripped) {
+          const seats = Array.isArray(br.trippedSeats) ? br.trippedSeats : [];
+          const lbl = document.getElementById('topbarBreakerTripLabel');
+          const base = td('guard.trippedShort');
+          if (lbl) lbl.textContent = seats.length > 0 ? `${base} · ${seats.length}` : base;
+          const detail = seats[0]?.reason || seats[0]?.rule || '';
+          tripPill.title = detail ? `${td('guard.trippedTip')} (${detail})` : td('guard.trippedTip');
+        }
+      }
       const tools = document.getElementById('triageToolsMenu');
-      if (tools) tools.classList.toggle('has-alert', tripped);
+      if (tools) tools.classList.toggle('has-alert', tripped && !tripPill);
     }
 
     let activeGuardrailsTab = 'guardrails'; // 'guardrails' | 'evaluator'
@@ -9585,7 +9603,7 @@
 
     function setDeckLang(lang, skipRerender = false) {
       deckLang = lang === 'en' ? 'en' : 'ru';
-      resilienceUi?.render(); startupUi?.render(); updateStartupPresentation();
+      resilienceUi?.render(); startupUi?.render(); updateStartupPresentation(); updateGuardrailsBadge();
       document.documentElement.lang = deckLang;
       try { localStorage.setItem('rigcommander_lang', deckLang); } catch {}
 

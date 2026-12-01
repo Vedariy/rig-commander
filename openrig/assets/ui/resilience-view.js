@@ -31,6 +31,89 @@ function formatRelativeSnapshotAge(ageMs, lang) {
   return rtf.format(-minutes, 'minute');
 }
 
+function analyzeResilienceSignals(status, controlPlane = null) {
+  const providers = array(status?.providers);
+  const isDaemonDown = Boolean(
+    status && (status.report?.tier === 'daemon_down' || providers.some(p => p.report?.tier === 'daemon_down'))
+  );
+  const seenRigs = new Set();
+  const offlineRigs = [];
+  for (const p of providers) {
+    const rep = providerReport(status, p);
+    const caps = p.capabilities || {};
+    const rigReports = array(rep?.rigReports);
+    for (const r of rigReports) {
+      if (!r?.rigId || r.online === true || r.intentionallyStopped) continue;
+      if (seenRigs.has(r.rigId)) continue;
+      seenRigs.add(r.rigId);
+      offlineRigs.push({
+        providerId: p.id,
+        rigId: r.rigId,
+        recoverable: r.recoverable === true,
+        canRecoverUnit: Boolean(r.recoverable === true && caps.unitRecover === true && caps.planPreview === true),
+        canRecoverFleet: Boolean(caps.fleetRecover === true && caps.planPreview === true)
+      });
+    }
+    for (const rigId of array(rep?.offlineRigs)) {
+      if (!rigId || seenRigs.has(rigId)) continue;
+      seenRigs.add(rigId);
+      offlineRigs.push({
+        providerId: p.id,
+        rigId,
+        recoverable: true,
+        canRecoverUnit: Boolean(caps.unitRecover === true && caps.planPreview === true),
+        canRecoverFleet: Boolean(caps.fleetRecover === true && caps.planPreview === true)
+      });
+    }
+  }
+  const fallbackProviderId = providers[0]?.id || 'openrig';
+  for (const rigId of array(status?.report?.offlineRigs)) {
+    if (!rigId || seenRigs.has(rigId)) continue;
+    seenRigs.add(rigId);
+    offlineRigs.push({
+      providerId: fallbackProviderId,
+      rigId,
+      recoverable: true,
+      canRecoverUnit: false,
+      canRecoverFleet: false
+    });
+  }
+  const effectiveCp = controlPlane || status?.controlPlane || null;
+  const cpHealth = effectiveCp ? evaluateControlPlaneHealth(effectiveCp) : null;
+  const metrics = cpHealth?.metrics || {};
+  const hasHygieneIssue = Boolean(
+    cpHealth && !cpHealth.healthy &&
+    ((metrics.opgateOlderThan24h || 0) > 0 || (metrics.daemonLogBytes || 0) > 50 * 1024 * 1024)
+  );
+  return { isDaemonDown, offlineRigs, cpHealth, metrics, hasHygieneIssue };
+}
+
+export function renderResilienceExceptionPillsHtml(status, { td, busy = false, controlPlane = null } = {}) {
+  const { isDaemonDown, offlineRigs, metrics, hasHygieneIssue } = analyzeResilienceSignals(status, controlPlane);
+  if (isDaemonDown) return '';
+  const parts = [];
+  if (offlineRigs.length === 1) {
+    const rig = offlineRigs[0];
+    const title = td('resilience.rigDownTitle', { rig: rig.rigId });
+    const label = td('resilience.pillOfflineOne', { rig: rig.rigId });
+    const actionAttrs = rig.canRecoverUnit
+      ? `data-resilience-action="plan" ${targetAttrs({ providerId: rig.providerId, scope: 'rig', target: rig.rigId })}`
+      : `data-resilience-action="probe-open"`;
+    parts.push(`<button type="button" class="exception-pill is-warn" ${actionAttrs} title="${esc(title)}"${busy ? ' disabled' : ''}>⚠ ${esc(label)}</button>`);
+  } else if (offlineRigs.length > 1) {
+    const names = offlineRigs.map(r => r.rigId).join(', ');
+    const title = td('resilience.rigDownTitle', { rig: names });
+    const label = td('resilience.pillOfflineMany', { count: offlineRigs.length });
+    parts.push(`<button type="button" class="exception-pill is-warn" data-resilience-action="probe-open" title="${esc(title)}"${busy ? ' disabled' : ''}>⚠ ${esc(label)}</button>`);
+  }
+  if (hasHygieneIssue) {
+    const mb = ((Number(metrics.daemonLogBytes) || 0) / (1024 * 1024)).toFixed(1);
+    const tip = `${td('hygiene.bannerTitle')} · ${td('hygiene.staleLabel', { count: metrics.opgateOlderThan24h || 0 })} · ${td('hygiene.logLabel', { mb })}`;
+    parts.push(`<button type="button" class="exception-pill is-warn" data-resilience-action="hygiene-plan" data-scope="fleet" data-cutoff-hours="24" title="${esc(tip)}"${busy ? ' disabled' : ''}>🧹 ${esc(td('hygiene.pillShort'))}</button>`);
+  }
+  return parts.join('');
+}
+
 export function renderCrashCartBannerHtml(status, { td, lang = 'en', demo = false, busy = false, collapsed = false, controlPlane = null } = {}) {
   const hasOutage = Boolean(status && (status.report?.tier === 'daemon_down' || array(status.report?.offlineRigs).length ||
     array(status.providers).some(p => p.report?.tier === 'daemon_down' || array(p.report?.offlineRigs).length)));
@@ -111,8 +194,16 @@ export function renderResilienceModalHtml(state, { td, demo = false, now = Date.
     return `<div class="resilience-backdrop"><section class="resilience-modal" role="dialog" aria-modal="true" aria-labelledby="resilienceModalTitle" tabindex="-1"><header><h2 id="resilienceModalTitle">${esc(td('startup.probeTitle'))}</h2>${button('cancel', td('resilience.cancelBtn'))}</header>
       ${state.probeBusy ? `<p role="status">${esc(td('startup.checking'))}</p>` : ''}
       ${state.probeError ? `<p role="alert">${esc(td('startup.probeUnknown'))}</p>` : ''}
-      <p>${esc(td('startup.metadataOnly'))}</p>${!providers.length ? `<p>${esc(td('startup.probeEmpty'))}</p>` : providers.map(p => `<section><b>${esc(p.id)}</b><ul>${array(providerReport(state.probeStatus, p)?.rigReports).map(r => `<li><b>${esc(r.rigId)}</b> · ${esc(r.intentionallyStopped ? td('startup.intentionallyStopped') : r.online === true ? td('startup.state.ok') : td('startup.state.unknown'))} · ${esc(td('resilience.' + ({fresh:'snapFresh',aging:'snapAging',stale:'snapStale'}[r.snapshot?.freshness] || 'snapMissing')))}
-        ${r.recoverable === true && !r.intentionallyStopped && p.capabilities?.unitRecover && p.capabilities?.planPreview ? button('plan',td('resilience.wakeupBtn',{rig:r.rigId}),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}</li>`).join('')}</ul></section>`).join('')}
+      <p>${esc(td('startup.metadataOnly'))}</p>${!providers.length ? `<p>${esc(td('startup.probeEmpty'))}</p>` : providers.map(p => {
+        const rep = providerReport(state.probeStatus, p);
+        const hasOffline = array(rep?.offlineRigs).length > 0 || array(rep?.rigReports).some(r => r.recoverable === true && !r.intentionallyStopped);
+        const fleetBtn = hasOffline && p.capabilities?.fleetRecover && p.capabilities?.planPreview
+          ? ` ${button('plan', td('resilience.resurrectFleetBtn'), targetAttrs({ providerId: p.id, scope: 'fleet', target: null }))}`
+          : '';
+        return `<section><b>${esc(p.id)}</b>${fleetBtn}<ul>${array(rep?.rigReports).map(r => `<li><b>${esc(r.rigId)}</b> · ${esc(r.intentionallyStopped ? td('startup.intentionallyStopped') : r.online === true ? td('startup.state.ok') : td('startup.state.unknown'))} · ${esc(td('resilience.' + ({fresh:'snapFresh',aging:'snapAging',stale:'snapStale'}[r.snapshot?.freshness] || 'snapMissing')))}
+        ${r.recoverable === true && !r.intentionallyStopped && p.capabilities?.unitRecover && p.capabilities?.planPreview ? button('plan',td('resilience.wakeupBtn',{rig:r.rigId}),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}
+        ${r.recoverable === true && !r.intentionallyStopped ? button('dismiss',td('resilience.dismissBtn'),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}</li>`).join('')}</ul></section>`;
+      }).join('')}
       ${button('probe-refresh', td('triage.refresh'))}<p>${esc(td('startup.continuityUnknown'))}</p></section></div>`;
   }
   const confirming = state.phase === 'preview';
@@ -172,7 +263,7 @@ export function renderResilienceModalHtml(state, { td, demo = false, now = Date.
 }
 
 /** Explicit event adapter. No polling, automatic recovery, or offline network access. */
-export function createResilienceController({ root, modalRoot, td, lang = () => 'en', isLive = () => false, demo = false,
+export function createResilienceController({ root, pillRoot = null, modalRoot, td, lang = () => 'en', isLive = () => false, demo = false,
   demoOutage = true,
   getJson, postJson, copyCommand = () => Promise.reject(new Error('Clipboard unavailable')),
   guard = new ActionFlightGuard(), pendingStorage = null, now = Date.now, onStatus = () => {}, onError = () => {} } = {}) {
@@ -212,8 +303,15 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
   const cpRevision = cp => cp ? JSON.stringify([cp?.queue?.opgateOlderThan24h, cp?.files?.daemonLog?.bytes, cp?.files?.sqliteDb?.bytes]) : '';
   function render() {
     if (destroyed) return;
-    root.innerHTML = renderCrashCartBannerHtml(status, deps());
-    modalRoot.innerHTML = renderResilienceModalHtml(state, deps());
+    const d = deps();
+    if (pillRoot) {
+      const { isDaemonDown } = analyzeResilienceSignals(status, controlPlane);
+      root.innerHTML = isDaemonDown ? renderCrashCartBannerHtml(status, d) : '';
+      pillRoot.innerHTML = isDaemonDown ? '' : renderResilienceExceptionPillsHtml(status, d);
+    } else {
+      root.innerHTML = renderCrashCartBannerHtml(status, d);
+    }
+    modalRoot.innerHTML = renderResilienceModalHtml(state, d);
     modalRoot.hidden = state.phase === 'closed';
   }
   function cancel() {
@@ -417,6 +515,12 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
       return;
     }
     focusReturn = el;
+    if (action === 'probe-open') {
+      state = { phase: 'probe', probeStatus: status, probeBusy: false };
+      render();
+      modalRoot.querySelector?.('[role="dialog"]')?.focus();
+      return;
+    }
     if (action === 'plan') { await preview(request); modalRoot.querySelector?.('[role="dialog"]')?.focus(); }
     if (action === 'confirm') {
       if (!demo && el.dataset.planHash !== state.planResponse?.planHash) return cancel();
@@ -452,10 +556,10 @@ export function createResilienceController({ root, modalRoot, td, lang = () => '
       else if (!event.shiftKey && (active === last || !controls.includes(active))) { event.preventDefault(); first.focus(); }
     }
   }
-  root.addEventListener('click', click); modalRoot.addEventListener('click', click); modalRoot.addEventListener('keydown', keydown);
+  root.addEventListener('click', click); pillRoot?.addEventListener('click', click); modalRoot.addEventListener('click', click); modalRoot.addEventListener('keydown', keydown);
   return { refresh, render, cancel, setStatus, setControlPlane,
     async openProbe() { focusReturn = modalRoot.ownerDocument?.activeElement; state = { phase: 'probe', probeStatus: status, probeBusy: true }; render(); modalRoot.querySelector?.('[role="dialog"]')?.focus(); await refresh(); },
     openSeatPlan: seatId => preview({ providerId: 'openrig', scope: 'seat', target: seatId }),
     openHygienePlan: () => hygienePreview({ providerId: 'openrig', scope: 'fleet', cutoffHours: 24 }), getState: () => state,
-    destroy() { destroyed = true; epoch++; root.removeEventListener('click', click); modalRoot.removeEventListener('click', click); modalRoot.removeEventListener('keydown', keydown); } };
+    destroy() { destroyed = true; epoch++; root.removeEventListener('click', click); pillRoot?.removeEventListener('click', click); modalRoot.removeEventListener('click', click); modalRoot.removeEventListener('keydown', keydown); } };
 }

@@ -9855,6 +9855,76 @@ body.fleet-no-edges #nodesLayer .node-meta-row:empty {
 
 
 
+/* Dark Cockpit Slice 3: Unified Exception Slot (rig_down, hygiene, Circuit-Breaker TRIPPED) */
+.topbar-exception-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.topbar-exception-slot:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.topbar-exception-mount {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.topbar-exception-mount:empty {
+  display: none;
+}
+.exception-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.exception-pill[hidden] {
+  display: none !important;
+}
+.exception-pill.is-warn {
+  border: 1px solid rgba(245, 158, 11, 0.56);
+  background: rgba(69, 26, 3, 0.58);
+  color: #fde68a;
+}
+.exception-pill.is-warn:hover:not(:disabled),
+.exception-pill.is-warn:focus-visible {
+  border-color: rgba(251, 191, 36, 0.85);
+  background: rgba(120, 53, 15, 0.72);
+  color: #fffbeb;
+}
+.exception-pill.is-crit {
+  border: 1px solid rgba(251, 113, 133, 0.72);
+  background: rgba(136, 19, 55, 0.62);
+  color: #fecdd3;
+}
+.exception-pill.is-crit:hover:not(:disabled),
+.exception-pill.is-crit:focus-visible {
+  border-color: rgba(255, 0, 85, 0.92);
+  background: rgba(159, 18, 57, 0.82);
+  color: #fff1f2;
+}
+.exception-pill:focus-visible {
+  outline: 2px solid #83c8eb;
+  outline-offset: 1px;
+}
+@media (max-width: 768px) {
+  .exception-pill {
+    min-height: 28px;
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+}
+
 /* Dark Cockpit Slice 2: Interactive Connection Pill + Anchored Overlay Popover (zero vertical layout shift) */
 button.live-conn-pill {
   display: inline-flex;
@@ -9940,12 +10010,11 @@ button.live-conn-pill[data-tone="offline"] .live-conn-dot {
   box-shadow: 0 20px 48px rgba(2, 6, 23, 0.78);
   backdrop-filter: blur(10px);
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateX(0);
   transform-origin: top left;
   visibility: visible;
   pointer-events: auto;
   transition:
-    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.24s ease,
@@ -9958,12 +10027,11 @@ button.live-conn-pill[data-tone="offline"] .live-conn-dot {
 .startup-banner.startup-popover[hidden],
 .startup-banner.startup-popover[data-popover-open="false"] {
   display: block !important;
-  opacity: 0;
-  transform: translateY(-10px) scale(0.97);
+  opacity: 1;
+  transform: translateX(calc(-100% - 24px));
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity 3s cubic-bezier(0.22, 1, 0.36, 1),
     transform 3s cubic-bezier(0.22, 1, 0.36, 1),
     max-height 3s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.24s ease,
