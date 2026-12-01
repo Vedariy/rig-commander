@@ -426,7 +426,7 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
     assert.match(html, /data-key="2 Enter"[^>]*data-confirm-always="true"/);
   }
 
-  // 3. Test 2-step confirmation guard in VM: 1st click arms for 4s (0 dispatches), 2nd click dispatches Option 2
+  // 3. Test 2-step confirmation guard in VM: 1st click arms for 5s (0 dispatches), 2nd click dispatches Option 2
   const script = indexHtml.match(/<script>([\s\S]*?)<\/script>/)[1];
   const sent = [];
   const timers = [];
@@ -441,6 +441,8 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
     requestAnimationFrame() {},
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout() {},
+    Date: class extends Date { static now() { return 10000; } },
+    MutationObserver: class { observe() {} disconnect() {} },
     CONTEXT_WARN_PCT: 65,
     CONTEXT_CRIT_PCT: 75,
     tDeck
@@ -458,7 +460,10 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
     ['data-confirm-label', '⚠️ Confirm Always?']
   ]);
   const cls = new Set();
+  const chip = { hidden: true, textContent: '' };
   const alwaysBtn = {
+    isConnected: true, closest: () => null, getClientRects: () => [{}],
+    querySelector: () => chip,
     disabled: false,
     innerHTML: '🔹 Always in repo...',
     textContent: '🔹 Always in repo...',
@@ -472,8 +477,10 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
   assert.equal(sent.length, 0, 'First click on Always must NOT dispatch Option 2');
   assert.equal(attrs.get('data-confirm-armed'), 'true');
   assert.equal(cls.has('is-confirm-armed'), true);
-  assert.equal(alwaysBtn.textContent, '⚠️ Confirm Always?');
-  assert.equal(timers.at(-1).ms, 4000);
+  assert.equal(chip.hidden, false);
+  assert.equal(chip.textContent, tDeck('ru', 'insp.hitlConfirmWindow', { n: 5 }));
+  assert.equal(alwaysBtn.textContent, '🔹 Always in repo...');
+  assert.equal(timers.at(-1).ms, 1000);
 
   // Second click while armed dispatches Option 2 and disarms
   vm.runInContext('triggerPromptOption(__btn)', sandbox);

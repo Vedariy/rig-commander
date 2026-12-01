@@ -313,7 +313,8 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       ? ` data-confirm-always="true" data-confirm-label="${escapeHtml(td('insp.hitlConfirmAlways') + ' ' + opt.fullText)}"`
       : '';
     const icon = opt.isCancel ? '✕' : (isPrimarySlot ? '✓' : '▸');
-    const labelHtml = `${icon} <b>${escapeHtml(opt.badge)}.</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>`;
+    const countdown = isAlways ? '<span class="hitl-confirm-countdown" hidden></span>' : '';
+    const labelHtml = `${countdown}${icon} <b>${escapeHtml(opt.badge)}.</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>`;
     const btnTitle = isAlways ? `${opt.fullText} — ${td('insp.hitlAlwaysScopeNote')}` : opt.fullText;
     return `<button type="button" class="${cls}" title="${escapeHtml(btnTitle)}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(opt.keyStroke)}" data-status="${escapeHtml(statusElId)}"${confirmAttrs}${lockAttrs} onclick="triggerPromptOption(this)">${labelHtml}</button>`;
   };

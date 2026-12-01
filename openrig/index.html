@@ -3098,43 +3098,95 @@
     const lastScreenBySeat = {};
 
     function disarmAlwaysConfirmBtn(btn) {
-      if (!btn) return;
-      if (btn._confirmTimer) {
-        clearTimeout(btn._confirmTimer);
-        btn._confirmTimer = null;
-      }
+      const state = btn?._promptConfirmation;
+      if (!state) return;
+      clearTimeout(state.timer);
+      state.observer.disconnect();
+      delete btn._promptConfirmation;
       btn.removeAttribute('data-confirm-armed');
-      btn.classList?.remove('is-confirm-armed');
-      if (btn._origInnerHtml !== undefined) {
-        btn.innerHTML = btn._origInnerHtml;
-        delete btn._origInnerHtml;
-      }
+      btn.classList.remove('is-confirm-armed');
+      btn.setAttribute('title', state.title);
+      state.chip.hidden = true;
+      state.chip.textContent = '';
     }
 
-    function armAlwaysConfirmBtn(btn, durationMs = 4000) {
-      if (!btn) return;
-      if (btn._confirmTimer) clearTimeout(btn._confirmTimer);
-      if (btn._origInnerHtml === undefined) btn._origInnerHtml = btn.innerHTML;
+    function promptOptionAvailable(btn) {
+      return btn.isConnected && !btn.disabled && btn.getClientRects().length > 0
+        && !btn.closest('[hidden], [inert], details:not([open]), .modal-overlay:not(.open)');
+    }
+
+    function matchesArmedOption(btn, state) {
+      return btn.getAttribute('data-confirm-always') === 'true'
+        && btn.getAttribute('data-key') === state.key
+        && btn.getAttribute('data-seat') === state.seat
+        && btn.getAttribute('data-confirm-label') === state.label;
+    }
+
+    function armAlwaysConfirmBtn(btn) {
+      if (btn._promptConfirmation) return;
+      const state = {
+        deadline: Date.now() + 5000,
+        key: btn.getAttribute('data-key'),
+        seat: btn.getAttribute('data-seat'),
+        label: btn.getAttribute('data-confirm-label'),
+        title: btn.getAttribute('title'),
+        chip: btn.querySelector('.hitl-confirm-countdown'),
+        observer: new MutationObserver(() => {
+          if (btn._promptConfirmation === state && (!promptOptionAvailable(btn) || !matchesArmedOption(btn, state))) {
+            disarmAlwaysConfirmBtn(btn);
+          }
+        })
+      };
+      btn._promptConfirmation = state;
       btn.setAttribute('data-confirm-armed', 'true');
-      btn.classList?.add('is-confirm-armed');
-      const confirmLabel = btn.getAttribute('data-confirm-label') || td('insp.hitlConfirmAlways');
-      btn.textContent = confirmLabel;
-      btn._confirmTimer = setTimeout(() => disarmAlwaysConfirmBtn(btn), durationMs);
+      btn.classList.add('is-confirm-armed');
+      state.chip.hidden = false;
+      // Watch only this control and its ancestry, and only until it expires or is confirmed.
+      for (let el = btn; el; el = el.parentElement) {
+        state.observer.observe(el, { childList: true, attributes: true,
+          attributeFilter: ['class', 'style', 'hidden', 'inert', 'open', 'disabled', 'data-key', 'data-seat', 'data-confirm-always', 'data-confirm-label'] });
+      }
+      function updateCountdown() {
+        if (btn._promptConfirmation !== state) return;
+        const remaining = state.deadline - Date.now();
+        if (remaining <= 0 || !promptOptionAvailable(btn)) {
+          disarmAlwaysConfirmBtn(btn);
+          return;
+        }
+        const seconds = Math.ceil(remaining / 1000);
+        const text = td('insp.hitlConfirmWindow', { n: seconds });
+        state.chip.textContent = text;
+        btn.setAttribute('title', text + ' — ' + state.label);
+        state.timer = setTimeout(updateCountdown, remaining - (seconds - 1) * 1000);
+      }
+      updateCountdown();
     }
 
     function triggerPromptOption(btn) {
-      if (!btn || btn.disabled) return;
+      if (!btn || !promptOptionAvailable(btn)) {
+        disarmAlwaysConfirmBtn(btn);
+        return;
+      }
       const seat = btn.getAttribute('data-seat');
       const key = btn.getAttribute('data-key');
       const statusElId = btn.getAttribute('data-status') || 'cmdSendStatus';
       if (!seat || !key) return;
-      if (btn.getAttribute('data-confirm-always') === 'true' && btn.getAttribute('data-confirm-armed') !== 'true') {
-        armAlwaysConfirmBtn(btn, 4000);
+      const armed = btn._promptConfirmation;
+      if (armed && !matchesArmedOption(btn, armed)) {
+        disarmAlwaysConfirmBtn(btn);
         return;
       }
-      disarmAlwaysConfirmBtn(btn);
+      if (btn.getAttribute('data-confirm-always') === 'true') {
+        if (!armed || Date.now() >= armed.deadline) {
+          disarmAlwaysConfirmBtn(btn);
+          armAlwaysConfirmBtn(btn);
+          return;
+        }
+        disarmAlwaysConfirmBtn(btn);
+      }
       sendTerminalKey(seat, key, statusElId, 'answer_prompt_option', btn);
     }
+
 
     function getControlLockAttrs(scopeKey, fingerprint = '') {
       const guard = typeof getDeckActionGuard === 'function' ? getDeckActionGuard() : null;
@@ -5161,10 +5213,11 @@
       const mount = document.getElementById('modalTerminalCtrlMount');
       if (!mount) return;
       const modalAgent = AGENTS.find(a => a.id === seatId) || { id: seatId, harness: '', shortName: shortSeat(seatId) };
+      const optionsHtml = renderInteractivePromptOptionsHtml(seatId, lastScreenBySeat[seatId] || '', 'modalCmdStatus');
       mount.innerHTML = `
         <div class="terminal-ctrl-bar" style="margin-top:0; background:transparent; border:none; padding:0;">
           <div id="modalEvalRiskBar">${renderModalEvalRiskBarHtml(seatId, lastScreenBySeat[seatId] || '')}</div>
-          <div id="modalPromptOptionsBar">${renderInteractivePromptOptionsHtml(seatId, lastScreenBySeat[seatId] || '', 'modalCmdStatus')}</div>
+          <div id="modalPromptOptionsBar" data-cache-key="${escapeHtml(optionsHtml)}">${optionsHtml}</div>
           <div class="ctrl-quick-keys" id="modalQuickKeysBar">
             ${renderHarnessQuickKeys(modalAgent, 'modalCmdStatus')}
           </div>
@@ -5210,7 +5263,9 @@
 
     function closeTerminalModal() {
       modalSeatId = null;
-      document.getElementById('terminalModal').classList.remove('open');
+      const modal = document.getElementById('terminalModal');
+      modal.querySelectorAll('[data-confirm-armed]').forEach(disarmAlwaysConfirmBtn);
+      modal.classList.remove('open');
       syncTmuxStream();
     }
 
@@ -5220,7 +5275,13 @@
         const modalRiskBar = document.getElementById('modalEvalRiskBar');
         if (modalRiskBar) modalRiskBar.innerHTML = renderModalEvalRiskBarHtml(seatId, text);
         const modalOpts = document.getElementById('modalPromptOptionsBar');
-        if (modalOpts) modalOpts.innerHTML = renderInteractivePromptOptionsHtml(seatId, text, 'modalCmdStatus');
+        if (modalOpts) {
+          const html = renderInteractivePromptOptionsHtml(seatId, text, 'modalCmdStatus');
+          if (modalOpts.getAttribute('data-cache-key') !== html) {
+            modalOpts.innerHTML = html;
+            modalOpts.setAttribute('data-cache-key', html);
+          }
+        }
         const modalQuick = document.getElementById('modalQuickKeysBar');
         const modalAgent = AGENTS.find(a => a.id === seatId);
         if (modalQuick && modalAgent) modalQuick.innerHTML = renderHarnessQuickKeys(modalAgent, 'modalCmdStatus');
@@ -9484,6 +9545,7 @@
       renderTopology();
       renderSwimlanes();
       renderInspectorAndScorecards(true);
+      if (IS_LIVE && modalSeatId) updateModalScreen(modalSeatId, lastScreenBySeat[modalSeatId] || '');
       const adv = document.getElementById('fleetAdvisorModal');
       if (adv && adv.classList.contains('open')) renderFleetAdvisorModal();
       const grd = document.getElementById('guardrailsModal');

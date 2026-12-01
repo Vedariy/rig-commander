@@ -70,32 +70,110 @@ test('working heart actually runs the existing pulse keyframes, with reduced mot
   assert.ok(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.heart-anim\s*\{\s*animation:\s*none;/.test(css));
 });
 
-test('native dispatch keeps 2 and 3 independently gated, timeout restores labels and 4 cancels directly (isolated VM)', async () => {
-  const index = await readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
-  const code = index.slice(index.indexOf('    function disarmAlwaysConfirmBtn('), index.indexOf('    function getControlLockAttrs('));
-  const sent = [];
-  const timers = [];
-  const sandbox = { setTimeout: fn => (timers.push(fn), timers.length), clearTimeout() {}, sendTerminalKey: (...args) => sent.push(args) };
-  vm.createContext(sandbox);
-  vm.runInContext(code, sandbox);
-  const html = renderInteractivePromptOptionsHtml({ td: key => tDeck('en', key), escapeHtml, getControlLockAttrs: () => '' }, 'qa@fixture', screen);
+function confirmationFixture(lang = 'en') {
+  const sent = [], timers = new Map(), observers = new Set();
+  let now = 10000, nextTimer = 0;
+  const td = (key, values) => tDeck(lang, key, values);
+  class MutationObserver {
+    constructor(callback) { this.callback = callback; }
+    observe() { observers.add(this); }
+    disconnect() { observers.delete(this); }
+  }
+  const sandbox = {
+    td, MutationObserver, Date: { now: () => now },
+    setTimeout(fn, delay) { timers.set(++nextTimer, { fn, at: now + delay }); return nextTimer; },
+    clearTimeout(id) { timers.delete(id); },
+    sendTerminalKey(seat, key, status, action) { sent.push([seat, key, status, action]); }
+  };
+  vm.runInNewContext(handlerCode, sandbox);
+  const html = renderInteractivePromptOptionsHtml({ td, escapeHtml, getControlLockAttrs: () => '' }, 'qa@fixture', screen);
   const buttons = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, body]) => {
     const data = new Map([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&')]));
-    return { innerHTML: body, disabled: false, getAttribute: k => data.get(k), setAttribute: (k, v) => data.set(k, v), removeAttribute: k => data.delete(k), classList: { add() {}, remove() {} } };
+    const chip = { textContent: '', hidden: true };
+    return { innerHTML: body, isConnected: true, disabled: false, chip,
+      parentElement: {}, classList: { add() {}, remove() {} },
+      getAttribute: k => data.get(k) ?? null, setAttribute: (k, v) => data.set(k, v), removeAttribute: k => data.delete(k),
+      querySelector: () => chip, getClientRects() { return this.closed ? [] : [{}]; },
+      closest() { return this.closed ? {} : null; }
+    };
   });
-  for (const i of [1, 2]) {
-    const before = sent.length;
-    sandbox.triggerPromptOption(buttons[i]);
-    assert.equal(sent.length, before);
-    assert.equal(buttons[i].textContent, tDeck('en', 'insp.hitlConfirmAlways') + ' ' + labels[i]);
-    timers.at(-1)();
-    assert.ok(buttons[i].innerHTML.includes(escapeHtml(labels[i])));
-    sandbox.triggerPromptOption(buttons[i]);
-    assert.equal(sent.length, before);
-    sandbox.triggerPromptOption(buttons[i]);
-    assert.equal(sent.at(-1)[1], `${i + 1} Enter`);
+  const advance = (ms, deliver = true) => {
+    const end = now + ms;
+    if (deliver) {
+      while (timers.size) {
+        const [id, task] = [...timers].sort((a,b) => a[1].at-b[1].at)[0];
+        if (task.at > end) break;
+        now = Math.max(now, task.at);
+        timers.delete(id);
+        task.fn();
+      }
+    }
+    now = end;
+  };
+  return { buttons, sent, timers, observers, advance, click: btn => sandbox.triggerPromptOption(btn),
+    arm: btn => sandbox.armAlwaysConfirmBtn(btn), mutate: () => [...observers].forEach(o=>o.callback()) };
+}
+const index = await readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
+const handlerCode = index.slice(index.indexOf('    function disarmAlwaysConfirmBtn('), index.indexOf('    function getControlLockAttrs('));
+
+for (const lang of ['en', 'ru']) {
+  test(lang + ' confirmation shows five deadline-based ticks, then restores the native option', () => {
+    const f = confirmationFixture(lang), btn = f.buttons[1], original = btn.innerHTML, title = btn.getAttribute('title');
+    f.click(btn);
+    for (let seconds = 5; seconds > 0; seconds--) {
+      assert.equal(btn.chip.hidden, false);
+      assert.equal(btn.chip.textContent, tDeck(lang, 'insp.hitlConfirmWindow', { n: seconds }));
+      assert.ok(btn.getAttribute('title').includes(labels[1]));
+      assert.equal(btn.innerHTML, original);
+      assert.equal(f.timers.size, 1);
+      f.arm(btn); // A refresh cannot extend an existing window.
+      f.advance(1000);
+    }
+    assert.equal(btn.chip.hidden, true);
+    assert.equal(btn.getAttribute('title'), title);
+    assert.equal(btn.getAttribute('data-confirm-armed'), null);
+    assert.equal(f.timers.size + f.observers.size + f.sent.length, 0);
+    f.click(btn); assert.equal(f.sent.length, 0);
+  });
+}
+test('immediate and last-millisecond confirmation, exact expiry and throttled late clicks', () => {
+  for (const elapsed of [0, 4999, 5000, 7900]) {
+    const f = confirmationFixture(), btn = f.buttons[2];
+    f.click(btn); assert.equal(f.sent.length, 0);
+    f.advance(elapsed, false);
+    f.click(btn);
+    if (elapsed < 5000) {
+      assert.deepEqual(f.sent, [['qa@fixture','3 Enter','cmdSendStatus','answer_prompt_option']]);
+      assert.equal(f.timers.size + f.observers.size, 0);
+      f.click(btn); assert.equal(f.sent.length, 1);
+    } else {
+      assert.equal(f.sent.length, 0);
+      assert.match(btn.chip.textContent, /5/);
+      assert.equal(f.timers.size, 1);
+      f.advance(5000);
+      assert.equal(f.sent.length + f.timers.size + f.observers.size, 0);
+    }
   }
-  sandbox.triggerPromptOption(buttons[3]);
-  assert.equal(sent.at(-1)[1], '4 Enter');
-  assert.equal(sent.length, 3);
 });
+test('late tick uses the remaining time; broad options arm independently; once and cancel send immediately', () => {
+  const f = confirmationFixture(), [once, conversation, persisted, cancel] = f.buttons;
+  f.click(once); f.click(conversation); f.advance(2400, false); f.advance(0);
+  assert.match(conversation.chip.textContent, /3/);
+  f.click(persisted); assert.match(persisted.chip.textContent, /5/); assert.equal(f.timers.size, 2);
+  f.click(conversation); assert.equal(f.timers.size, 1);
+  f.click(persisted); f.click(cancel);
+  assert.deepEqual(f.sent.map(s=>s[1]), ['1 Enter','2 Enter','3 Enter','4 Enter']);
+  assert.equal(f.timers.size + f.observers.size, 0);
+});
+test('removed, hidden or stale options lose their timers without sending', () => {
+  for (const change of [b=>{b.isConnected=false;}, b=>{b.closed=true;}, b=>{b.disabled=true;}, b=>b.setAttribute('data-key','4 Enter')]) {
+    const f=confirmationFixture(), btn=f.buttons[1];
+    f.click(btn); change(btn); f.mutate();
+    assert.equal(btn.getAttribute('data-confirm-armed'), null);
+    assert.equal(f.timers.size + f.observers.size + f.sent.length, 0);
+  }
+  const f=confirmationFixture(), btn=f.buttons[1];
+  f.click(btn); btn.isConnected=false; f.click(btn);
+  assert.equal(f.sent.length + f.timers.size, 0);
+});
+

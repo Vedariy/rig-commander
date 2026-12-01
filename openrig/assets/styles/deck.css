@@ -8290,6 +8290,14 @@ body.fleet-no-edges #nodesLayer .node-meta-row:empty {
 .ctrl-prompt-options .hitl-option-list > .key-pill::before {
   content: none;
 }
+.hitl-confirm-countdown:not([hidden]) {
+  display: inline-block;
+  margin-inline-end: 0.6em;
+  color: #fde68a;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .hitl-option-label {
   white-space: normal;
   overflow-wrap: anywhere;
