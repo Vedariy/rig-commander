@@ -2395,11 +2395,12 @@
       for (const a of rigAgents) {
         if (a.state === 'urgent') {
           items.push({
-            prio: 0, category: 'blocker', seatId: a.id, actionKind: 'tmux',
+            prio: 0, kind: 'hitl', category: 'blocker', seatId: a.id, actionKind: 'tmux',
+            needsInputReason: a.needsInputReason || '',
             action: { id: 'open_live_terminal', transport: 'modal_terminal', seatId: a.id, payload: '', label: td('radar.waitingHumanBtn'), title: td('radar.waitingHumanBtn'), tone: 'urgent' },
             color: '#ff0055', from: getNodeDisplayTitle(a), to: td('radar.toHuman'),
             slice: 'terminal gate', state: td('radar.waitingHumanState'),
-            summary: td('radar.waitingHumanDesc', { reason: a.needsInputReason ? `: ${escapeHtml(a.needsInputReason)}` : '' })
+            summary: td('radar.waitingHumanDesc', { reason: a.needsInputReason ? `: ${a.needsInputReason}` : '' })
           });
         }
       }
@@ -2416,6 +2417,7 @@
             : { id: 'compact_context', transport: 'tmux_raw', seatId: a.id, payload: '/compact', label: td('radar.compactBtn'), title: `/compact → ${a.id}`, tone: 'warn' };
           items.push({
             prio: isCrit ? 0.8 : 2.1,
+            kind: 'ctx',
             category: isCrit ? 'blocker' : 'task',
             seatId: a.id,
             actionKind: isPi ? 'restart' : 'compact',
@@ -2434,14 +2436,14 @@
         if (isParked || a.shellExited) {
           const isShell = Boolean(a.shellExited);
           items.push({
-            prio: 1.1, category: 'blocker', seatId: a.id, actionKind: isShell ? 'restart' : 'focus',
+            prio: 1.1, kind: isShell ? 'shell' : 'parked', category: 'blocker', seatId: a.id, actionKind: isShell ? 'restart' : 'focus',
             action: isShell
               ? { id: 'copy_restart_shell', transport: 'resilience_modal', seatId: a.id, payload: '', label: td('triage.restartShell'), title: td('resilience.previewTitle'), tone: 'warn' }
               : { id: 'wake_parked_seat', transport: 'tmux_key', seatId: a.id, payload: 'Enter', label: td('radar.wakeBtn'), title: td('radar.wakeBtn'), tone: 'warn' },
             color: '#f59e0b', from: getNodeDisplayTitle(a), to: isShell ? '⚠️ SHELL' : '⏸️ HOLD / PARK',
             slice: isShell ? 'agent process exited' : 'parked: no live wake',
             state: isShell ? td('radar.shellExitedState') : td('radar.parkedState'),
-            summary: escapeHtml(isShell ? `${td('radar.shellExitedDesc')}${a.parkedReason ? ' ' + a.parkedReason : ''}` : (a.parkedReason || a.details || td('triage.parkedDesc')))
+            summary: isShell ? `${td('radar.shellCompactDesc')}${a.parkedReason ? ' ' + a.parkedReason : ''}` : (a.parkedReason || a.details || td('triage.parkedDesc'))
           });
         }
       }
@@ -2476,7 +2478,7 @@
           from: shortSeat(src), to: shortSeat(dst),
           slice: sliceTag,
           state: `${isSystemNoise ? td('radar.systemSig') : (inProg ? td('radar.inProgress') : td('radar.pending'))}${age ? ` • ${age}` : ''}`,
-          summary: escapeHtml(q.summary || '')
+          summary: String(q.summary || '')
         });
       }
 
@@ -2537,161 +2539,38 @@
         currentSliceFilter === 'all' || (q.slice && q.slice.toLowerCase().includes(currentSliceFilter)) || q.prio < 1.2
       );
 
-      const blockersCount = sliceFiltered.filter(q => q.category === 'blocker').length;
-      const tasksCount = sliceFiltered.filter(q => q.category === 'task').length;
+      const isFlatNoEdges = Boolean(document.body?.classList?.contains('fleet-no-edges') || (Array.isArray(EDGES) && EDGES.length === 0));
+      const rendered = typeof RadarView !== 'undefined' && typeof RadarView.renderWaitRadarListHtml === 'function'
+        ? RadarView.renderWaitRadarListHtml(sliceFiltered, {
+            filter: currentRadarFilter,
+            td,
+            lang: deckLang,
+            selectedAgentId,
+            expandedRadarGroups,
+            expandedRadarDescs,
+            isFlatNoEdges,
+            renderActionBtn: renderOntologyActionBtn,
+            agents: AGENTS
+          })
+        : {
+            html: '',
+            counts: { all: sliceFiltered.length, blockers: 0, tasks: 0, system: 0 },
+            badgeText: `${sliceFiltered.length} ${td('radar.inLoop')}`
+          };
 
       const tabAll = document.querySelector('#radarFilterBar [data-radar-tab="all"]');
       const tabBlk = document.querySelector('#radarFilterBar [data-radar-tab="blockers"]');
       const tabTsk = document.querySelector('#radarFilterBar [data-radar-tab="tasks"]');
-      if (tabAll) tabAll.textContent = `${td('radar.all')} (${sliceFiltered.length})`;
-      if (tabBlk) tabBlk.textContent = `${td('radar.blockers')} (${blockersCount})`;
-      if (tabTsk) tabTsk.textContent = `${td('radar.tasks')} (${tasksCount})`;
-
-      const activeItems = sliceFiltered.filter(q => {
-        if (currentRadarFilter === 'blockers') return q.category === 'blocker';
-        if (currentRadarFilter === 'tasks') return q.category === 'task';
-        return true;
-      });
-
-      // Group repeated homogeneous entries (e.g. multiple undelivered-wake) to cut noise while keeping 100% access
-      const groups = [];
-      const groupByKey = new Map();
-      for (const w of activeItems) {
-        const sumPrefix = String(w.summary || '').replace(/\s+/g, ' ').slice(0, 38);
-        const key = `${w.from}|${w.to}|${w.state}|${sumPrefix}`;
-        let g = groupByKey.get(key);
-        if (!g) {
-          g = { key, items: [w], lead: w };
-          groupByKey.set(key, g);
-          groups.push(g);
-        } else {
-          g.items.push(w);
-        }
-      }
+      if (tabAll) tabAll.textContent = `${td('radar.all')} (${rendered.counts.all})`;
+      if (tabBlk) tabBlk.textContent = `${td('radar.blockers')} (${rendered.counts.blockers})`;
+      if (tabTsk) tabTsk.textContent = `${td('radar.tasks')} (${rendered.counts.tasks})`;
 
       const countBadge = document.getElementById('waitCountBadge');
-      if (countBadge) {
-        countBadge.textContent = groups.length < activeItems.length
-          ? `${groups.length} ${td('radar.groups')} (${activeItems.length})`
-          : `${activeItems.length} ${td('radar.inLoop')}`;
-      }
+      if (countBadge) countBadge.textContent = rendered.badgeText;
 
-      const isFlatNoEdges = Boolean(document.body?.classList?.contains('fleet-no-edges') || (Array.isArray(EDGES) && EDGES.length === 0));
-      let foldedHealthyCount = 0;
-      const nextWaitHtml = activeItems.length === 0
-        ? `<div class="wait-card" style="--wait-color:#00ff9d"><div style="font-size:12.5px; color:#6ee7b7;">${td('radar.empty')}</div></div>`
-        : groups.map(g => {
-          const isExpanded = expandedRadarGroups.has(g.key);
-          const listToRender = isExpanded ? g.items : [g.lead];
-          return listToRender.map((w, idx) => {
-            const safeKey = escapeHtml(g.key);
-            const safeSeat = escapeHtml(w.seatId || '');
-            const groupBtn = g.items.length > 1 && idx === 0
-              ? `<button class="wait-group-badge" data-group-key="${safeKey}" onclick="event.stopPropagation(); toggleRadarGroup(this.getAttribute('data-group-key'))" title="Свернуть или раскрыть повторяющиеся события">${isExpanded ? `▲ Свернуть (${g.items.length})` : `×${g.items.length} похожих`}</button>`
-              : '';
-            const isSelectedHitlInRight = Boolean(w.seatId && w.seatId === selectedAgentId && w.prio === 0);
-            const radarActionDesc = w.action || (w.seatId && w.actionLabel
-              ? { id: 'focus_seat', transport: 'select_seat', seatId: w.seatId, payload: '', label: w.actionLabel, tone: 'default' }
-              : null);
-            const quickActionBtn = isSelectedHitlInRight
-              ? ''
-              : (radarActionDesc
-                ? renderOntologyActionBtn(radarActionDesc, {
-                    className: `radar-quick-btn ${w.actionKind === 'tmux' ? 'urgent' : ''}`,
-                    stopPropagation: true
-                  })
-                : '');
-            const secondaryChipsHtml = Array.isArray(w.secondaryChips) && w.secondaryChips.length > 0
-              ? w.secondaryChips.map(ch => `<span class="wait-secondary-chip">${escapeHtml(ch.label)}</span>`).join('')
-              : '';
-            const descKey = `${g.key}|${idx}`;
-            const isLongDesc = String(w.summary || '').length > 125;
-            const isDescOpen = expandedRadarDescs.has(descKey);
-            const washColor = w.prio === 0
-              ? 'rgba(255, 0, 85, 0.14)'
-              : w.color === '#00ff9d' || w.color === '#10b981'
-                ? 'rgba(0, 255, 157, 0.10)'
-                : w.color === '#00f0ff' || w.color === '#38bdf8'
-                  ? 'rgba(0, 240, 255, 0.10)'
-                  : 'rgba(245, 158, 11, 0.11)';
-            const isRoutineRow = w.prio >= 3 && w.slice === 'active' && !quickActionBtn && !groupBtn && secondaryChipsHtml === '';
-            if (isRoutineRow) {
-              if (isFlatNoEdges && currentRadarFilter !== 'tasks') {
-                foldedHealthyCount += 1;
-                return '';
-              }
-              const agentObj = AGENTS.find(a => a.id === w.seatId);
-              const ctxText = agentObj && typeof agentObj.ctxPct === 'number' ? `${Math.round(agentObj.ctxPct)}%` : '';
-              return `
-        <div class="wait-card is-routine-row${w.seatId === selectedAgentId ? ' is-selected-card' : ''}" style="--wait-color:${w.color};"
-             data-seat="${safeSeat}"
-             title="${escapeHtml(td('radar.routineWorking'))}"
-             onmouseenter="if (this.getAttribute('data-seat')) setHoverAgent(this.getAttribute('data-seat'))"
-             onmouseleave="if (this.getAttribute('data-seat')) setHoverAgent(null)"
-             onclick="if (this.getAttribute('data-seat')) focusFromRadar(this.getAttribute('data-seat'), 'focus')">
-          <span class="routine-dot" aria-hidden="true">●</span>
-          <span class="routine-name">${w.from}</span>
-          ${ctxText ? `<span class="routine-ctx">${escapeHtml(ctxText)}</span>` : ''}
-        </div>
-      `;
-            }
-            const isCompactAlert = (w.prio === 0 || w.prio === 0.8) && !groupBtn;
-            if (isCompactAlert) {
-              const isP0 = w.prio === 0;
-              const tagText = isP0 ? 'P0' : w.slice;
-              const reasonText = isP0 ? String(w.state || '').replace(/^P0\s*[·•:\-]\s*/i, '') : w.state;
-              const compactSummary = isP0
-                ? (deckLang === 'en' ? 'Waiting on terminal confirmation — answer in Inspector.' : 'Ждёт подтверждения в терминале — ответьте в инспекторе.')
-                : w.summary;
-              return `
-        <div class="wait-card is-compact-alert ${isP0 ? 'is-p0-alert' : 'is-p1-alert'}${w.seatId === selectedAgentId ? ' is-selected-card' : ''}" style="--wait-color:${w.color}; --wait-wash:${washColor};"
-             data-seat="${safeSeat}"
-             onmouseenter="if (this.getAttribute('data-seat')) setHoverAgent(this.getAttribute('data-seat'))"
-             onmouseleave="if (this.getAttribute('data-seat')) setHoverAgent(null)"
-             onclick="if (this.getAttribute('data-seat')) focusFromRadar(this.getAttribute('data-seat'), 'focus')">
-          <div class="wait-compact-head">
-            <span class="wait-prio-tag ${isP0 ? 'is-p0' : 'is-p1'}">${escapeHtml(tagText)}</span>
-            <strong class="wait-seat-name">${w.from}</strong>
-            ${secondaryChipsHtml}
-            <span class="wait-reason-chip">${reasonText}</span>
-          </div>
-          <div class="wait-compact-summary">${compactSummary}</div>
-          ${quickActionBtn}
-        </div>
-      `;
-            }
-            return `
-        <div class="wait-card${w.seatId === selectedAgentId ? ' is-selected-card' : ''}" style="--wait-color:${w.color}; --wait-wash:${washColor};"
-             data-seat="${safeSeat}"
-             onmouseenter="if (this.getAttribute('data-seat')) setHoverAgent(this.getAttribute('data-seat'))"
-             onmouseleave="if (this.getAttribute('data-seat')) setHoverAgent(null)"
-             onclick="if (this.getAttribute('data-seat')) focusFromRadar(this.getAttribute('data-seat'), 'focus')">
-          <div class="wait-flow">
-            <span class="actor-pill">${w.from}</span>
-            <span class="wait-arrow">→</span>
-            <span class="actor-pill">${w.to}</span>
-            ${groupBtn}
-          </div>
-          <div class="wait-meta-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:5px; gap:3px 6px;">
-            <span class="wait-slice-label" style="font-family:var(--font-mono); font-size:10.5px; color:var(--cyan); line-height:1.3; word-break:break-word;">${w.slice}</span>
-            <span style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap;">
-              ${secondaryChipsHtml}
-              <span class="${w.prio === 0 ? 'wait-state-pill is-p0' : 'wait-state-pill'}" style="font-family:var(--font-mono); font-size:10px; font-weight:800; color:${w.prio === 0 ? '#fecdd3' : w.color}; white-space:nowrap;">${w.state}</span>
-            </span>
-          </div>
-          <div class="${isLongDesc ? `wait-desc-clamped${isDescOpen ? ' expanded' : ''}` : ''}" style="${isLongDesc ? '' : 'font-size:12px; line-height:1.4; color:#cbd5e1;'}">${w.summary}</div>
-          ${isLongDesc ? `<button type="button" class="wait-desc-toggle" data-desc-key="${escapeHtml(descKey)}" onclick="event.stopPropagation(); toggleRadarDesc(this.getAttribute('data-desc-key'))">${isDescOpen ? td('radar.collapseDesc') : td('radar.expandDesc')}</button>` : ''}
-          ${quickActionBtn}
-        </div>
-      `;
-          }).join('');
-        }).join('');
-      const finalWaitHtml = foldedHealthyCount > 0
-        ? `${nextWaitHtml}<div class="wait-healthy-summary">${escapeHtml(td('radar.healthySummary', { n: foldedHealthyCount }))}</div>`
-        : nextWaitHtml;
-      if (waitContainer.__lastHtml !== finalWaitHtml) {
-        waitContainer.innerHTML = finalWaitHtml;
-        waitContainer.__lastHtml = finalWaitHtml;
+      if (waitContainer && waitContainer.__lastHtml !== rendered.html) {
+        waitContainer.innerHTML = rendered.html;
+        waitContainer.__lastHtml = rendered.html;
       }
 
       const decContainer = document.getElementById('decisionsListContainer');
@@ -10847,6 +10726,8 @@
     window.TopologyView = TopologyView;
     import * as InspectorView from '/assets/ui/inspector-view.js';
     window.InspectorView = InspectorView;
+    import * as RadarView from '/assets/ui/radar-view.js';
+    window.RadarView = RadarView;
     window.GanttView = GanttView;
     window.GuardrailsView = GuardrailsView;
     Object.assign(window, RigDomain, RigOntology);

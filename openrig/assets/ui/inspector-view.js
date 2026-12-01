@@ -367,7 +367,11 @@ export function renderOntologyActionBtn(ctx, desc, opts = {}) {
   const { escapeHtml, getControlLockAttrs, CMD_COPY_LABEL_HTML } = ctx;
   if (!desc) return '';
   if (desc.id === 'copy_restart_shell' && desc.transport === 'resilience_modal' && ctx.td) {
-    desc = { ...desc, label: ctx.td('triage.restartShell'), title: ctx.td('resilience.previewTitle') };
+    desc = {
+      ...desc,
+      label: opts.compactLabel || ctx.td('triage.restartShell'),
+      title: opts.compactLabel ? `${ctx.td('triage.restartShell')} — ${ctx.td('resilience.previewTitle')}` : ctx.td('resilience.previewTitle')
+    };
   }
   const baseClass = opts.className || (
     desc.tone === 'proceed' ? 'action-pill key-pill key-proceed' :
