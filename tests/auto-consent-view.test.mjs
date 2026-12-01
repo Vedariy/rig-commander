@@ -114,10 +114,16 @@ for (const lang of ['en', 'ru']) {
     const active = makeActiveState(NOW);
     const armedHtml = renderAutoConsentHudPillHtml(active, { td, lang, nowMs: NOW });
     assert.match(armedHtml, /ac-hud-pill is-armed/);
+    assert.match(armedHtml, /is-pending/, 'Active 3s countdown should elevate HUD pill & stop button');
     assert.match(armedHtml, /data-auto-consent-action="pause-all"/);
     assert.ok(armedHtml.includes(td('autoConsent.pauseAllBtn')));
     assert.ok(armedHtml.includes('12'));
     assert.doesNotMatch(armedHtml, /on(?:click|change|error)=/i);
+
+    const idleArmed = { ...active, pendingApprovals: [] };
+    const idleArmedHtml = renderAutoConsentHudPillHtml(idleArmed, { td, lang, nowMs: NOW });
+    assert.match(idleArmedHtml, /ac-hud-pill is-armed"/);
+    assert.doesNotMatch(idleArmedHtml, /is-pending/, 'Idle armed Stop Auto button must stay calm (no false-red pre-attentive alert)');
 
     const dryState = { ...active, config: { ...active.config, mode: AUTO_CONSENT_MODES.DRY_RUN } };
     const dryHtml = renderAutoConsentHudPillHtml(dryState, { td, lang, nowMs: NOW });
@@ -729,10 +735,22 @@ test('v3.8.1 UX: Top triage button badge, localized modal header badges, Inspect
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const indexHtml = fs.readFileSync(path.join(rootDir, 'openrig/index.html'), 'utf8');
 
-  // Settings live with the header actions. The separate consent status stays next to the input lock.
+  // Dark Cockpit Slice 1: Command Palette + Perceptual View capsule stay in Zone 2; secondary tools & Guardrails live cleanly inside Tools menu with intact handlers.
   const center = indexHtml.split('id="headerCenterActions"')[1].split('</div>')[0];
-  assert.match(center, /id="btnConsentSettings"[^>]*onclick="openGuardrailsModal\('auto-consent'\)"/);
-  assert.match(center, /id="btnGuardrails"[^>]*onclick="openGuardrailsModal\(\)"/);
+  assert.match(center, /id="btnCommandPalette"[^>]*onclick="openCommandPalette\(\)"/);
+  const staging = indexHtml.split('id="triageToolsStaging"')[1].split('</div>')[0];
+  assert.match(staging, /id="btnConsentSettings"[^>]*onclick="openGuardrailsModal\('auto-consent'\)"/);
+  assert.match(staging, /id="btnGuardrails"[^>]*onclick="openGuardrailsModal\(\)"/);
+  assert.match(staging, /id="btnShiftDigest"[^>]*onclick="openShiftDigestModal\(\)"/);
+  assert.match(staging, /id="btnFleetAdvisor"[^>]*onclick="openFleetAdvisorModal\('findings'\)"/);
+  assert.match(staging, /id="btnShareCard"[^>]*onclick="openShareCardModal\(\)"/);
+  assert.match(staging, /id="btnPwaInstall"[^>]*onclick="triggerPwaInstall\(\)"/);
+  assert.match(indexHtml, /keepDirect\s*=\s*new Set\((?!.*btnPwaInstall)/, 'PWA Install must live in Tools menu rather than permanent topbar');
+  const deckCss = fs.readFileSync(path.join(rootDir, 'openrig/assets/styles/deck.css'), 'utf8');
+  const digestBadgeRule = deckCss.match(/\.digest-btn-badge\s*\{[^}]*\}/)?.[0] || '';
+  assert.doesNotMatch(digestBadgeRule, /244,\s*63,\s*94|251,\s*113,\s*133|#fecdd3/i, 'Default Shift Digest counter badge must be calm slate, not alarm red');
+  const hudCtrlRule = deckCss.match(/\.ac-hud-ctrl-btn\s*\{[^}]*\}/)?.[0] || '';
+  assert.doesNotMatch(hudCtrlRule, /255,\s*0,\s*85|#ffe4e6/i, 'Idle Auto-Consent Stop button must be calm slate, escalating to crimson only on .is-pending');
   assert.match(indexHtml, /id="autoConsentHudRoot"[^>]*><\/div>\s*<button[^>]*id="btnAutoConsentTop"/);
   assert.match(indexHtml, /id="btnAutoConsentTop"[^>]*onclick="openGuardrailsModal\('auto-consent'\)"/);
   assert.match(indexHtml, /data-i18n="autoConsent\.topBtn"/);

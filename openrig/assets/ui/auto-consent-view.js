@@ -262,10 +262,17 @@ export function renderAutoConsentHudPillHtml(rawState, { td, lang = 'en', nowMs 
     });
   }
 
-  const toneClass = isDryRun ? 'is-dry-run' : 'is-armed';
+  const hasPending = pendingApprovals.length > 0;
+  const isCapped = state.status === 'capped';
+  const toneClass = [
+    isDryRun ? 'is-dry-run' : 'is-armed',
+    hasPending ? 'is-pending' : '',
+    isCapped ? 'is-capped' : ''
+  ].filter(Boolean).join(' ');
+  const stopClass = `ac-hud-ctrl-btn is-pause${hasPending || isCapped ? ' is-pending' : ''}`;
   return `<div class="ac-hud-pill ${toneClass}" role="status" aria-live="polite">` +
     `<button type="button" class="ac-hud-status-btn" data-auto-consent-action="open-tab">${escapeHtml(statusLabel)}</button>` +
-    `<button type="button" class="ac-hud-ctrl-btn is-pause" data-auto-consent-action="pause-all">${escapeHtml(td('autoConsent.pauseAllBtn'))}</button>` +
+    `<button type="button" class="${stopClass}" data-auto-consent-action="pause-all">${escapeHtml(td('autoConsent.pauseAllBtn'))}</button>` +
     `</div>`;
 }
 

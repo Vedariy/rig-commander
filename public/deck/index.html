@@ -72,34 +72,27 @@
     </div>
 
     <div id="headerCenterSlot">
-      <div class="header-action-group" id="headerCenterActions">
-        <button type="button" class="header-icon" id="btnFleetAdvisor" onclick="openFleetAdvisorModal('findings')" data-header-label="header.advisor" title="Советник флота" aria-label="Советник флота">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-        </button>
-        <button type="button" class="header-icon" id="btnShiftDigest" onclick="openShiftDigestModal()" data-header-label="header.digest" title="Сводка смены" aria-label="Сводка смены">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg><span id="btnShiftDigestBadge" class="digest-btn-badge" style="display:none;">0</span>
-        </button>
-        <button type="button" class="header-icon" id="btnShareCard" onclick="openShareCardModal()" data-header-label="header.share" title="Карточка дня" aria-label="Карточка дня">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>
-        </button>
-        <button type="button" class="header-icon" id="btnConsentSettings" onclick="openGuardrailsModal('auto-consent')" data-header-label="header.consent" title="Настройки автоответов" aria-label="Настройки автоответов">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        </button>
-        <button type="button" class="header-icon" id="btnGuardrails" onclick="openGuardrailsModal()" data-header-label="header.guardrails" title="Защита и Telegram" aria-label="Защита и Telegram">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        </button>
-        <button type="button" class="header-icon" id="btnMobileQr" onclick="openMobileQrModal()" data-header-label="header.mobileQr" title="QR-код для телефона" aria-label="QR-код для телефона">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-        </button>
-        <button type="button" class="header-icon" id="btnKeyboardHelp" onclick="toggleKeyboardHelpPopover(event)" data-header-label="header.help" title="Горячие клавиши (?)" aria-label="Горячие клавиши (?)" aria-expanded="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
-        </button>
-        <button type="button" class="header-icon" id="btnCommandPalette" onclick="openCommandPalette()" data-header-label="header.palette" title="Палитра команд (⌘K / Ctrl+K)" aria-label="Палитра команд (⌘K / Ctrl+K)">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span id="btnPaletteTriageBadge" class="digest-btn-badge" style="display:none;">0</span>
-        </button>
-        <button type="button" class="header-icon" id="btnRefresh" onclick="refreshTelemetryNow(true)" data-header-label="header.refresh" title="Обновить телеметрию" aria-label="Обновить телеметрию">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-        </button>
+      <div id="headerPaletteSlot">
+        <div class="header-action-group" id="headerCenterActions">
+          <button type="button" class="header-icon header-palette-pill" id="btnCommandPalette" onclick="openCommandPalette()" data-header-label="header.palette" title="Палитра команд (⌘K / Ctrl+K)" aria-label="Палитра команд (⌘K / Ctrl+K)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <kbd class="header-palette-kbd">⌘K</kbd>
+            <span id="btnPaletteTriageBadge" class="digest-btn-badge" style="display:none;">0</span>
+          </button>
+        </div>
+      </div>
+      <div id="headerViewSlot">
+        <div class="header-action-group header-view-capsule" id="headerViewActions" role="group" aria-label="View controls">
+          <button type="button" class="header-icon" id="btnCalmMode" onclick="toggleCalmMode()" data-header-label="header.calm" title="Спокойный режим" aria-label="Спокойный режим" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c-2 3-3 6-3 9 0 2.5 1.3 4.5 3 5.5 1.7-1 3-3 3-5.5 0-3-1-6-3-9z"/><path d="M9 14c-2.5-.5-5-2.2-6-5 2.6-.3 5 .8 6.5 2.5"/><path d="M15 14c2.5-.5 5-2.2 6-5-2.6-.3-5 .8-6.5 2.5"/><path d="M5 18.5c2.2.8 4.6 1 7 1s4.8-.2 7-1"/></svg>
+          </button>
+          <button type="button" class="header-icon" id="btnDensityMode" onclick="toggleDensityMode()" data-header-label="header.compact" title="Компактные карточки (D)" aria-label="Компактные карточки (D)" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          </button>
+          <button type="button" class="header-icon" id="btnHideIdle" onclick="toggleHideIdle()" data-header-label="header.hideIdle" title="Скрыть спящих агентов" aria-label="Скрыть спящих агентов" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -107,41 +100,54 @@
       <div id="autoConsentHudRoot" class="ac-hud-mount"></div>
       <button type="button" class="triage-refresh-btn ac-top-is-off" id="btnAutoConsentTop" onclick="openGuardrailsModal('auto-consent')" title="Scoped Auto-Consent Policy (Dry-Run / Armed)">⚡ <span class="ac-top-lbl-desktop" data-i18n="autoConsent.topBtn">Авто-согласие</span><span class="ac-top-lbl-mobile" data-i18n="autoConsent.mobileShort">Авто</span><span id="btnAutoConsentStateBadge" class="ac-top-badge is-off">ВЫКЛ</span></button>
       <button type="button" class="triage-refresh-btn fleet-pause-btn" id="btnFleetPause" aria-pressed="false" onclick="toggleFleetPause()" title="Блокировка ввода (Shift+Space): останавливает авто-ответы и запрещает любую отправку команд с пульта">🔒 <span id="btnFleetPauseLabel" data-i18n="hud.pauseFleet">Блок ввода</span><span class="fleet-pause-mobile-lbl" data-i18n="hud.pauseFleetMobile">Блок</span></button>
-      <div id="headerViewSlot">
-      <div class="header-action-group" id="headerViewActions">
-        <button type="button" class="header-icon" id="btnCalmMode" onclick="toggleCalmMode()" data-header-label="header.calm" title="Спокойный режим" aria-label="Спокойный режим" aria-pressed="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c-2 3-3 6-3 9 0 2.5 1.3 4.5 3 5.5 1.7-1 3-3 3-5.5 0-3-1-6-3-9z"/><path d="M9 14c-2.5-.5-5-2.2-6-5 2.6-.3 5 .8 6.5 2.5"/><path d="M15 14c2.5-.5 5-2.2 6-5-2.6-.3-5 .8-6.5 2.5"/><path d="M5 18.5c2.2.8 4.6 1 7 1s4.8-.2 7-1"/></svg>
+      <div id="triageToolsStaging" hidden>
+        <button type="button" class="header-icon" id="btnFleetAdvisor" onclick="openFleetAdvisorModal('findings')" data-header-label="header.advisor" title="Советник флота" aria-label="Советник флота">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnShiftDigest" onclick="openShiftDigestModal()" data-header-label="header.digest" title="Сводка смены" aria-label="Сводка смены">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg><span id="btnShiftDigestBadge" class="digest-btn-badge" style="display:none;">0</span>
+        </button>
+        <button type="button" class="header-icon" id="btnShareCard" onclick="openShareCardModal()" data-header-label="header.share" title="Карточка дня" aria-label="Карточка дня">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnGuardrails" onclick="openGuardrailsModal()" data-header-label="header.guardrails" title="Защита и Telegram" aria-label="Защита и Telegram">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnConsentSettings" onclick="openGuardrailsModal('auto-consent')" data-header-label="header.consent" title="Настройки автоответов" aria-label="Настройки автоответов">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="btnRefresh" onclick="refreshTelemetryNow(true)" data-header-label="header.refresh" title="Обновить телеметрию" aria-label="Обновить телеметрию">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         </button>
         <button type="button" class="header-icon" id="btnAudioRadar" onclick="toggleAudioRadar()" data-header-label="header.audio" title="Звук оповещений" aria-label="Звук оповещений" aria-pressed="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         </button>
         <button type="button" class="header-icon" id="btnFullscreen" onclick="toggleFullscreen()" data-header-label="header.fullscreen" title="Полный экран (F)" aria-label="Полный экран (F)" aria-pressed="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         </button>
-        <button type="button" class="header-icon" id="btnDensityMode" onclick="toggleDensityMode()" data-header-label="header.compact" title="Компактные карточки (D)" aria-label="Компактные карточки (D)" aria-pressed="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <button type="button" class="header-icon" id="btnMobileQr" onclick="openMobileQrModal()" data-header-label="header.mobileQr" title="QR-код для телефона" aria-label="QR-код для телефона">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
         </button>
-        <button type="button" class="header-icon" id="btnHideIdle" onclick="toggleHideIdle()" data-header-label="header.hideIdle" title="Скрыть спящих агентов" aria-label="Скрыть спящих агентов" aria-pressed="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        <button type="button" class="header-icon" id="btnKeyboardHelp" onclick="toggleKeyboardHelpPopover(event)" data-header-label="header.help" title="Горячие клавиши (?)" aria-label="Горячие клавиши (?)" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
         </button>
+        <button class="triage-refresh-btn" id="btnCopyStatusCmd" onclick="copyCmd(demoPreset === 'universal' ? 'tmux ls' : 'rig status')" title="tmux ls">
+          📋 <span id="btnCopyStatusLabel" data-i18n="cmd.copyTmuxLs">Скопировать tmux ls</span>
+        </button>
+        <button class="triage-refresh-btn" id="btnPwaInstall" onclick="triggerPwaInstall()" style="display:none; border-color:rgba(16,185,129,0.35); color:#a7f3d0;">
+          📲 <span data-i18n="pwa.installBtn">Установить</span>
+        </button>
+        <a class="triage-refresh-btn" id="linkGuideTool" href="/guide" target="_blank" rel="noopener" style="text-decoration:none; border-color:rgba(0,240,255,0.42); color:#7dd3fc;" title="Руководство пользователя / User Guide">
+          📖 Guide
+        </a>
+        <a class="triage-refresh-btn" id="linkPassportTool" href="/passport" target="_blank" rel="noopener" style="text-decoration:none; border-color:rgba(168,85,247,0.42); color:#e9d5ff;" title="Инженерный паспорт">
+          📄 <span data-i18n="triage.passport">Паспорт</span>
+        </a>
+        <button class="triage-refresh-btn" id="btnDemoQuest" onclick="toggleDemoQuest()" style="display:none; border-color:rgba(0,240,255,0.55); color:#67e8f9;">
+          🎯 <span data-i18n="quest.btn">Миссия 10с</span> <span id="btnDemoQuestCount" style="font-weight:800; color:#00ff9d;">0/3</span>
+        </button>
+        <a class="triage-refresh-btn" id="demoBackLink" href="/" hidden style="text-decoration:none; color:#67e8f9;" data-i18n="demo.backToSite">← На сайт</a>
       </div>
-      </div>
-      <button class="triage-refresh-btn" id="btnCopyStatusCmd" onclick="copyCmd(demoPreset === 'universal' ? 'tmux ls' : 'rig status')" title="tmux ls">
-        📋 <span id="btnCopyStatusLabel" data-i18n="cmd.copyTmuxLs">Скопировать tmux ls</span>
-      </button>
-      <a class="triage-refresh-btn" id="linkGuideTool" href="/guide" target="_blank" rel="noopener" style="text-decoration:none; border-color:rgba(0,240,255,0.42); color:#7dd3fc;" title="Руководство пользователя / User Guide">
-        📖 Guide
-      </a>
-      <a class="triage-refresh-btn" id="linkPassportTool" href="/passport" target="_blank" rel="noopener" style="text-decoration:none; border-color:rgba(168,85,247,0.42); color:#e9d5ff;" title="Инженерный паспорт">
-        📄 <span data-i18n="triage.passport">Паспорт</span>
-      </a>
-      <button class="triage-refresh-btn" id="btnDemoQuest" onclick="toggleDemoQuest()" style="display:none; border-color:rgba(0,240,255,0.55); color:#67e8f9;">
-        🎯 <span data-i18n="quest.btn">Миссия 10с</span> <span id="btnDemoQuestCount" style="font-weight:800; color:#00ff9d;">0/3</span>
-      </button>
-      <a class="triage-refresh-btn" id="demoBackLink" href="/" hidden style="text-decoration:none; color:#67e8f9;" data-i18n="demo.backToSite">← На сайт</a>
-      <button class="triage-refresh-btn" id="btnPwaInstall" onclick="triggerPwaInstall()" style="display:none; border-color:rgba(0,255,157,0.65); color:#6ee7b7;">
-        📲 <span data-i18n="pwa.installBtn">Установить</span>
-      </button>
       <button type="button" class="triage-refresh-btn" id="btnReloadStaleTab" onclick="refreshWebAppCache()" style="display:none;"></button>
       <button class="triage-refresh-btn" id="btnAppUpdate" onclick="openUpdateModal()" style="display:none; border-color:rgba(0,255,157,0.75); background:rgba(0,255,157,0.14); color:#6ee7b7; font-weight:800; box-shadow:0 0 14px rgba(0,255,157,0.22);">
         ⬆ <span id="btnAppUpdateLabel">Update</span>
@@ -1574,14 +1580,15 @@
       if (!host) return;
       if (host.querySelector('details.triage-tools')) return;
       const menu = document.createElement('details');
+      menu.id = 'triageToolsMenu';
       menu.className = 'triage-tools';
       const summary = document.createElement('summary');
       summary.dataset.i18n = 'demo.tools';
       summary.textContent = td('demo.tools');
       const body = document.createElement('div');
       body.className = 'triage-tools-body';
-      // Keep the independent consent status, input lock and update controls directly accessible.
-      const keepDirect = new Set(['btnFleetPause', 'btnAutoConsentTop', 'btnPwaInstall', 'btnReloadStaleTab', 'btnAppUpdate']);
+      // Keep independent safety controls (Auto-Consent, Input Lock, Update) directly accessible in Zone 3.
+      const keepDirect = new Set(['btnFleetPause', 'btnAutoConsentTop', 'btnReloadStaleTab', 'btnAppUpdate']);
       const scopeSlot = document.getElementById('centerScopeSlot');
       if (scopeSlot) {
         for (const scopeId of ['rigFilterSelect', 'sliceFilterSelect']) {
@@ -1590,9 +1597,10 @@
         }
       }
       const toolGroups = [
-        { key: 'tools.grpCognitive', ids: ['graphLayoutSwitch'] },
-        { key: 'tools.grpSettings', ids: ['btnCopyStatusCmd'] },
-        { key: 'tools.grpLearn', ids: ['btnSaTour', 'btnDemoQuest', 'linkPassportTool', 'linkGuideTool', 'demoBackLink'] }
+        { key: 'tools.grpSaDss', ids: ['btnFleetAdvisor', 'btnShiftDigest', 'btnShareCard'] },
+        { key: 'tools.grpSettings', ids: ['btnGuardrails', 'btnConsentSettings', 'btnRefresh', 'btnPwaInstall', 'btnMobileQr', 'btnCopyStatusCmd'] },
+        { key: 'tools.grpPerceptual', ids: ['btnAudioRadar', 'btnFullscreen', 'graphLayoutSwitch'] },
+        { key: 'tools.grpLearn', ids: ['btnKeyboardHelp', 'btnSaTour', 'btnDemoQuest', 'linkPassportTool', 'linkGuideTool', 'demoBackLink'] }
       ];
       const placed = new Set();
       for (const grp of toolGroups) {
@@ -1615,6 +1623,13 @@
         sec.append(hdr, row);
         body.appendChild(sec);
       }
+      const staging = document.getElementById('triageToolsStaging');
+      if (staging) {
+        for (const el of [...staging.querySelectorAll(':scope > button, :scope > a')]) {
+          if (!keepDirect.has(el.id) && !placed.has(el)) body.appendChild(el);
+        }
+        staging.remove();
+      }
       // Append any remaining non-direct controls safely
       for (const el of [...host.querySelectorAll(':scope > button, :scope > a')]) {
         if (!keepDirect.has(el.id) && !placed.has(el)) body.appendChild(el);
@@ -1629,6 +1644,7 @@
       function moveToToolsWhen(query, id, overflow) {
         const media = window.matchMedia(query);
         const control = document.getElementById(id);
+        if (!control) return;
         const home = control.parentElement;
         const place = () => (media.matches ? overflow : home).appendChild(control);
         place();
@@ -1644,15 +1660,15 @@
       const brand = strip.querySelector('.topbar-left');
       const stats = strip.querySelector('.topbar-center');
       const language = strip.querySelector('.triage-right-cluster');
-      const centerSlot = document.getElementById('headerCenterSlot');
+      const paletteSlot = document.getElementById('headerPaletteSlot');
       const viewSlot = document.getElementById('headerViewSlot');
-      const centerActions = centerSlot.firstElementChild;
-      const viewActions = viewSlot.firstElementChild;
-      const centerWidth = centerActions.offsetWidth;
-      const viewWidth = viewActions.offsetWidth;
+      const centerActions = document.getElementById('headerCenterActions');
+      const viewActions = document.getElementById('headerViewActions');
+      const centerWidth = centerActions ? centerActions.offsetWidth : 0;
+      const viewWidth = viewActions ? viewActions.offsetWidth : 0;
 
       function placeGroup(group, target) {
-        if (group.parentElement === target) return;
+        if (!group || !target || group.parentElement === target) return;
         const focused = group.contains(document.activeElement) && document.activeElement;
         target.appendChild(group);
         if (focused) (target === overflow && !menu.open ? summary : focused).focus();
@@ -1660,16 +1676,13 @@
 
       function fitHeaderActions() {
         const style = getComputedStyle(strip);
-        const gap = parseFloat(style.columnGap);
-        const rightGap = parseFloat(getComputedStyle(host).columnGap);
-        // Measure the indispensable header controls independently of either icon group.
-        const fixedRight = host.offsetWidth - (viewActions.parentElement === viewSlot ? viewSlot.offsetWidth + rightGap : 0);
-        const spare = strip.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-          - brand.offsetWidth - stats.offsetWidth - language.offsetWidth - fixedRight - 3 * gap;
+        const gap = parseFloat(style.columnGap) || 0;
+        const spare = strip.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+          - brand.offsetWidth - stats.offsetWidth - host.offsetWidth - language.offsetWidth - 4 * gap;
         const desktop = window.matchMedia('(min-width: 769px)').matches;
-        const viewsFit = desktop && spare >= viewWidth + rightGap + 2;
-        const allFit = viewsFit && spare >= viewWidth + rightGap + centerWidth + gap + 2;
-        placeGroup(centerActions, allFit ? centerSlot : overflow);
+        const paletteFits = desktop && spare >= centerWidth + 2;
+        const viewsFit = paletteFits && spare >= centerWidth + viewWidth + 10;
+        placeGroup(centerActions, paletteFits ? paletteSlot : overflow);
         placeGroup(viewActions, viewsFit ? viewSlot : overflow);
       }
       fitHeaderActions();
@@ -1677,7 +1690,7 @@
       if (typeof ResizeObserver === 'function') {
         const headerSizes = new ResizeObserver(fitHeaderActions);
         for (const element of [strip, brand, stats, language, ...host.children]) {
-          if (element !== viewSlot) headerSizes.observe(element);
+          headerSizes.observe(element);
         }
       } else {
         window.addEventListener('resize', fitHeaderActions);
@@ -6233,7 +6246,10 @@
       const btn = document.getElementById('btnGuardrails');
       if (!btn || !window.GUARDRAILS_STATE) return;
       const br = window.GUARDRAILS_STATE.breaker || {};
-      btn.classList.toggle('is-alert', br.status === 'tripped');
+      const tripped = br.status === 'tripped';
+      btn.classList.toggle('is-alert', tripped);
+      const tools = document.getElementById('triageToolsMenu');
+      if (tools) tools.classList.toggle('has-alert', tripped);
     }
 
     let activeGuardrailsTab = 'guardrails'; // 'guardrails' | 'evaluator'
@@ -8059,13 +8075,18 @@
       const badge = document.getElementById('btnPaletteTriageBadge');
       if (!badge) return;
       const tri = triage || computeQueueTriageNow();
-      const urgent = tri ? (tri.counts.p0 + tri.counts.p1) : 0;
+      const p0 = tri ? Number(tri.counts.p0 || 0) : 0;
+      const p1 = tri ? Number(tri.counts.p1 || 0) : 0;
+      const urgent = p0 + p1;
       if (urgent > 0) {
         badge.textContent = String(urgent > 99 ? '99+' : urgent);
         badge.style.display = 'inline-flex';
+        badge.classList.toggle('is-p0', p0 > 0);
+        badge.classList.toggle('is-p1', p0 === 0 && p1 > 0);
         badge.title = td('palette.triageBadgeTip', { n: urgent }) + (tri.noiseCount ? ` • ${td('palette.noiseHidden', { n: tri.noiseCount })}` : '');
       } else {
         badge.style.display = 'none';
+        badge.classList.remove('is-p0', 'is-p1');
       }
     }
 
@@ -10379,6 +10400,7 @@
           if (choice && choice.outcome === 'accepted') {
             const btn = document.getElementById('btnPwaInstall');
             if (btn) btn.style.display = 'none';
+            document.getElementById('triageToolsMenu')?.classList.remove('has-pwa-install');
             if (typeof showToast === 'function') showToast(td('pwa.installed'), false);
           }
         }).catch(() => {});
@@ -10393,19 +10415,27 @@
       const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
       const installBtn = document.getElementById('btnPwaInstall');
+      const syncPwaToolsDot = (visible) => {
+        document.getElementById('triageToolsMenu')?.classList.toggle('has-pwa-install', Boolean(visible));
+      };
       if (installBtn && isIos && !isStandalone) {
         installBtn.style.display = 'inline-flex';
+        syncPwaToolsDot(true);
       }
 
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPwaPrompt = e;
-        if (installBtn && !isStandalone) installBtn.style.display = 'inline-flex';
+        if (installBtn && !isStandalone) {
+          installBtn.style.display = 'inline-flex';
+          syncPwaToolsDot(true);
+        }
       });
 
       window.addEventListener('appinstalled', () => {
         deferredPwaPrompt = null;
         if (installBtn) installBtn.style.display = 'none';
+        syncPwaToolsDot(false);
       });
 
       if ('serviceWorker' in navigator) {
