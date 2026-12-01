@@ -256,19 +256,40 @@ test('renderSwimlanesSummaryChips builds escaped clickable inline progress chips
   assert.ok(!html.includes('<img'));
 });
 
-test('renderQuietClustersPillHtml renders escaped parked/idle chips and expand-all action in EN & RU', () => {
+test('renderQuietClustersPillHtml renders escaped parked/idle chips inside upward popover and expand-all action in EN & RU', () => {
   for (const lang of ['en', 'ru']) {
     const td = (key, vars) => tDeck(lang, key, vars);
     const html = renderQuietClustersPillHtml([
       { rigId: 'kernel', count: 5, dormantCount: 4, parkedCount: 1, parkedWorkCount: 389 },
       { rigId: 'bad"><img src=x>', count: 1, dormantCount: 1, parkedCount: 0, parkedWorkCount: 0 }
     ], { td, escapeHtml });
+    includes(html, 'class="quiet-clusters-popover"');
+    includes(html, 'class="quiet-clusters-trigger"');
+    includes(html, 'class="quiet-clusters-menu"');
     includes(html, 'data-quiet-rig="kernel"');
     includes(html, '🟠 389');
     includes(html, 'onclick="expandAllQuietRigs()"');
     assert.ok(!html.includes('<img'));
   }
   assert.equal(renderQuietClustersPillHtml([], { td: k => k, escapeHtml }), '');
+});
+
+test('compact graph node cards format retained context as compact ~pct% with pill-retained class and full localized tooltip', () => {
+  for (const lang of ['en', 'ru']) {
+    const retainedAgent = {
+      ...agents[0],
+      ctxPct: null,
+      retainedCtxPct: 35,
+      operationalState: 'disconnected'
+    };
+    const thermal = getContextThermal(null, 200000);
+    assert.equal(getNodeCtxValText(retainedAgent, thermal, lang), '~35%');
+    assert.equal(getNodeCtxValClass(thermal, retainedAgent), 'node-ctx-val pill-retained');
+    const card = renderNodeCardHtml(retainedAgent, deps(lang));
+    includes(card, 'class="node-ctx-val pill-retained"');
+    includes(card, `title="${tDeck(lang, 'insp.retainedContext', { pct: 35 })}"`);
+    includes(card, '>~35%</span>');
+  }
 });
 
   test('expanded quiet zone has a localized native collapse button and an escaped rig identifier', () => {

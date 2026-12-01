@@ -331,11 +331,6 @@
         <div class="nodes-layer" id="nodesLayer"></div>
         <div class="edge-xray-drawer" id="edgeXrayDrawer" onclick="event.stopPropagation()"></div>
       </div>
-      <div class="canvas-bottom-dock" id="canvasBottomDock">
-        <div class="idle-collapsed-pill" id="idleCollapsedPill" onclick="toggleHideIdle()"></div>
-        <div class="quiet-clusters-pill" id="quietClustersPill"></div>
-        <div id="quietFoldControls"></div>
-      </div>
 
       <!-- GANTT VIEW: Operational Timeline (Sub-lane packed) & Chronological Handoff Flow -->
       <div class="gantt-wrap" id="ganttWrap" style="display:none;">
@@ -374,20 +369,27 @@
         <div class="gantt-tooltip" id="ganttTooltip" role="tooltip"></div>
       </div>
 
-      <!-- COMPACT & COLLAPSIBLE SLICE SWIMLANES -->
+      <!-- UNIFIED BOTTOM DOCK: QUIET CLUSTERS POPOVER + COLLAPSIBLE SLICE SWIMLANES -->
       <div id="demoQuestBanner"><div class="quest-dock" id="demoQuestDock" role="region" aria-label="10-Second Interactive Demo Mission"></div></div>
-      <div class="swimlanes-section openrig-only-section" id="swimlanesSection">
-        <div class="swimlanes-title">
-          <span class="swimlanes-title-left">
-            <span data-i18n="swim.title" style="flex-shrink:0;">ДОРОЖКИ СЛАЙСОВ</span>
-            <span class="swimlanes-count-badge" id="swimlanesCountBadge">0</span>
-            <span class="swimlanes-summary-chips" id="swimlanesSummaryChips"></span>
-          </span>
-          <span style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-            <button type="button" class="swimlanes-toggle-btn" id="btnToggleSwimlanes" aria-expanded="true" title="Свернуть дорожки слайсов" onclick="toggleSwimlanesCollapsed()">▾</button>
-          </span>
+      <div class="center-bottom-bar" id="centerBottomBar">
+        <div class="canvas-bottom-dock" id="canvasBottomDock">
+          <div class="idle-collapsed-pill" id="idleCollapsedPill" onclick="toggleHideIdle()"></div>
+          <div class="quiet-clusters-pill" id="quietClustersPill"></div>
+          <div id="quietFoldControls"></div>
         </div>
-        <div id="swimlanesContainer" style="display:flex; flex-direction:column; gap:5px;"></div>
+        <div class="swimlanes-section openrig-only-section" id="swimlanesSection">
+          <div class="swimlanes-title">
+            <span class="swimlanes-title-left">
+              <span data-i18n="swim.title" style="flex-shrink:0;">ДОРОЖКИ СЛАЙСОВ</span>
+              <span class="swimlanes-count-badge" id="swimlanesCountBadge">0</span>
+              <span class="swimlanes-summary-chips" id="swimlanesSummaryChips"></span>
+            </span>
+            <span style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+              <button type="button" class="swimlanes-toggle-btn" id="btnToggleSwimlanes" aria-expanded="true" title="Свернуть дорожки слайсов" onclick="toggleSwimlanesCollapsed()">▾</button>
+            </span>
+          </div>
+          <div id="swimlanesContainer" style="display:flex; flex-direction:column; gap:5px;"></div>
+        </div>
       </div>
     </section>
 
@@ -1722,6 +1724,8 @@
         if (kbdPop && !kbdPop.hidden && !kbdPop.contains(e.target) && (!kbdBtn || !kbdBtn.contains(e.target))) {
           closeKeyboardHelpPopover();
         }
+        const quietPop = document.querySelector('#quietClustersPill details.quiet-clusters-popover[open]');
+        if (quietPop && !quietPop.contains(e.target)) quietPop.open = false;
       });
     }
 
@@ -5926,7 +5930,7 @@
     }
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { closeReservoirsPopover(); closeKeyboardHelpPopover(); closeTerminalModal(); closeEdgeXray(); closeContextLineageModal(); closeGitDiffModal(); closeShiftDigestModal(); closeCommandPalette(); closeFleetAdvisorModal(); closeGuardrailsModal(); closeShareCardModal(); closeMobileQrModal(); closeUpdateModal(); closeSaTour(); syncModalBackgroundInert(); }
+      if (e.key === 'Escape') { const quietPop = document.querySelector('#quietClustersPill details.quiet-clusters-popover[open]'); if (quietPop) quietPop.open = false; closeReservoirsPopover(); closeKeyboardHelpPopover(); closeTerminalModal(); closeEdgeXray(); closeContextLineageModal(); closeGitDiffModal(); closeShiftDigestModal(); closeCommandPalette(); closeFleetAdvisorModal(); closeGuardrailsModal(); closeShareCardModal(); closeMobileQrModal(); closeUpdateModal(); closeSaTour(); syncModalBackgroundInert(); }
     });
 
     // Global ⌘K / Ctrl+K opens the Command Palette (works even while focus is inside inputs)

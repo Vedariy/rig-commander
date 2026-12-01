@@ -2073,6 +2073,16 @@
       padding: 0 5px;
       color: #fecdd3;
     }
+    .node-ctx-val.pill-retained {
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px dashed rgba(148, 163, 184, 0.36);
+      border-radius: 4px;
+      padding: 0 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-left: 6px;
+    }
 
     .node-meta-row {
       display: flex;
@@ -8505,6 +8515,157 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   position: relative;
   z-index: 1;
   text-shadow: 0 1px 3px rgba(2, 6, 23, 0.92);
+}
+
+/* Unified Single-Row Dark Cockpit Bottom Bar: Quiet Clusters Popover + Collapsible Swimlanes */
+.center-bottom-bar {
+  position: relative;
+  z-index: 35;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(8, 14, 28, 0.95), rgba(5, 10, 20, 0.98));
+  border-top: 1px solid rgba(56, 189, 248, 0.14);
+}
+.center-bottom-bar:has(#swimlanesSection.collapsed) {
+  flex-direction: row;
+  align-items: center;
+  min-height: 36px;
+  gap: 0;
+}
+.center-bottom-bar #canvasBottomDock {
+  padding: 4px 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.center-bottom-bar #canvasBottomDock:not(:has(.visible)) {
+  display: none;
+}
+.center-bottom-bar:has(#swimlanesSection.collapsed) #canvasBottomDock {
+  border-right: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 0 8px;
+  min-height: 36px;
+}
+.center-bottom-bar:has(#swimlanesSection.collapsed) #swimlanesSection.collapsed {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-top: none;
+  background: transparent;
+  padding: 4px 10px;
+  max-height: 36px;
+}
+.center-bottom-bar #swimlanesSection:not(.collapsed) {
+  width: 100%;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.center-bottom-bar .idle-collapsed-pill,
+.center-bottom-bar .quiet-clusters-pill {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.center-bottom-bar .idle-collapsed-pill.visible {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.86);
+  font-size: 10.5px;
+}
+.quiet-clusters-popover {
+  position: relative;
+}
+.quiet-clusters-trigger {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  min-height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.86);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  user-select: none;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.quiet-clusters-trigger::-webkit-details-marker { display: none; }
+.quiet-clusters-trigger:hover,
+.quiet-clusters-popover[open] > .quiet-clusters-trigger {
+  border-color: rgba(56, 189, 248, 0.48);
+  background: rgba(23, 37, 61, 0.95);
+  color: #f8fafc;
+}
+.quiet-parked-summary {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  border-radius: 999px;
+  padding: 0 5px;
+  line-height: 1.4;
+}
+.quiet-trigger-caret {
+  font-size: 9px;
+  color: #94a3b8;
+  transition: transform 0.16s ease;
+}
+.quiet-clusters-popover[open] > .quiet-clusters-trigger .quiet-trigger-caret {
+  transform: rotate(180deg);
+}
+.quiet-clusters-menu {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 0;
+  z-index: 9300;
+  min-width: 240px;
+  max-width: min(460px, calc(100vw - 32px));
+  max-height: 44vh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: rgba(7, 17, 31, 0.98);
+  box-shadow: 0 -12px 32px rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quiet-clusters-menu-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quiet-clusters-menu-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.center-bottom-bar .swimlanes-summary-chips {
+  -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, #000 92%, transparent);
+  padding-right: 12px;
+}
+@media (max-width: 768px) {
+  .center-bottom-bar:has(#swimlanesSection.collapsed) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .center-bottom-bar:has(#swimlanesSection.collapsed) #canvasBottomDock {
+    border-right: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    min-height: 32px;
+  }
 }
 .diag-inline-hitl .hitl-btn-always::before {
   content: '';

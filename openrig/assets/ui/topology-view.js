@@ -62,13 +62,14 @@ export function getNodeThermalFillGrad(ctxPct) {
 }
 
 export function getNodeCtxValText(agent, thermal, lang = 'en') {
-  if (Number.isFinite(agent.retainedCtxPct)) return tDeck(lang, 'insp.retainedContext', { pct: agent.retainedCtxPct });
-  if (typeof agent.ctxPct !== 'number' || !Number.isFinite(agent.ctxPct)) return '';
+  if (Number.isFinite(agent?.retainedCtxPct)) return `~${Math.min(100, Math.max(0, Math.round(agent.retainedCtxPct)))}%`;
+  if (typeof agent?.ctxPct !== 'number' || !Number.isFinite(agent.ctxPct)) return '';
   const pct = Math.min(100, Math.max(0, Math.round(agent.ctxPct)));
   return thermal.tier === 'crit' ? `${pct}%!` : `${pct}%`;
 }
 
-export function getNodeCtxValClass(thermal) {
+export function getNodeCtxValClass(thermal, agent = null) {
+  if (Number.isFinite(agent?.retainedCtxPct)) return 'node-ctx-val pill-retained';
   if (thermal.tier === 'crit') return 'node-ctx-val pill-crit';
   if (thermal.tier === 'warn') return 'node-ctx-val pill-warn';
   return 'node-ctx-val';
@@ -165,7 +166,7 @@ export function renderNodeCardHtml(agent, deps) {
     hoveredAgentId, connectedNodeIds, layoutResult, computeBurn, deckLang,
     getNodeDisplayTitle, escapeHtml, td, buildThermalCurveSvgHtml } = deps;
   const thermal = getContextThermal(agent.ctxPct, agent.ctxWindowSize);
-  if (Number.isFinite(agent.retainedCtxPct)) thermal.label = getNodeCtxValText(agent, thermal, deckLang);
+  if (Number.isFinite(agent.retainedCtxPct)) thermal.label = tDeck(deckLang, 'insp.retainedContext', { pct: agent.retainedCtxPct });
   const isSelected = agent.id === selectedAgentId;
   const isRigMatch = seatInRigScope(currentRigFilter, agent.id);
   const isHidden = collapsedIdleIds.has(agent.id) || !isRigMatch;
@@ -211,7 +212,7 @@ export function renderNodeCardHtml(agent, deps) {
           </div>
         </div>
         <span class="node-dormant-flag" title="${escapeHtml(agent.activityLabel || '')}">${escapeHtml(renderDormantFlagHtml(agent))}</span>
-        <span class="${getNodeCtxValClass(thermal)}" title="${escapeHtml(thermal.label || '')}">${escapeHtml(getNodeCtxValText(agent, thermal, deckLang))}</span>
+        <span class="${getNodeCtxValClass(thermal, agent)}" title="${escapeHtml(thermal.label || '')}">${escapeHtml(getNodeCtxValText(agent, thermal, deckLang))}</span>
         <span class="status-led ${ledClass}" data-seat-id="${escapeHtml(agent.id)}" data-state-key="${escapeHtml(stateIndicatorKey(agent, deckLang))}"${isWorking ? ` role="img" aria-label="${workingTitle}" title="${workingTitle}"` : ''}${agent.state === 'urgent' ? ` role="button" title="${escapeHtml(td('node.urgentBadgeTip'))}" onmousedown="handleNodeLedMouseDown(event, this)" onclick="handleNodeLedClick(event, this)"` : ''}>${isWorking ? renderWorkingCardIndicator(count) : renderStateIndicatorHtml(agent, deps)}</span>
       </div>
 
@@ -454,14 +455,16 @@ export function renderRigClustersHtml(clusters, { cw, ch, escapeHtml, td, collap
 export function renderQuietClustersPillHtml(minimizedClusters = [], { td, escapeHtml }) {
   const clusters = Array.isArray(minimizedClusters) ? minimizedClusters : [];
   if (clusters.length === 0) return '';
+  const totalParked = clusters.reduce((sum, c) => sum + (c.parkedCount > 0 ? (c.parkedWorkCount > 0 ? c.parkedWorkCount : c.parkedCount) : 0), 0);
   const chips = clusters.map(c => {
     const isSwarm = String(c.rigId || '').startsWith('swarm-');
     const parkedBadge = c.parkedCount > 0
       ? `<span class="quiet-parked-badge">🟠 ${escapeHtml(c.parkedWorkCount > 0 ? c.parkedWorkCount : c.parkedCount)}</span>`
-      : `<span>${escapeHtml(c.count)}</span>`;
+      : `<span class="quiet-cluster-count">${escapeHtml(c.count)}</span>`;
     return `<button type="button" class="quiet-cluster-chip" aria-expanded="false" data-quiet-rig="${escapeHtml(c.rigId)}" title="${escapeHtml(td('graph.expandQuietTip', { rig: c.rigId }))}" onclick="toggleQuietRigCluster(this.dataset.quietRig)">${isSwarm ? '🐝 ' : ''}@${escapeHtml(c.rigId)} · ${parkedBadge}</button>`;
   }).join('');
-  return `<span class="quiet-clusters-label">${escapeHtml(td('graph.quietClustersLabel', { count: clusters.length }))}</span>${chips}<button type="button" class="quiet-expand-btn" onclick="expandAllQuietRigs()">${escapeHtml(td('graph.expandAllQuiet'))}</button>`;
+  const parkedSummary = totalParked > 0 ? `<span class="quiet-parked-summary">🟠 ${escapeHtml(totalParked)}</span>` : '';
+  return `<details class="quiet-clusters-popover"><summary class="quiet-clusters-trigger"><span class="quiet-clusters-label">${escapeHtml(td('graph.quietClustersLabel', { count: clusters.length }))}</span>${parkedSummary}<span class="quiet-trigger-caret" aria-hidden="true">▴</span></summary><div class="quiet-clusters-menu"><div class="quiet-clusters-menu-list">${chips}</div><div class="quiet-clusters-menu-footer"><button type="button" class="quiet-expand-btn" onclick="expandAllQuietRigs()">${escapeHtml(td('graph.expandAllQuiet'))}</button></div></div></details>`;
 }
 
 // A selected or hovered card has an explicit width and extra rows. On a cache
@@ -586,7 +589,12 @@ export function renderTopology(deps) {
   if (quietPill) {
     const qHtml = renderQuietClustersPillHtml(quietRes.minimizedClusters, { td, escapeHtml });
     if (quietPill.__lastHtml !== qHtml) {
+      const wasOpen = Boolean(quietPill.querySelector?.('details.quiet-clusters-popover')?.open);
       quietPill.innerHTML = qHtml;
+      if (wasOpen) {
+        const nextDetails = quietPill.querySelector?.('details.quiet-clusters-popover');
+        if (nextDetails) nextDetails.open = true;
+      }
       quietPill.__lastHtml = qHtml;
     }
     quietPill.classList.toggle('visible', quietRes.minimizedClusters.length > 0);
@@ -788,7 +796,7 @@ export function renderTopology(deps) {
       el.style.display = isHidden ? 'none' : '';
       if (isHidden) return;
       const thermal = getContextThermal(agent.ctxPct, agent.ctxWindowSize);
-      if (Number.isFinite(agent.retainedCtxPct)) thermal.label = getNodeCtxValText(agent, thermal, deckLang);
+      if (Number.isFinite(agent.retainedCtxPct)) thermal.label = tDeck(deckLang, 'insp.retainedContext', { pct: agent.retainedCtxPct });
       const isSelected = agent.id === selectedAgentId;
       const isDimmed = Boolean(shouldDimByContext && !connectedNodeIds.has(agent.id));
       const calmClass = agent.isAnomaly ? 'calm-anomaly' : 'calm-normal';
@@ -897,7 +905,7 @@ export function renderTopology(deps) {
       // Update integrated compact telemetry (Row 1 % + Row 2 tokens/traffic) in-place
       const ctxValEl = el.querySelector('.node-ctx-val');
       if (ctxValEl) {
-        ctxValEl.className = getNodeCtxValClass(thermal);
+        ctxValEl.className = getNodeCtxValClass(thermal, agent);
         const nextCtxTxt = getNodeCtxValText(agent, thermal, deckLang);
         if (ctxValEl.textContent !== nextCtxTxt) ctxValEl.textContent = nextCtxTxt;
         ctxValEl.title = thermal.label || '';
