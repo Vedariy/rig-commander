@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
-## [Unreleased]
+## [3.15.0] - 2026-12-01
 
 ### Added & Improved
 - **3-Lens Seat Inspector (Variant A+):**
@@ -34,7 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Aligned call highway badges along the local Bezier curve tangent with collision clearance, introduced compact beating-heart working badges (`❤️ N`) with full localized `aria-label` tooltips, added bounded second-click confirmation countdowns on risky HITL actions, preserved downward-anchored compact card expansion across rig filter changes, and preserved honest observed harness/model labels on terminal seats.
 
 ### Fixed & Verified
-- Updated PWA Service Worker cache version (`rigcommander-pwa-v3.14.4`) and aligned `network-first` static asset comments.
+- Updated PWA Service Worker cache version (`rigcommander-pwa-v3.15.0`) and aligned `network-first` static asset comments.
 - Trimmed `skills/rig-commander-mission-control/references/operator-runbook.md` within the 200-line progressive-disclosure budget.
 - Expanded automated test suite to **469 / 469 passing tests** (`npm test`) with `npm run audit:exposure` passing cleanly.
 
