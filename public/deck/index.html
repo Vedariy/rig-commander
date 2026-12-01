@@ -2585,15 +2585,15 @@
         titleSpan.textContent = `${td('radar.decisionsTitle')} (${fileName})`;
       }
       const nextDecHtml = scopedDecisions.length === 0
-        ? `<div style="font-size:12px; color:#94a3b8; font-family:var(--font-mono); padding:8px 6px;">${td('radar.decisionsEmpty')}</div>`
+        ? `<div style="font-size:12px; color:#94a3b8; font-family:var(--font-mono); padding:8px 6px;">${escapeHtml(td('radar.decisionsEmpty'))}</div>`
         : scopedDecisions.slice(0, 6).map(d => `
         <div class="decision-item">
           <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:11px; color:#e9d5ff; font-weight:700; margin-bottom:4px;">
-            <span>📌 ${d.slice}</span>
-            <span style="color:#94a3b8">${d.time}</span>
+            <span>📌 ${escapeHtml(d.slice)}${d.rigId ? ` <span style="color:#7dd3fc; font-weight:500;">@${escapeHtml(d.rigId)}</span>` : ''}</span>
+            <span style="color:#94a3b8">${escapeHtml(d.time)}</span>
           </div>
-          <div style="color:#f8fafc; font-weight:600; margin-bottom:3px;">${d.decision}</div>
-          <div style="color:#94a3b8; font-size:11.5px;">${td('radar.reason')} ${d.reason}</div>
+          <div style="color:#f8fafc; font-weight:600; margin-bottom:3px;">${escapeHtml(d.decision)}</div>
+          <div style="color:#94a3b8; font-size:11.5px;">${escapeHtml(td('radar.reason'))} ${escapeHtml(d.reason)}</div>
         </div>
       `).join('');
       if (decContainer && decContainer.__lastHtml !== nextDecHtml) {

@@ -1,4 +1,4 @@
-import { getLiveHitlOptions } from '../domain/prompt-parser.js';
+import { getLiveHitlOptions, getHitlPromptPresentation } from '../domain/prompt-parser.js';
 
 export const CONTEXT_COMPACT_READY_PCT = 50;
 export const CONTEXT_WARN_PCT = 65;
@@ -32,14 +32,32 @@ export function isPiHarness(seat) {
   return false;
 }
 
+export function isDevinHarness(seat) {
+  if (!seat) return false;
+  const harness = String(seat.harness || seat.runtime || seat.detectedHarness || '').toLowerCase().trim();
+  const model = String(seat.model || '').toLowerCase().trim();
+  return harness.includes('devin') || /\bswe-\d/i.test(model);
+}
+
 function buildSeatContext(seat, screenText = '') {
   const id = String((seat && seat.id) || '');
-  const harness = String((seat && (seat.harness || seat.runtime)) || '').toLowerCase();
+  const harness = String((seat && (seat.harness || seat.runtime || seat.detectedHarness)) || '').toLowerCase();
   const isPi = isPiHarness(seat);
+  const isDevin = isDevinHarness(seat);
   const isClaude = harness.includes('claude');
-  const isAgy = harness.includes('terminal') || harness.includes('agy') || harness.includes('antigravity');
+  const isCodex = harness.includes('codex');
+  const isAgy = harness.includes('terminal') || harness.includes('agy') || harness.includes('antigravity') || harness.includes('gemini');
+  const isDisconnected = Boolean(
+    seat && (seat.operationalState === 'disconnected' || seat.hasLivePane === false)
+  );
+  const isReadOnlySwarm = Boolean(
+    seat && seat.capabilities && (seat.capabilities.canSendKeys === false || seat.capabilities.readOnlyBoard === true)
+  );
+  const canWriteBack = !isDisconnected && !isReadOnlySwarm;
   const parsedOptions = getLiveHitlOptions(screenText);
   const hasParsedOptions = parsedOptions.length >= 2;
+  const presentation = hasParsedOptions ? getHitlPromptPresentation(screenText) : null;
+  const scopeControl = presentation && presentation.scopeControl ? presentation.scopeControl : null;
   const isUrgent = Boolean(seat && seat.state === 'urgent');
   const isWorking = Boolean(seat && seat.state === 'working');
   const ctxPct = seat && typeof seat.ctxPct === 'number' ? seat.ctxPct : null;
@@ -55,10 +73,16 @@ function buildSeatContext(seat, screenText = '') {
     id,
     harness,
     isPi,
+    isDevin,
     isClaude,
+    isCodex,
     isAgy,
+    isDisconnected,
+    isReadOnlySwarm,
+    canWriteBack,
     parsedOptions,
     hasParsedOptions,
+    scopeControl,
     isUrgent,
     isWorking,
     ctxPct,
@@ -71,7 +95,7 @@ function buildSeatContext(seat, screenText = '') {
 }
 
 /**
- * Canonical declarative Action Registry (Operational Ontology v2.1).
+ * Canonical declarative Action Registry (Operational Ontology v2.3).
  * Every write-back or navigation action declares its own precondition, transport,
  * reversibility, and UI descriptor so all UI surfaces stay 100% consistent.
  */
@@ -93,6 +117,23 @@ export function buildNudgeQueueAction(seatId, lang = 'ru', overrides = {}) {
       ? `Send explicit queue-review prompt (rig queue list --owned) to ${id}`
       : `Отправить явный промпт разбора очереди (rig queue list --owned) в ${id}`),
     tone: overrides.tone || 'proceed'
+  };
+}
+export function buildAdjustPromptScopeAction(seatId, direction = 'prev', lang = 'ru') {
+  const id = String(seatId || '').trim();
+  const isNext = direction === 'next' || direction === 'Right';
+  const isEn = String(lang || '').toLowerCase() === 'en';
+  return {
+    id: 'adjust_prompt_scope',
+    transport: 'tmux_key',
+    reversibility: 'fully_reversible',
+    seatId: id,
+    payload: isNext ? 'Right' : 'Left',
+    label: isNext ? (isEn ? 'Wider →' : 'Шире →') : (isEn ? '← Narrower' : '← Уже'),
+    title: isEn
+      ? 'Step permission scope in terminal before confirming (← / →)'
+      : 'Переключить область разрешения в терминале перед подтверждением (← / →)',
+    tone: 'default'
   };
 }
 export const ACTION_DEFINITIONS = [
@@ -166,6 +207,7 @@ export const ACTION_DEFINITIONS = [
       transport: 'tmux_raw',
       seatId: ctx.id,
       payload: '/compact',
+      ctxPct: ctx.ctxPct,
       label: `⚡ /compact (${ctx.ctxPct}%)`,
       title: `Контекст ${ctx.ctxPct}% — запустить сжатие сессии`,
       tone: ctx.isCritCtx ? 'critical' : (ctx.isHotCtx ? 'warn' : 'default')
@@ -231,6 +273,7 @@ export const ACTION_DEFINITIONS = [
 export function getSeatContextualActions(seat, screenText = '') {
   if (!seat || !seat.id) return [];
   const ctx = buildSeatContext(seat, screenText);
+  if (!ctx.canWriteBack) return [];
   const actions = [];
   for (const def of ACTION_DEFINITIONS) {
     if (def.precondition(ctx)) {
@@ -246,15 +289,22 @@ export function getSeatContextualActions(seat, screenText = '') {
 export function getManualHarnessActions(seat) {
   if (!seat || !seat.id) return [];
   const ctx = buildSeatContext(seat, '');
+  if (!ctx.canWriteBack || ctx.isShellExited) return [];
   const id = ctx.id;
   if (ctx.isPi) {
     return [
       { id: 'manual_enter', transport: 'tmux_key', seatId: id, payload: 'Enter', label: '⏎ Enter', tone: 'default' }
     ];
   }
+  if (ctx.isDevin) {
+    return [
+      { id: 'manual_compact', transport: 'tmux_raw', seatId: id, payload: '/compact', ctxPct: ctx.ctxPct, label: '⚡ /compact', tone: 'default' },
+      { id: 'manual_enter', transport: 'tmux_key', seatId: id, payload: 'Enter', label: '⏎ Enter', tone: 'default' }
+    ];
+  }
   if (ctx.isClaude) {
     return [
-      { id: 'manual_compact', transport: 'tmux_raw', seatId: id, payload: '/compact', label: '⚡ /compact', tone: 'default' },
+      { id: 'manual_compact', transport: 'tmux_raw', seatId: id, payload: '/compact', ctxPct: ctx.ctxPct, label: '⚡ /compact', tone: 'default' },
       { id: 'manual_clear', transport: 'tmux_raw', seatId: id, payload: '/clear', label: '🧹 /clear', tone: 'default' },
       { id: 'manual_cost', transport: 'tmux_raw', seatId: id, payload: '/cost', label: '💰 /cost', tone: 'default' },
       { id: 'manual_enter', transport: 'tmux_key', seatId: id, payload: 'Enter', label: '⏎ Enter', tone: 'default' }
@@ -262,13 +312,13 @@ export function getManualHarnessActions(seat) {
   }
   if (ctx.isAgy) {
     return [
-      { id: 'manual_compact', transport: 'tmux_raw', seatId: id, payload: '/compact', label: '⚡ /compact', tone: 'default' },
+      { id: 'manual_compact', transport: 'tmux_raw', seatId: id, payload: '/compact', ctxPct: ctx.ctxPct, label: '⚡ /compact', tone: 'default' },
       { id: 'manual_effort', transport: 'tmux_raw', seatId: id, payload: '/effort high', label: '⚙️ /effort', tone: 'default' },
       { id: 'manual_enter', transport: 'tmux_key', seatId: id, payload: 'Enter', label: '⏎ Enter', tone: 'default' }
     ];
   }
   return [
-    { id: 'manual_compact', transport: 'tmux_raw', seatId: id, payload: '/compact', label: '⚡ /compact', tone: 'default' },
+    { id: 'manual_compact', transport: 'tmux_raw', seatId: id, payload: '/compact', ctxPct: ctx.ctxPct, label: '⚡ /compact', tone: 'default' },
     { id: 'manual_new', transport: 'tmux_raw', seatId: id, payload: '/new', label: '🆕 /new', tone: 'default' },
     { id: 'manual_enter', transport: 'tmux_key', seatId: id, payload: 'Enter', label: '⏎ Enter', tone: 'default' }
   ];

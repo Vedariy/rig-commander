@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ONTOLOGY_VERSION,
   shouldIncludeLiveNode,
   updateContextHistory,
   buildOntologySnapshot,
   getSeatActiveObligation,
   getSituationsForSeat,
   getFleetBudgetRows,
+  getDecisionsForScope,
   classifyModelPool,
   computeModelPools
 } from '../openrig/assets/ontology/index.js';
@@ -159,4 +161,55 @@ test('absent working count stays unknown through live topology projection', () =
     assert.equal(seat.state, 'working');
     assert.equal(seat.assignedWorkCount, value ?? null);
   }
+});
+
+test('Ontology v2.3 projects shellExited/schemaDrift situations, Devin SWE pool, DecisionRecords and ControlPlaneState', () => {
+  const snap = buildOntologySnapshot({
+    availableRigs: [
+      { id: 'rig-live', name: 'rig-live', status: 'running', nodeCount: 2, runningCount: 1 },
+      { id: 'stand-qwen', name: 'stand-qwen', status: 'stopped', nodeCount: 1, runningCount: 0 }
+    ],
+    nodes: [
+      {
+        canonicalSessionName: 'dev-check-devin@rig-live',
+        rigId: 'rig-live',
+        runtime: 'devin-swe2',
+        model: 'swe-2-high',
+        activityState: { display: 'idle' },
+        shellExited: true
+      },
+      {
+        canonicalSessionName: 'dev-coder@rig-live',
+        rigId: 'rig-live',
+        runtime: 'codex',
+        model: 'gpt-6.2',
+        activityState: { display: 'working' },
+        schemaDrift: true
+      }
+    ],
+    decisions: [
+      { rigId: 'rig-live', dateFile: '2026-12-01', time: '19:40', slice: 'hitl-scope', decision: 'Use Left/Right stepper', reason: '1-2 changes scope in Devin CLI' },
+      { rigId: 'other-rig', dateFile: '2026-12-01', time: '18:00', slice: 'unrelated', decision: 'Skip', reason: 'Other rig' }
+    ],
+    autoConsent: { enabled: true, ruleCount: 19 },
+    circuitBreaker: { tripped: false }
+  });
+
+  assert.equal(ONTOLOGY_VERSION, '2.3');
+  assert.equal(snap.ontologyVersion, '2.3');
+  assert.equal(snap.seatsById['dev-check-devin@rig-live'].isAttentionRequired, true);
+  assert.ok(snap.situations.some(s => s.situationId === 'shell:dev-check-devin@rig-live' && s.severity === 'P1'));
+  assert.ok(snap.situations.some(s => s.situationId === 'drift:dev-coder@rig-live' && s.severity === 'P2'));
+  assert.deepEqual(snap.controlPlane.offlineRigs, ['stand-qwen']);
+  assert.equal(snap.guardrails.autoConsent.ruleCount, 19);
+
+  assert.equal(getDecisionsForScope(snap, 'all').length, 2);
+  assert.equal(getDecisionsForScope(snap, 'rig-live').length, 1);
+  assert.equal(getDecisionsForScope(snap, 'rig-live')[0].slice, 'hitl-scope');
+
+  assert.equal(classifyModelPool({ id: 'dev-check-devin@rig-live', harness: 'devin-swe2', model: 'swe-2-high' }), 'devin');
+  const pools = computeModelPools([
+    { id: 'dev-check-devin@rig-live', shortName: 'dev-check-devin', harness: 'devin-swe2', model: 'swe-2-high', state: 'working', ctxPct: null }
+  ], 'all');
+  assert.equal(pools[0].id, 'devin');
 });

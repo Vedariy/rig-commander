@@ -1724,43 +1724,64 @@ async function dispatchRawCommand({
 
 async function readRecentDecisions(limit = 12, nodes = []) {
   try {
-    let decisionsDir = process.env.OPENRIG_DECISIONS_DIR;
-    if (!decisionsDir) {
+    const candidateDirs = [];
+    const seenDirs = new Set();
+    const pushCandidate = (dir, rigId = '') => {
+      if (!dir || seenDirs.has(dir)) return;
+      seenDirs.add(dir);
+      candidateDirs.push({ dir, rigId });
+    };
+
+    if (process.env.OPENRIG_DECISIONS_DIR) {
+      pushCandidate(process.env.OPENRIG_DECISIONS_DIR, '');
+    } else {
       for (const n of nodes) {
         if (n && n.cwd) {
           const candidate = path.join(n.cwd, 'decisions');
           try {
             const st = await fs.stat(candidate);
-            if (st.isDirectory()) { decisionsDir = candidate; break; }
+            if (st.isDirectory()) {
+              const inferredRig = n.rigId || String(n.canonicalSessionName || '').split('@')[1] || '';
+              pushCandidate(candidate, inferredRig);
+            }
           } catch {}
         }
       }
+      if (candidateDirs.length === 0) {
+        pushCandidate(DECISIONS_DIR, '');
+      }
     }
-    if (!decisionsDir) {
-      decisionsDir = DECISIONS_DIR;
-    }
-    const files = (await fs.readdir(decisionsDir))
-      .filter(f => f.endsWith('.tsv'))
-      .sort()
-      .reverse();
+
     const rows = [];
-    for (const file of files.slice(0, 2)) {
-      const content = await fs.readFile(path.join(decisionsDir, file), 'utf-8');
-      const lines = content.trim().split('\n').reverse();
-      for (const line of lines) {
-        if (!line.trim() || line.startsWith('время\t')) continue;
-        const cols = line.split('\t');
-        if (cols.length >= 4) {
-          rows.push({
-            dateFile: file.replace('.tsv', ''),
-            time: cols[0] || '',
-            slice: cols[1] || '',
-            decision: cols[2] || '',
-            reason: cols[3] || '',
-            evidence: cols[4] || '',
-            outcome: cols[5] || ''
-          });
-          if (rows.length >= limit) return rows;
+    for (const { dir: decisionsDir, rigId } of candidateDirs) {
+      let files = [];
+      try {
+        files = (await fs.readdir(decisionsDir))
+          .filter(f => f.endsWith('.tsv'))
+          .sort()
+          .reverse();
+      } catch {
+        continue;
+      }
+      for (const file of files.slice(0, 2)) {
+        const content = await fs.readFile(path.join(decisionsDir, file), 'utf-8');
+        const lines = content.trim().split('\n').reverse();
+        for (const line of lines) {
+          if (!line.trim() || line.startsWith('время\t')) continue;
+          const cols = line.split('\t');
+          if (cols.length >= 4) {
+            rows.push({
+              rigId,
+              dateFile: file.replace('.tsv', ''),
+              time: cols[0] || '',
+              slice: cols[1] || '',
+              decision: cols[2] || '',
+              reason: cols[3] || '',
+              evidence: cols[4] || '',
+              outcome: cols[5] || ''
+            });
+            if (rows.length >= limit) return rows;
+          }
         }
       }
     }

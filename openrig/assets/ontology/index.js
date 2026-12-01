@@ -5,15 +5,18 @@ export {
   getSeatTriageSignal,
   buildSeatRelaunchCommand,
   isPiHarness,
+  isDevinHarness,
   ACTION_DEFINITIONS,
   NUDGE_QUEUE_PROMPTS,
   buildNudgeQueueAction,
+  buildAdjustPromptScopeAction,
   getSeatContextualActions,
   getManualHarnessActions,
   resolveActionFromFinding
 } from './actions.js';
 
 export {
+  ONTOLOGY_VERSION,
   shouldIncludeLiveNode,
   updateContextHistory,
   classifySeatOperationalState,
@@ -22,6 +25,7 @@ export {
   getSituationsForSeat,
   getFleetBudgetRows,
   getActionRecordsForSeat,
+  getDecisionsForScope,
   classifyModelPool,
   computeModelPools
 } from './snapshot.js';

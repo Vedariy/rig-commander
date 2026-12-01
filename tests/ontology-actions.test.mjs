@@ -5,7 +5,9 @@ import {
   CONTEXT_CRIT_PCT,
   buildSeatRelaunchCommand,
   isPiHarness,
+  isDevinHarness,
   buildNudgeQueueAction,
+  buildAdjustPromptScopeAction,
   getSeatContextualActions,
   getManualHarnessActions,
   resolveActionFromFinding
@@ -243,4 +245,38 @@ test('parked urgent (NEEDS INPUT) seat never exposes blind wake_parked_seat Ente
   );
   assert.equal(resolvedWake.id, 'open_live_terminal');
   assert.equal(resolvedWake.transport, 'modal_terminal');
+});
+
+test('Ontology v2.3 guards disconnected and read-only Swarm seats from write-back and supports Devin CLI actions', () => {
+  const disconnectedSeat = {
+    id: 'dev-coder@rig',
+    harness: 'codex',
+    state: 'urgent',
+    operationalState: 'disconnected',
+    hasLivePane: false,
+    ctxPct: 85
+  };
+  assert.deepEqual(getSeatContextualActions(disconnectedSeat), []);
+  assert.deepEqual(getManualHarnessActions(disconnectedSeat), []);
+
+  const swarmSeat = {
+    id: 'worker-1@swarm',
+    harness: 'codex',
+    state: 'working',
+    ctxPct: 82,
+    capabilities: { canSendKeys: false, readOnlyBoard: true }
+  };
+  assert.deepEqual(getSeatContextualActions(swarmSeat), []);
+  assert.deepEqual(getManualHarnessActions(swarmSeat), []);
+
+  const devinSeat = { id: 'dev-check-devin@rig', harness: 'devin-swe2', model: 'swe-2-high', state: 'idle', ctxPct: 58 };
+  assert.equal(isDevinHarness(devinSeat), true);
+  assert.deepEqual(getManualHarnessActions(devinSeat).map(a => a.payload), ['/compact', 'Enter']);
+
+  const prevScope = buildAdjustPromptScopeAction('dev-check-devin@rig', 'prev', 'en');
+  const nextScope = buildAdjustPromptScopeAction('dev-check-devin@rig', 'next', 'ru');
+  assert.equal(prevScope.id, 'adjust_prompt_scope');
+  assert.equal(prevScope.payload, 'Left');
+  assert.equal(nextScope.payload, 'Right');
+  assert.equal(nextScope.label, 'Шире →');
 });

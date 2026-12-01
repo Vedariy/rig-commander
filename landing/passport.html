@@ -646,8 +646,8 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.ont.l">Цифровой двойник</div>
-          <div class="kpi-val" style="color:var(--lavender);">Ontology v2.2</div>
-          <div class="kpi-note" data-i18n="kpi.ont.n">Objects • Guarded Actions • Advisory AI</div>
+          <div class="kpi-val" style="color:var(--lavender);">Ontology v2.3</div>
+          <div class="kpi-note" data-i18n="kpi.ont.n">10 Objects • Guarded Actions • Advisory AI</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.tests.l">Автотесты</div>
@@ -783,7 +783,7 @@
     <!-- SECTION 3: OPERATIONAL TWIN -->
     <section id="ontology">
       <div class="sec-head">
-        <h2 data-i18n="s3.title">3. Операционный цифровой двойник (Ontology v2.2)</h2>
+        <h2 data-i18n="s3.title">3. Операционный цифровой двойник (Ontology v2.3)</h2>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span class="sec-tag">OBJECTS • LINKS • GUARDED ACTIONS</span>
           <a class="cta-btn" href="/demo?track=ontology" data-i18n="s3.tryDemo">▶ Открыть в демо</a>
@@ -805,6 +805,8 @@
               <tr><td><code>Situation</code></td><td><span data-lang-block="ru">Приоритизированное исключение (<code>P0–P3</code>) с диагнозом и рекомендованным шагом</span><span data-lang-block="en">Prioritized exception (<code>P0–P3</code>) paired with diagnosis and safe remediation</span></td></tr>
               <tr><td><code>ActionRecord</code></td><td><span data-lang-block="ru">Аудируемый след команды оператора и автоматическая проверка её эффекта</span><span data-lang-block="en">Auditable record of an operator action and its verified postcondition outcome</span></td></tr>
               <tr><td><code>EvaluationRecord</code></td><td><span data-lang-block="ru">Независимая рекомендация <em>Advisory-Only</em> AI-оценщика с жёстким вето безопасности</span><span data-lang-block="en"><em>Advisory-Only</em> recommendation from the opt-in AI Evaluator with hard safety vetoes</span></td></tr>
+              <tr><td><code>DecisionRecord</code></td><td><span data-lang-block="ru">Опциональный архитектурный журнал решений рига (<code>decisions/*.tsv</code>) для сводки смены и трассировки слайсов</span><span data-lang-block="en">Optional rig-level architectural decision log (<code>decisions/*.tsv</code>) enriching shift digests and slice lineage</span></td></tr>
+              <tr><td><code>ControlPlaneState</code></td><td><span data-lang-block="ru">Состояние демона, офлайн-ригов, гигиены очереди и активных контуров защиты (Auto-Consent и авто-тормоз)</span><span data-lang-block="en">Daemon liveness, offline rigs, queue hygiene, and active safety guardrails (Auto-Consent &amp; circuit-breaker)</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -967,7 +969,7 @@
         'kpi.arch.n': 'Zero-Build ESM • SSE Push • 0% CPU (без вкладок)',
         'kpi.deps.l': 'Зависимости',
         'kpi.ont.l': 'Цифровой двойник',
-        'kpi.ont.n': 'Objects • Guarded Actions • Advisory AI',
+        'kpi.ont.n': '10 Objects • Guarded Actions • Advisory AI',
         'kpi.tests.l': 'Автотесты',
         'kpi.tests.n': '59 тестовых наборов • ~2.5s локально',
         'kpi.sec.l': 'Граница доверия',
@@ -1002,7 +1004,7 @@
         'r3.d': 'Аналитика и детекторы работают внеполосно без блокировки UI, а потоки SSE уходят в нулевую нагрузку при отсутствии активных вкладок.',
         'r4.t': '4. Действия по причине и с защитой',
         'r4.d': 'У здорового свободного узла нет лишних кнопок вмешательства; любая команда защищена от дублей и проходит автоматическую сверку результата.',
-        's3.title': '3. Операционный цифровой двойник (Ontology v2.2)',
+        's3.title': '3. Операционный цифровой двойник (Ontology v2.3)',
         's3.tryDemo': '▶ Открыть в демо',
         's3.obj.t': 'Ключевые сущности модели',
         's3.ent': 'Сущность',
@@ -1045,7 +1047,7 @@
         'kpi.arch.n': 'Zero-Build ESM • SSE Push • 0% Idle CPU (no tabs)',
         'kpi.deps.l': 'Dependencies',
         'kpi.ont.l': 'Digital Twin',
-        'kpi.ont.n': 'Objects • Guarded Actions • Advisory AI',
+        'kpi.ont.n': '10 Objects • Guarded Actions • Advisory AI',
         'kpi.tests.l': 'Automated Tests',
         'kpi.tests.n': '59 test suites • ~2.5s locally',
         'kpi.sec.l': 'Trust Boundary',
@@ -1080,7 +1082,7 @@
         'r3.d': 'Out-of-band analytics never block the UI, and SSE streams drop to zero polling load whenever no active client tab is open.',
         'r4.t': '4. Reason-driven, guarded controls',
         'r4.d': 'Healthy idle seats display zero write-back clutter; every operator action is deduplicated and verified against its expected postcondition.',
-        's3.title': '3. Operational Digital Twin (Ontology v2.2)',
+        's3.title': '3. Operational Digital Twin (Ontology v2.3)',
         's3.tryDemo': '▶ Open in Demo',
         's3.obj.t': 'Core Model Entities',
         's3.ent': 'Entity',

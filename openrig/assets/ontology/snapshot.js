@@ -1,7 +1,9 @@
-import { seatInRigScope } from '../domain/rig-scope.js';
+import { seatInRigScope, rigInScope } from '../domain/rig-scope.js';
 import { ganttChainColor, ganttRoleRank } from '../domain/gantt-model.js';
 import { getContextThermal, computeBurn } from '../domain/thermal.js';
 import { CONTEXT_WARN_PCT, CONTEXT_CRIT_PCT } from './actions.js';
+
+export const ONTOLOGY_VERSION = '2.3';
 
 const AGENT_ROLE_RE = /(check|qa|coder|owner|operator|senior|arch|lead)/i;
 
@@ -111,8 +113,9 @@ export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
     activityLabel = `🟠 ЗАДАЧИ (${assignedWorkCount})`;
   }
 
+  const isShellExited = !isDisconnected(liveNode) && Boolean(liveNode && liveNode.shellExited);
   const isHotCtx = hasPane(liveNode) && typeof ctxPct === 'number' && ctxPct >= CONTEXT_CRIT_PCT;
-  const isAttentionRequired = Boolean(state === 'urgent' || isParked || isHotCtx);
+  const isAttentionRequired = Boolean(state === 'urgent' || isParked || isShellExited || isHotCtx);
   const isCalmVisible = Boolean(isAttentionRequired || state === 'working');
 
   return {
@@ -324,10 +327,16 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
 
   // 4. Unified Situations (P0-P3)
   const situations = [];
+  const seenSituationIds = new Set();
+  const pushSituation = (sit) => {
+    if (!sit || !sit.situationId || seenSituationIds.has(sit.situationId)) return;
+    seenSituationIds.add(sit.situationId);
+    situations.push(sit);
+  };
   for (const seat of seats) {
     const sess = sessionsBySeatId[seat.seatId];
     if (seat.operationalState === 'urgent') {
-      situations.push({
+      pushSituation({
         situationId: `hitl:${seat.seatId}`,
         severity: 'P0',
         category: 'hitl',
@@ -336,8 +345,18 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
         reason: seat.needsInputReason || 'Остановлен на подтверждении в терминале'
       });
     }
+    if (seat.shellExited && seat.operationalState !== 'disconnected') {
+      pushSituation({
+        situationId: `shell:${seat.seatId}`,
+        severity: 'P1',
+        category: 'lifecycle',
+        targetSeatId: seat.seatId,
+        title: `${seat.shortName}: вышел в shell`,
+        reason: 'Процесс агента завершился и оставил голую оболочку терминала'
+      });
+    }
     if (seat.isParked) {
-      situations.push({
+      pushSituation({
         situationId: `parked:${seat.seatId}`,
         severity: 'P1',
         category: 'topology',
@@ -347,7 +366,7 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
       });
     }
     if (seat.hasLivePane !== false && sess && typeof sess.ctxPct === 'number' && sess.ctxPct >= CONTEXT_WARN_PCT) {
-      situations.push({
+      pushSituation({
         situationId: `ctx:${seat.seatId}`,
         severity: sess.ctxPct >= CONTEXT_CRIT_PCT ? 'P1' : 'P2',
         category: 'context',
@@ -356,13 +375,23 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
         reason: sess.burn.label
       });
     }
+    if (seat.schemaDrift) {
+      pushSituation({
+        situationId: `drift:${seat.seatId}`,
+        severity: 'P2',
+        category: 'contract',
+        targetSeatId: seat.seatId,
+        title: `${seat.shortName}: дрейф схемы`,
+        reason: 'Формат телеметрии провайдера отличается от ожидаемого контракта'
+      });
+    }
   }
 
   if (intelligence && Array.isArray(intelligence.allFindings)) {
     for (const f of intelligence.allFindings) {
       const targetSeatId = (f.actionPlan && f.actionPlan.seatTarget) || (f.metrics && f.metrics.affectedSeats && f.metrics.affectedSeats[0]) || null;
       const sevMap = { p0_urgent: 'P0', p1_high: 'P1', p2_medium: 'P2', p3_info: 'P3' };
-      situations.push({
+      pushSituation({
         situationId: `finding:${f.detectorId}:${targetSeatId || 'fleet'}`,
         severity: sevMap[f.severity] || 'P3',
         category: f.category || 'topology',
@@ -376,7 +405,41 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
   const sevRank = { P0: 0, P1: 1, P2: 2, P3: 3 };
   situations.sort((a, b) => (sevRank[a.severity] ?? 9) - (sevRank[b.severity] ?? 9));
 
+  // 5. DecisionRecords (optional rig-level architectural/lead TSV journal)
+  const rawDecisions = Array.isArray(data.decisions) ? data.decisions : [];
+  const decisions = rawDecisions.map((d, idx) => ({
+    id: d.id || `dec-${d.dateFile || 'tsv'}-${idx}`,
+    rigId: d.rigId || '',
+    dateFile: d.dateFile || '',
+    time: d.time || '',
+    slice: d.slice || '',
+    decision: d.decision || '',
+    reason: d.reason || '',
+    evidence: d.evidence || '',
+    outcome: d.outcome || ''
+  }));
+
+  // 6. ControlPlaneState & GuardrailState
+  const rawCp = data.controlPlane && typeof data.controlPlane === 'object' ? data.controlPlane : null;
+  const controlPlane = rawCp ? {
+    daemonStatus: rawCp.daemonStatus || (hasLiveDaemonData ? 'ok' : 'unknown'),
+    offlineRigs: Array.isArray(rawCp.offlineRigs) ? rawCp.offlineRigs : rigs.filter(r => r.status === 'stopped' || r.status === 'offline').map(r => r.rigId),
+    hygiene: rawCp.hygiene || null
+  } : {
+    daemonStatus: hasLiveDaemonData ? 'ok' : 'unknown',
+    offlineRigs: rigs.filter(r => r.status === 'stopped' || r.status === 'offline').map(r => r.rigId),
+    hygiene: null
+  };
+
+  const guardrails = {
+    autoConsent: data.autoConsent || null,
+    circuitBreaker: data.circuitBreaker || data.budgetBreaker || null
+  };
+
+  const evaluationRecords = Array.isArray(data.evaluations) ? data.evaluations : [];
+
   return {
+    ontologyVersion: ONTOLOGY_VERSION,
     timestamp: data.timestamp || new Date(nowMs).toISOString(),
     requestedRig: data.requestedRig || 'all',
     hasLiveDaemonData,
@@ -390,6 +453,10 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
     openObligations,
     situations,
     actionRecords: Array.isArray(data.actionAudit) ? data.actionAudit : [],
+    evaluationRecords,
+    decisions,
+    controlPlane,
+    guardrails,
     fleetUsageSummary: data.fleetUsageSummary || null,
     gitRadar,
     intelligence
@@ -406,9 +473,23 @@ export function getActionRecordsForSeat(snapshot, seatId, limit = 5) {
     .slice(0, Math.max(1, limit));
 }
 
+/**
+ * Pure selector: returns DecisionRecords scoped to the active rig filter (or matching visible slice ids).
+ */
+export function getDecisionsForScope(snapshot, rigFilter = 'all', visibleSlices = []) {
+  if (!snapshot || !Array.isArray(snapshot.decisions)) return [];
+  if (!rigFilter || rigFilter === 'all') return snapshot.decisions;
+  const sliceSet = new Set(Array.isArray(visibleSlices) ? visibleSlices : []);
+  return snapshot.decisions.filter(d =>
+    (d.rigId && rigInScope(rigFilter, d.rigId)) ||
+    (d.slice && sliceSet.has(d.slice))
+  );
+}
+
 const MODEL_POOL_SPECS = [
   { id: 'codex-gpt', name: '🟣 CODEX / GPT', color: '#a855f7' },
   { id: 'claude', name: '🟠 CLAUDE (Anthropic)', color: '#f59e0b' },
+  { id: 'devin', name: '🔷 DEVIN (SWE)', color: '#38bdf8' },
   { id: 'fast-open', name: '🟢 GLM / DEEPSEEK', color: '#00ff9d' },
   { id: 'terminal-agy', name: '🔵 TERMINAL / AGY', color: '#00f0ff' },
   { id: 'other', name: '🌐 OTHER MODELS', color: '#38bdf8' }
@@ -420,17 +501,19 @@ const MODEL_POOL_SPECS = [
  */
 export function classifyModelPool(seat) {
   const model = String((seat && seat.model) || '').toLowerCase();
-  const harness = String((seat && seat.harness) || '').toLowerCase();
+  const harness = String((seat && (seat.harness || seat.runtime || seat.detectedHarness)) || '').toLowerCase();
 
   if (/glm|deepseek|qwen/i.test(model)) return 'fast-open';
   if (/claude|sonnet|opus|haiku/i.test(model)) return 'claude';
+  if (/\bswe-\d|devin/i.test(model)) return 'devin';
   if (/gpt|sol|terra|codex|\bo[134]\b/i.test(model)) return 'codex-gpt';
-  if (/gemini|argon/i.test(model)) return 'terminal-agy';
+  if (/gemini|argon|neon|carbon|hydrogen/i.test(model)) return 'terminal-agy';
 
   if (harness === 'pi') return 'fast-open';
+  if (harness.includes('devin')) return 'devin';
   if (harness.includes('claude')) return 'claude';
   if (harness === 'codex') return 'codex-gpt';
-  if (harness === 'terminal' || harness.includes('agy')) return 'terminal-agy';
+  if (harness === 'terminal' || harness.includes('agy') || harness.includes('gemini')) return 'terminal-agy';
   return 'other';
 }
 
