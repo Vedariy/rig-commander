@@ -40,14 +40,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RigCommander">
   <meta property="og:title" content="RigCommander — Architecture & Security Passport">
-  <meta property="og:description" content="Local-first trust boundaries, 0-dependency architecture, Operational Twin, privacy & security guarantees, and 378 automated tests.">
+  <meta property="og:description" content="Local-first trust boundaries, 0-dependency architecture, Operational Twin, privacy & security guarantees, and 478 automated tests.">
   <meta property="og:url" content="https://rig-commander.vercel.app/passport">
   <meta property="og:image" content="https://rig-commander.vercel.app/media/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="RigCommander — Architecture & Security Passport">
-  <meta name="twitter:description" content="Local-first trust boundaries, 0-dep architecture, Operational Twin, hardened security guarantees & 378 automated tests.">
+  <meta name="twitter:description" content="Local-first trust boundaries, 0-dep architecture, Operational Twin, hardened security guarantees & 478 automated tests.">
   <meta name="twitter:image" content="https://rig-commander.vercel.app/media/og-card.png">
   <style>
     :root {
@@ -550,7 +550,7 @@
       <div class="eyebrow" data-i18n="hero.eyebrow">Архитектурный и операционный паспорт системы</div>
       <h1 data-i18n="hero.title">RigCommander // Command Deck</h1>
       <p class="hero-sub" data-i18n="hero.sub">
-        Локальный пульт управления параллельными ИИ-агентами в терминале (tmux, Claude Code, Codex CLI, Gemini CLI и OpenRig). Вместо ручного обхода вкладок показывает зависшие подтверждения HITL, перегрев контекста и Git Worktree — в отличие от облачных трейсеров (LangSmith/Langfuse), не требует аккаунта и оставляет вывод терминала на вашей машине.
+        Локальный пульт управления параллельными ИИ-агентами в терминале (tmux, Claude Code, Codex CLI, Gemini CLI, Devin CLI и OpenRig). Вместо ручного обхода вкладок показывает зависшие подтверждения HITL, перегрев контекста и Git Worktree — в отличие от облачных трейсеров (LangSmith/Langfuse), не требует аккаунта и оставляет вывод терминала на вашей машине.
       </p>
       <div class="hero-meta-bar">
         <span>MIT Open Source · 0 npm deps</span>
@@ -561,7 +561,7 @@
         <span>·</span>
         <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener"><span data-lang-block="ru">Сообщить об уязвимости</span><span data-lang-block="en">Security Advisories</span></a>
         <span>·</span>
-        <a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:#6ee7b7;">472/472 PASS (CI) ↗</a>
+        <a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:#6ee7b7;">478/478 PASS (CI) ↗</a>
         <span>·</span>
         <a href="https://github.com/Vedariy/rig-commander/tree/v3.15.1/tests" target="_blank" rel="noopener"><span data-lang-block="ru">Тесты v3.15.1</span><span data-lang-block="en">Tests v3.15.1</span></a>
       </div>
@@ -595,7 +595,7 @@
             </tr>
             <tr>
               <td><b><span data-lang-block="en">Local HTTP→TMUX CSRF &amp; DNS-Rebinding Protection</span><span data-lang-block="ru">Защита HTTP→TMUX от CSRF и DNS-rebinding</span></b></td>
-              <td><span data-lang-block="en">Strict <code>Host</code> and <code>Origin</code> checks plus a random per-process session token injected into loopback page load (required on mutating routes) — a malicious browser tab cannot drive your local terminals. Quick-action buttons (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>).</span><span data-lang-block="ru">Строгие проверки <code>Host</code> и <code>Origin</code> плюс случайный токен сессии процесса, выдаваемый локальной странице на <code>127.0.0.1</code> (обязателен для мутирующих маршрутов) — вредоносная вкладка браузера не сможет управлять вашими терминалами. Кнопки быстрых действий (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>).</span></td>
+              <td><span data-lang-block="en">Strict <code>Host</code> and <code>Origin</code> checks plus a random per-process session token injected into loopback page load (required on mutating routes) — a malicious browser tab cannot drive your local terminals. Quick-action buttons (<code>1 / 2 / 3 / ← / → / ↑ / ↓ / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>).</span><span data-lang-block="ru">Строгие проверки <code>Host</code> и <code>Origin</code> плюс случайный токен сессии процесса, выдаваемый локальной странице на <code>127.0.0.1</code> (обязателен для мутирующих маршрутов) — вредоносная вкладка браузера не сможет управлять вашими терминалами. Кнопки быстрых действий (<code>1 / 2 / 3 / ← / → / ↑ / ↓ / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>).</span></td>
               <td><span class="badge-ok"><span data-lang-block="en">BY DEFAULT</span><span data-lang-block="ru">ПО УМОЛЧАНИЮ</span></span></td>
             </tr>
             <tr>
@@ -651,8 +651,8 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.tests.l">Автотесты</div>
-          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">472 / 472 PASS ↗</a></div>
-          <div class="kpi-note" data-i18n="kpi.tests.n">45 тестовых наборов • ~3s локально</div>
+          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">478 / 478 PASS ↗</a></div>
+          <div class="kpi-note" data-i18n="kpi.tests.n">59 тестовых наборов • ~2.5s локально</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.sec.l">Граница доверия</div>
@@ -737,8 +737,8 @@
         <div class="subcard">
           <h3>🎨 <span data-lang-block="ru">Пульт и ситуационная осведомлённость</span><span data-lang-block="en">Presentation &amp; Situational Awareness</span></h3>
           <ul>
-            <li><span data-lang-block="ru"><strong>Адаптивная топология и Гант:</strong> режимы Динам/Фикс, X-Ray магистрали у курсора, поддорожечный Гант задач и хронологический Handoff Flow.</span><span data-lang-block="en"><strong>Adaptive Topology &amp; Gantt:</strong> Dynamic/Fixed graph modes, cursor-anchored Route X-Ray, non-overlapping sub-lane Task Gantt, and Handoff Flow.</span></li>
-            <li><span data-lang-block="ru"><strong>Live TMUX и быстрый триаж:</strong> потоковый 80-строчный просмотр терминала через SSE, палитра команд <code>⌘K</code>, сводка смены и радар веток Git.</span><span data-lang-block="en"><strong>Live TMUX &amp; Fast Triage:</strong> SSE-streamed 80-line terminal inspection, <code>⌘K</code> Command Palette, Shift Catch-Up Digest, and Git Worktree Radar.</span></li>
+            <li><span data-lang-block="ru"><strong>Dark Cockpit HUD и Радар ожидания:</strong> однострочная верхняя панель (<code>48 px</code>) с единым слотом исключений, свёрнутым дровером старта, сгруппированными авариями shell, честной математикой вкладок и единым нижним доком (<code>36 px</code>) для тихих кластеров и дорожек слайсов.</span><span data-lang-block="en"><strong>Dark Cockpit HUD &amp; Wait Radar:</strong> single-row <code>48 px</code> topbar with a unified exception slot, auto-collapsing startup drawer, grouped shell-exit incidents, honest tab counts, and a unified <code>36 px</code> bottom dock for quiet clusters and slice swimlanes.</span></li>
+            <li><span data-lang-block="ru"><strong>Топология, Гант и Live TMUX:</strong> режимы Динам/Фикс с компактными бейджами контекста, X-Ray магистрали у курсора, поддорожечный Гант, Handoff Flow, термо-кривая контекста прямо на кнопках <code>/compact</code>, палитра <code>⌘K</code> и радар веток Git.</span><span data-lang-block="en"><strong>Topology, Gantt &amp; Live TMUX:</strong> Dynamic/Fixed graph with compact context badges, cursor-anchored Route X-Ray, sub-lane Gantt, Handoff Flow, embedded thermal curve on <code>/compact</code> buttons, <code>⌘K</code> palette, and Git Worktree Radar.</span></li>
             <li><span data-lang-block="ru"><strong>Нулевая сборка:</strong> нативные ES-модули браузера, дизайн-токены Dark Cockpit и мобильный 5-кнопочный PWA-док без тяжёлых бандлов.</span><span data-lang-block="en"><strong>Zero-Build UI:</strong> native browser ES modules, Dark Cockpit design tokens, and a 5-tab mobile PWA dock with zero bundler overhead.</span></li>
           </ul>
         </div>
@@ -755,7 +755,7 @@
           <ul>
             <li><span data-lang-block="ru"><strong>Безопасные действия:</strong> каждая кнопка управления учитывает тип харнеса, проверяет предусловия, блокирует двойную отправку и сверяет фактический результат в журнале аудита.</span><span data-lang-block="en"><strong>Safe Controls:</strong> every operator action respects the agent runtime, checks preconditions, prevents duplicate sends, and verifies the post-action outcome automatically.</span></li>
             <li><span data-lang-block="ru"><strong>Авто-тормоз и Telegram HITL:</strong> настраиваемые лимиты бюджета и циклов доработок QA плюс удалённое подтверждение критичных запросов с телефона.</span><span data-lang-block="en"><strong>Circuit-Breaker &amp; Telegram HITL:</strong> configurable spend/rework caps plus optional remote confirmation of critical prompts from your phone.</span></li>
-            <li><span data-lang-block="ru"><strong>Прозрачный open-source цикл:</strong> запуск одной командой <code>npx rig-commander@3.15.1 --read-only</code>, встроенное безопасное самообновление и 472 автоматических теста.</span><span data-lang-block="en"><strong>Transparent Open-Source Delivery:</strong> single-command <code>npx rig-commander@3.15.1 --read-only</code> launch, built-in safe self-update, and 472 automated tests.</span></li>
+            <li><span data-lang-block="ru"><strong>Прозрачный open-source цикл:</strong> запуск одной командой <code>npx rig-commander@3.15.1 --read-only</code>, встроенное безопасное самообновление и 478 автоматических тестов.</span><span data-lang-block="en"><strong>Transparent Open-Source Delivery:</strong> single-command <code>npx rig-commander@3.15.1 --read-only</code> launch, built-in safe self-update, and 478 automated tests.</span></li>
           </ul>
         </div>
       </div>
@@ -816,8 +816,8 @@
               <tr><th data-i18n="s3.cat">Категория действия</th><th data-i18n="s3.post">Гарантия и сверка результата</th></tr>
             </thead>
             <tbody>
-              <tr><td><strong><span data-lang-block="ru">HITL-ответы в терминале</span><span data-lang-block="en">Terminal HITL Approvals</span></strong></td><td><span data-lang-block="ru">Показываются только при реальном запросе подтверждения; аудит подтверждает выход из состояния ожидания</span><span data-lang-block="en">Shown only on active confirmation prompts; audit verifies the seat exits waiting state</span></td></tr>
-              <tr><td><strong><span data-lang-block="ru">Сжатие или ротация контекста</span><span data-lang-block="en">Context Compaction / Rotation</span></strong></td><td><span data-lang-block="ru">Отправляет <code>/compact</code> на поддерживаемых рантаймах с проверкой снижения контекста либо предлагает безопасный перезапуск</span><span data-lang-block="en">Dispatches <code>/compact</code> on supported harnesses with drop verification, or suggests safe seat rotation</span></td></tr>
+              <tr><td><strong><span data-lang-block="ru">HITL-ответы и область доступа</span><span data-lang-block="en">Terminal HITL &amp; Scope Controls</span></strong></td><td><span data-lang-block="ru">Поддержка числовых (Claude/Codex/Gemini) и стрелочных (Devin CLI) промптов с переключением области разрешения (<code>← / →</code>) и повторным подтверждением широких прав; аудит сверяет выход из ожидания</span><span data-lang-block="en">Supports both numbered (Claude/Codex/Gemini) and arrow-navigated (Devin CLI) prompts with live scope stepping (<code>← / →</code>) and second-click guard on broader grants; audit verifies exit from waiting state</span></td></tr>
+              <tr><td><strong><span data-lang-block="ru">Сжатие или ротация контекста</span><span data-lang-block="en">Context Compaction / Rotation</span></strong></td><td><span data-lang-block="ru">Отправляет <code>/compact</code> на поддерживаемых рантаймах (с визуальной термо-кривой контекста на кнопке и сверкой снижения) либо предлагает безопасный перезапуск</span><span data-lang-block="en">Dispatches <code>/compact</code> on supported harnesses (with an embedded thermal curve preview and drop verification), or suggests safe seat rotation</span></td></tr>
               <tr><td><strong><span data-lang-block="ru">Пробуждение и разбор очереди</span><span data-lang-block="en">Wake &amp; Queue Nudge</span></strong></td><td><span data-lang-block="ru">Различает запаркованный узел, простой на пустом промпте и аварийный выход в shell (никогда не шлёт команды в мёртвый shell)</span><span data-lang-block="en">Distinguishes parked seats, idle prompts, and crashed bare shells (never sends keystrokes to a dead shell)</span></td></tr>
               <tr><td><strong><span data-lang-block="ru">Аварийная остановка</span><span data-lang-block="en">Safe Interrupt</span></strong></td><td><span data-lang-block="ru">Доступна только для активных узлов; дубликаты и гонки кликов блокируются на клиенте и сервере</span><span data-lang-block="en">Enabled only on active seats; accidental double-sends and races are blocked end-to-end</span></td></tr>
               <tr><td><strong><span data-lang-block="ru">Навигация и расследование</span><span data-lang-block="en">Inspection &amp; Navigation</span></strong></td><td><span data-lang-block="ru">Мгновенный переход к проблемному слайсу в Ганте, Handoff Flow, диффу Git или 80-строчному TMUX без модификации состояния</span><span data-lang-block="en">Read-only drill-down into Gantt slices, Handoff Flow, Git diffs, or 80-line live TMUX</span></td></tr>
@@ -865,7 +865,7 @@
           </tr>
           <tr>
             <td><b><span data-lang-block="ru">Безопасность терминала, ручной ввод и вето</span><span data-lang-block="en">Terminal Controls, Manual Confirm &amp; Vetoes</span></b></td>
-            <td><span data-lang-block="ru">Кнопки быстрых действий (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>)</span><span data-lang-block="en">Quick-action buttons (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>)</span></td>
+            <td><span data-lang-block="ru">Кнопки быстрых действий (<code>1 / 2 / 3 / ← / → / ↑ / ↓ / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>)</span><span data-lang-block="en">Quick-action buttons (<code>1 / 2 / 3 / ← / → / ↑ / ↓ / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>)</span></td>
             <td><span class="badge-ok">TESTED</span></td>
           </tr>
           <tr>
@@ -891,7 +891,7 @@
     <section id="quality">
       <div class="sec-head">
         <h2 data-i18n="s5.title">5. Верификация, тестирование и запуск</h2>
-        <span class="sec-tag">NODE --TEST • 472/472 PASS</span>
+        <span class="sec-tag">NODE --TEST • 478/478 PASS</span>
       </div>
       <table>
         <thead>
@@ -909,18 +909,18 @@
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">3-линзовый Инспектор, Онтология и Аудит</span><span data-lang-block="en">3-Lens Inspector, Operational Twin &amp; Audit</span></b></td>
-            <td><span data-lang-block="ru">Закреплённая шапка кресла с 4 доказательствами, вердикт с явным «Не вмешиваться», линзы Агент / Обязательства / QA, честные клики карточек, быстрый <code>/compact</code> с 50% и автоматическая сверка postcondition</span><span data-lang-block="en">Pinned seat chrome with 4-step proof bar, Executive Verdict with explicit "Do not intervene", Agent / Obligations / QA lenses, honest card clicks, inline <code>/compact</code> from 50%, and postcondition audit verification</span></td>
+            <td><b><span data-lang-block="ru">3-линзовый Инспектор, Multi-Harness HITL и Аудит</span><span data-lang-block="en">3-Lens Inspector, Multi-Harness HITL &amp; Audit</span></b></td>
+            <td><span data-lang-block="ru">Закреплённая шапка кресла с 4 доказательствами, вердикт с явным «Не вмешиваться», числовые и стрелочные промпты (Devin CLI + степпер области <code>← / →</code> + определение idle/модели), <code>/compact</code> с термо-кривой и сверка postcondition</span><span data-lang-block="en">Pinned seat chrome with 4-step proof bar, Executive Verdict with explicit "Do not intervene", numbered &amp; arrow-navigated HITL prompts (Devin CLI + <code>← / →</code> scope stepper + idle/model parity), thermal-curve <code>/compact</code>, and postcondition audit verification</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Аналитика флота, FinOps, Git и Смены</span><span data-lang-block="en">Fleet Advisor, FinOps, Git &amp; Shifts</span></b></td>
-            <td><span data-lang-block="ru">Поиск узких мест и возвратов QA, расчёт <code>SUB vs PAYG</code>, радар веток и конфликтов Git worktree, журнал смен с редакцией секретов, <code>100%</code> паритет EN/RU</span><span data-lang-block="en">Bottleneck &amp; QA rework detection, <code>SUB vs PAYG</code> economics, Git worktree &amp; overlap conflict radar, redacted shift history digest, and 100% EN/RU parity</span></td>
+            <td><b><span data-lang-block="ru">Dark Cockpit Topbar, Радар, FinOps, Git и Смены</span><span data-lang-block="en">Dark Cockpit Topbar, Wait Radar, FinOps &amp; Shifts</span></b></td>
+            <td><span data-lang-block="ru">Однострочная шапка (<code>48 px</code>) с единым слотом исключений, группировка аварий shell и честные счётчики Радара, расчёт <code>SUB vs PAYG</code>, радар веток и конфликтов Git worktree, журнал смен с редакцией секретов и <code>100%</code> паритет EN/RU</span><span data-lang-block="en">Single-row <code>48 px</code> topbar with unified exception slot, grouped shell-exit incidents and honest Wait Radar counts, <code>SUB vs PAYG</code> economics, Git worktree conflict radar, redacted shift history digest, and 100% EN/RU parity</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Топология, Мульти-риг, Гант и Палитра ⌘K</span><span data-lang-block="en">Topology, Multi-Rig, Gantt &amp; ⌘K Palette</span></b></td>
-            <td><span data-lang-block="ru">Чекбоксовый мультивыбор ригов, бейджи магистралей по касательной, стабильное раскрытие карточек вниз, анти-коллинеарная раскладка (0–17+ узлов), поддорожечный Гант и палитра ⌘K</span><span data-lang-block="en">Checkbox Multi-Rig picker, tangent-aligned highway badges, stable downward card expansion, anti-collinear Dynamic/Fixed layout (0–17+ seats), sub-lane Gantt, and ⌘K palette</span></td>
+            <td><b><span data-lang-block="ru">Топология, Нижний док, Гант и Палитра ⌘K</span><span data-lang-block="en">Topology, Bottom Dock, Gantt &amp; ⌘K Palette</span></b></td>
+            <td><span data-lang-block="ru">Чекбоксовый мультивыбор ригов, единый нижний док (<code>36 px</code>) для тихих кластеров и слайсов, компактные бейджи контекста на узлах, бейджи магистралей по касательной, анти-коллинеарная раскладка (0–17+ узлов), поддорожечный Гант и палитра ⌘K</span><span data-lang-block="en">Checkbox Multi-Rig picker, consolidated <code>36 px</code> bottom dock for quiet clusters and swimlanes, compact retained-context node badges, tangent-aligned highway badges, anti-collinear layout (0–17+ seats), sub-lane Gantt, and ⌘K palette</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
@@ -935,7 +935,7 @@
         <div class="cmd-box"><span data-i18n="cmd.ro">Safe zero-write first launch</span>npx rig-commander@3.15.1 --read-only</div>
         <div class="cmd-box"><span data-i18n="cmd.npx">Instant zero-install launch</span>npx rig-commander@3.15.1</div>
         <div class="cmd-box"><span data-i18n="cmd.start">Run locally from repository (:7440)</span>npm start</div>
-        <div class="cmd-box"><span data-i18n="cmd.test">Run all automated tests (~1s)</span>npm test</div>
+        <div class="cmd-box"><span data-i18n="cmd.test">Run all automated tests (~2.5s)</span>npm test</div>
       </div>
     </section>
   </main>
@@ -960,7 +960,7 @@
         'nav.demo': 'Живое демо',
         'hero.eyebrow': 'Архитектурный и операционный паспорт системы',
         'hero.title': 'RigCommander // Command Deck',
-        'hero.sub': 'Локальный пульт управления параллельными ИИ-агентами в терминале (tmux, Claude Code, Codex CLI, Gemini CLI и OpenRig). Вместо ручного обхода вкладок показывает зависшие подтверждения HITL, перегрев контекста и Git Worktree — в отличие от облачных трейсеров (LangSmith/Langfuse), не требует аккаунта и оставляет вывод терминала на вашей машине.',
+        'hero.sub': 'Локальный пульт управления параллельными ИИ-агентами в терминале (tmux, Claude Code, Codex CLI, Gemini CLI, Devin CLI и OpenRig). Вместо ручного обхода вкладок показывает зависшие подтверждения HITL, перегрев контекста и Git Worktree — в отличие от облачных трейсеров (LangSmith/Langfuse), не требует аккаунта и оставляет вывод терминала на вашей машине.',
         'kpi.class.l': 'Класс системы',
         'kpi.class.n': 'Dark Cockpit • Management-by-Exception',
         'kpi.arch.l': 'Архитектура',
@@ -969,7 +969,7 @@
         'kpi.ont.l': 'Цифровой двойник',
         'kpi.ont.n': 'Objects • Guarded Actions • Advisory AI',
         'kpi.tests.l': 'Автотесты',
-        'kpi.tests.n': '45 тестовых наборов • ~3s локально',
+        'kpi.tests.n': '59 тестовых наборов • ~2.5s локально',
         'kpi.sec.l': 'Граница доверия',
         'kpi.sec.n': 'Local-Only • Signed Sessions • Idempotent',
         's1.title': '1. Контекст системы, гарантии и границы доверия (C4 Level 1)',
@@ -1021,7 +1021,7 @@
         'cmd.ro': 'Безопасный первый запуск без записи',
         'cmd.npx': 'Мгновенный запуск без установки',
         'cmd.start': 'Локальный запуск из репозитория (:7440)',
-        'cmd.test': 'Прогон всех автотестов (~1s)',
+        'cmd.test': 'Прогон всех автотестов (~2.5s)',
         'footer.landing': 'Главная',
         'footer.guide': 'Руководство',
         'footer.demo': 'Живое демо',
@@ -1038,7 +1038,7 @@
         'nav.demo': 'Live Demo',
         'hero.eyebrow': 'Architectural & Security System Passport',
         'hero.title': 'RigCommander // Command Deck',
-        'hero.sub': 'Local-first command deck for parallel terminal AI agents (tmux, Claude Code, Codex CLI, Gemini CLI & OpenRig). Instead of hopping across panes, it surfaces blocked HITL prompts, context overheating, and Git Worktrees — unlike cloud tracers (LangSmith/Langfuse), it needs no account and keeps terminal output on your machine.',
+        'hero.sub': 'Local-first command deck for parallel terminal AI agents (tmux, Claude Code, Codex CLI, Gemini CLI, Devin CLI & OpenRig). Instead of hopping across panes, it surfaces blocked HITL prompts, context overheating, and Git Worktrees — unlike cloud tracers (LangSmith/Langfuse), it needs no account and keeps terminal output on your machine.',
         'kpi.class.l': 'System Class',
         'kpi.class.n': 'Dark Cockpit • Management-by-Exception',
         'kpi.arch.l': 'Architecture',
@@ -1047,7 +1047,7 @@
         'kpi.ont.l': 'Digital Twin',
         'kpi.ont.n': 'Objects • Guarded Actions • Advisory AI',
         'kpi.tests.l': 'Automated Tests',
-        'kpi.tests.n': '45 test suites • ~3s locally',
+        'kpi.tests.n': '59 test suites • ~2.5s locally',
         'kpi.sec.l': 'Trust Boundary',
         'kpi.sec.n': 'Local-Only • Signed Sessions • Idempotent',
         's1.title': '1. System Context, Security Guarantees & Trust Boundaries (C4 Level 1)',
@@ -1099,7 +1099,7 @@
         'cmd.ro': 'Safe zero-write first launch',
         'cmd.npx': 'Instant zero-install launch',
         'cmd.start': 'Run locally from repository (:7440)',
-        'cmd.test': 'Run all automated tests (~1s)',
+        'cmd.test': 'Run all automated tests (~2.5s)',
         'footer.landing': 'Landing',
         'footer.guide': 'User Guide',
         'footer.demo': 'Live Demo',
