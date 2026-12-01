@@ -151,7 +151,7 @@ export function classifyInspectorLifecycleState(agent, opts = {}) {
     if (agent.state === 'urgent' && !telemetryOffline) return 'waiting_human';
     if (telemetryOffline || agent.schemaDrift) return 'blind';
   }
-  if (agent.shellExited || agent.state === 'dead' || agent.state === 'offline') {
+  if (agent.shellExited || agent.operationalState === 'disconnected' || agent.intentionallyStopped || agent.state === 'dead' || agent.state === 'offline') {
     return 'stopped';
   }
   if (agent.state === 'urgent' || (agent.needsInputCount && agent.needsInputCount > 0)) {
@@ -211,11 +211,13 @@ export function buildSeatTruthEvidence(agent, opts = {}) {
   const isSwarm = Boolean(agent.capabilities && agent.capabilities.readOnlyBoard === true && agent.capabilities.canSendKeys === false);
   const processProof = agent.shellExited
     ? { status: 'fail', detail: en ? 'Agent exited to bare shell' : 'Агент вышел в голый shell' }
-    : isSwarm
-      ? { status: 'ok', detail: en ? 'Read-only swarm board source' : 'Источник swarm board (только чтение)' }
-      : agent.hasLivePane === false
-        ? { status: 'warn', detail: en ? 'Archived JSONL — no live tmux pane' : 'Архив JSONL — нет живой tmux-панели' }
-        : { status: 'ok', detail: en ? 'Live tmux pane attached' : 'Живая tmux-панель активна' };
+    : agent.operationalState === 'disconnected'
+      ? { status: 'fail', detail: en ? 'Seat stopped / disconnected — no live process' : 'Кресло остановлено / отключено — нет живого процесса' }
+      : isSwarm
+        ? { status: 'ok', detail: en ? 'Read-only swarm board source' : 'Источник swarm board (только чтение)' }
+        : agent.hasLivePane === false
+          ? { status: 'warn', detail: en ? 'Archived JSONL — no live tmux pane' : 'Архив JSONL — нет живой tmux-панели' }
+          : { status: 'ok', detail: en ? 'Live tmux pane attached' : 'Живая tmux-панель активна' };
 
   const harness = String(agent.detectedHarness || agent.harness || '').trim();
   const model = String(agent.model || '').trim();

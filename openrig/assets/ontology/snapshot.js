@@ -41,10 +41,12 @@ export function updateContextHistory(prevHistory, ctxPct, nowMs = Date.now()) {
   return history;
 }
 
-const disconnectedStates = new Set(['detached', 'disconnected', 'stopped']);
+const disconnectedStates = new Set(['detached', 'disconnected', 'stopped', 'exited', 'recoverable']);
 
 function isDisconnected(node) {
-  return disconnectedStates.has(node?.lifecycleState) || disconnectedStates.has(node?.sessionStatus);
+  return node?.intentionallyStopped === true ||
+    disconnectedStates.has(node?.lifecycleState) ||
+    disconnectedStates.has(node?.sessionStatus);
 }
 
 function hasPane(node) {
@@ -214,6 +216,7 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
       parkedData,
       shellExited: Boolean(liveNode && liveNode.shellExited),
       lifecycleState: liveNode.lifecycleState || null,
+      intentionallyStopped: Boolean(liveNode && liveNode.intentionallyStopped),
       hasLivePane: hasPane(liveNode),
       isAttentionRequired: fsm.isAttentionRequired,
       isCalmVisible: fsm.isCalmVisible,

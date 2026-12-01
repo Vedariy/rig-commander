@@ -3923,9 +3923,13 @@
             }
             if (removedIds.has(selectedAgentId)) {
               const seatPrefix = String(selectedAgentId).split('@')[0] + '@';
-              const liveMatch = snapshot.seats.find(s => inCurrentRig(s.seatId) && s.seatId.startsWith(seatPrefix));
-              selectedAgentId = (liveMatch && liveMatch.seatId) ||
-                (currentRigFilter === 'all' && snapshot.seats[0]?.seatId) || '';
+              const scopedSeats = snapshot.seats.filter(s => inCurrentRig(s.seatId));
+              const liveMatch = scopedSeats.find(s => s.seatId.startsWith(seatPrefix) && s.operationalState !== 'disconnected' && !s.intentionallyStopped);
+              const preferredLive = scopedSeats.find(s => s.state === 'urgent' && s.operationalState !== 'disconnected') ||
+                scopedSeats.find(s => s.state === 'working' && s.operationalState !== 'disconnected') ||
+                scopedSeats.find(s => s.operationalState !== 'disconnected' && !s.intentionallyStopped) ||
+                (currentRigFilter === 'all' ? snapshot.seats[0] : scopedSeats[0]);
+              selectedAgentId = (liveMatch && liveMatch.seatId) || (preferredLive && preferredLive.seatId) || '';
               hasDoneInitialCapture = true;
               if (selectedAgentId) fetchTerminalCapture(selectedAgentId, true);
             }
@@ -3966,6 +3970,8 @@
             }
             target.operationalState = seat.operationalState;
             target.lifecycleState = seat.lifecycleState;
+            target.intentionallyStopped = Boolean(seat.intentionallyStopped);
+            target.hasLivePane = seat.hasLivePane;
             target.activityLabel = seat.activityLabel;
             target.needsInputCount = seat.needsInputCount;
             target.needsInputReason = seat.needsInputReason;
@@ -4002,7 +4008,16 @@
         window.LIVE_RAW_NODES = Array.isArray(data.nodes) ? data.nodes : [];
         const wasLive = IS_LIVE;
         IS_LIVE = true;
-        if (!AGENTS.some(a => a.id === selectedAgentId)) selectedAgentId = AGENTS[0]?.id || '';
+        if (!AGENTS.some(a => a.id === selectedAgentId && inCurrentRig(a.id))) {
+          const scopedAgents = AGENTS.filter(a => inCurrentRig(a.id));
+          const liveAgents = scopedAgents.filter(a => a.operationalState !== 'disconnected' && !a.intentionallyStopped);
+          const best = liveAgents.find(a => a.state === 'urgent') ||
+            liveAgents.find(a => a.state === 'working') ||
+            liveAgents[0] ||
+            scopedAgents[0] ||
+            AGENTS[0];
+          selectedAgentId = best?.id || '';
+        }
         if (!wasLive) resilienceUi?.refresh();
         if (resilienceUi && typeof resilienceUi.setControlPlane === 'function') {
           resilienceUi.setControlPlane(data.controlPlane || null);

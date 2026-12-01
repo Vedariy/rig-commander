@@ -48,3 +48,16 @@ test('retained samples stay distinct from live context and cannot create a live 
   assert.equal(zero.ctxPct,0);assert.equal(zero.retainedCtxPct,null);
   assert.equal(observe('running','idle',{contextUsage:null}).agent.ctxPct,null);
 });
+
+test('exited recoverable intentionallyStopped seat is classified disconnected with retained context', () => {
+  const stopped = observe('recoverable', 'unknown', {
+    sessionStatus: 'exited',
+    intentionallyStopped: true,
+    contextUsage: { source: 'transcript', usedPercentage: 4, sampledAt: new Date(now).toISOString() }
+  });
+  assert.equal(stopped.agent.operationalState, 'disconnected');
+  assert.equal(stopped.agent.hasLivePane, false);
+  assert.equal(stopped.agent.intentionallyStopped, true);
+  assert.equal(stopped.agent.ctxPct, null);
+  assert.equal(stopped.agent.retainedCtxPct, 4);
+});
