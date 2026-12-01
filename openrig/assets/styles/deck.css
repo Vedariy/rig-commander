@@ -8677,6 +8677,66 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   pointer-events: none;
 }
 /* Preserve native ordinal order and full scope text on inline and modal surfaces. */
+.hitl-scope-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.hitl-scope-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #cbd5e1;
+}
+.hitl-scope-lbl {
+  color: #94a3b8;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+.hitl-scope-slider {
+  color: #38bdf8;
+  letter-spacing: 1px;
+  font-weight: 800;
+}
+.hitl-scope-val {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #f8fafc;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.hitl-scope-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.hitl-scope-stepper .hitl-scope-btn {
+  min-height: 26px !important;
+  height: auto !important;
+  padding: 3px 8px !important;
+  margin: 0 !important;
+  font-size: 10px !important;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap !important;
+}
 .hitl-option-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

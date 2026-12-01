@@ -3178,7 +3178,8 @@
         }
         disarmAlwaysConfirmBtn(btn);
       }
-      sendTerminalKey(seat, key, statusElId, 'answer_prompt_option', btn);
+      const actionId = btn.getAttribute('data-action-override') || 'answer_prompt_option';
+      sendTerminalKey(seat, key, statusElId, actionId, btn);
     }
 
 
@@ -4818,6 +4819,8 @@
           a.ctxHistory = [{ t: Date.now(), pct: 18 }];
           a.compactionsCount = (a.compactionsCount || 0) + 1;
           detail = `CTX ${prevPct}% → 18%`;
+        } else if (act === 'adjust_prompt_scope') {
+          detail = 'область разрешения переключена';
         } else if (act === 'answer_prompt_option' || act === 'proceed_prompt' || act === 'cancel_prompt') {
           const cancelled = act === 'cancel_prompt' || /^3\b|^Escape$/i.test(text);
           a.state = cancelled ? 'idle' : 'working';
@@ -4845,7 +4848,9 @@
         }
       }
 
-      DEMO_SCREEN_OVERRIDES[seat] = { actionId: act, text, previousPct, cancelled: act === 'cancel_prompt' || /^3\b|^Escape$/i.test(text) };
+      if (act !== 'adjust_prompt_scope') {
+        DEMO_SCREEN_OVERRIDES[seat] = { actionId: act, text, previousPct, cancelled: act === 'cancel_prompt' || /^3\b|^Escape$/i.test(text) };
+      }
       if (window.ONTOLOGY_SNAPSHOT && Array.isArray(window.ONTOLOGY_SNAPSHOT.actionRecords)) {
         window.ONTOLOGY_SNAPSHOT.actionRecords.unshift({
           execId: `demo-${Date.now()}`,
@@ -4998,7 +5003,11 @@
       const guard = getDeckActionGuard();
       const scopeKey = typeof buildSeatScopeKey === 'function' ? buildSeatScopeKey(seat) : `seat:${seat}`;
       const fingerprint = typeof buildSeatSendKey === 'function' ? buildSeatSendKey(seat, type, text) : `send:${seat}:${type}:${text}`;
-      const cooldownMs = (type === 'key' || type === 'raw') ? (DEFAULT_DESTRUCTIVE_COOLDOWN_MS || 2200) : (DEFAULT_ACTION_COOLDOWN_MS || 1800);
+      const isScopeStep = actionId === 'adjust_prompt_scope';
+      const cooldownMs = isScopeStep
+        ? 180
+        : ((type === 'key' || type === 'raw') ? (DEFAULT_DESTRUCTIVE_COOLDOWN_MS || 2200) : (DEFAULT_ACTION_COOLDOWN_MS || 1800));
+      const scopeCooldownMs = isScopeStep ? 160 : 450;
       const statusEl = statusElId ? document.getElementById(statusElId) : null;
 
       const onBlocked = (acq) => {
@@ -5045,6 +5054,12 @@
             setTimeout(() => { toast.style.display = 'none'; }, 2200);
           }
           // Immediate updates (terminal + telemetry reconciliation)
+          if (isScopeStep) {
+            setTimeout(() => {
+              fetchTerminalCapture(selectedAgentId, true);
+              if (modalSeatId) fetchModalCapture();
+            }, 150);
+          }
           setTimeout(() => {
             fetchTerminalCapture(selectedAgentId, true);
             if (modalSeatId) fetchModalCapture();
@@ -5096,10 +5111,10 @@
         return runSend('');
       }
       const res = await guard.runGuarded(
-        { scopeKey, fingerprint, cooldownMs, scopeCooldownMs: 450, onBlocked },
+        { scopeKey, fingerprint, cooldownMs, scopeCooldownMs, onBlocked },
         ({ idempotencyKey }) => runSend(idempotencyKey)
       );
-      scheduleControlUnlockSync(450);
+      scheduleControlUnlockSync(scopeCooldownMs);
       scheduleControlUnlockSync(cooldownMs);
       return res;
     }

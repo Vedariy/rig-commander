@@ -11,7 +11,8 @@ export function inferActionId(type, payload) {
     if (p === 'C-c') return 'interrupt_execution';
     if (p === 'Escape') return 'cancel_prompt';
     if (p === 'Enter') return 'wake_parked_seat';
-    if (/^[1-9y]\s+Enter$/i.test(p)) return 'answer_prompt_option';
+    if (p === 'Left' || p === 'Right') return 'adjust_prompt_scope';
+    if (/^(?:[1-9y]|(?:Up|Down)(?:\s+(?:Up|Down))*)\s+Enter$/i.test(p)) return 'answer_prompt_option';
   }
   return 'send_message';
 }
@@ -99,6 +100,7 @@ export class ActionAuditLog {
   record({ actionId, evalId = null, seatId, type, payload, httpStatus, ok, baseline = null, nowMs = Date.now() }) {
     const resolvedActionId = actionId || inferActionId(type, payload);
     const execId = `act-${nowMs.toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const immediateVerified = Boolean(ok && resolvedActionId === 'adjust_prompt_scope');
     const entry = {
       execId,
       actionId: resolvedActionId,
@@ -111,9 +113,11 @@ export class ActionAuditLog {
       httpStatus: Number(httpStatus) || (ok ? 200 : 500),
       ok: Boolean(ok),
       baseline,
-      postconditionStatus: ok ? 'pending' : 'failed',
-      postconditionDetail: ok ? 'Ожидание подтверждения телеметрией…' : `Отклонено (HTTP ${httpStatus || 500})`,
-      verifiedAt: null
+      postconditionStatus: ok ? (immediateVerified ? 'verified' : 'pending') : 'failed',
+      postconditionDetail: ok
+        ? (immediateVerified ? 'Область разрешения переключена' : 'Ожидание подтверждения телеметрией…')
+        : `Отклонено (HTTP ${httpStatus || 500})`,
+      verifiedAt: immediateVerified ? new Date(nowMs).toISOString() : null
     };
     this.records.unshift(entry);
     if (this.records.length > this.maxRecords) {

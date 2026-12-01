@@ -2619,8 +2619,14 @@ async function sendToSeat({ req, json, body: payload }) {
 
   // Server-side duplicate-dispatch / double-click idempotency guard
   const idempotencyKey = String(req.headers['x-idempotency-key'] || payload.idempotencyKey || '').trim();
+  const isScopeStep = type === 'key' && (text === 'Left' || text === 'Right' || actionId === 'adjust_prompt_scope');
   const semanticKey = buildSeatSendKey(seat, type, text);
-  const idem = sendIdempotency.begin({ idempotencyKey, seatId: seat, semanticKey });
+  const idem = sendIdempotency.begin({
+    idempotencyKey,
+    seatId: seat,
+    semanticKey,
+    semanticTtlMs: isScopeStep ? 160 : null
+  });
   if (idem.action === 'replay') {
     await json(idem.status, idem.body);
     return;

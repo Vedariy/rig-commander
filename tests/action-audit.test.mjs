@@ -8,7 +8,10 @@ test('inferActionId maps raw and key payloads to canonical action IDs', () => {
   assert.equal(inferActionId('key', 'C-c'), 'interrupt_execution');
   assert.equal(inferActionId('key', 'Escape'), 'cancel_prompt');
   assert.equal(inferActionId('key', 'Enter'), 'wake_parked_seat');
+  assert.equal(inferActionId('key', 'Left'), 'adjust_prompt_scope');
+  assert.equal(inferActionId('key', 'Right'), 'adjust_prompt_scope');
   assert.equal(inferActionId('key', '2 Enter'), 'answer_prompt_option');
+  assert.equal(inferActionId('key', 'Down Enter'), 'answer_prompt_option');
   assert.equal(inferActionId('msg', 'hello'), 'send_message');
 });
 
@@ -146,4 +149,21 @@ test('inferActionId and ActionAuditLog verify nudge_queue when seat starts worki
   const verified = log.list(1)[0];
   assert.equal(verified.postconditionStatus, 'verified');
   assert.match(verified.postconditionDetail, /working/);
+});
+
+test('ActionAuditLog immediately verifies adjust_prompt_scope without waiting for HITL exit', () => {
+  const log = new ActionAuditLog({ maxRecords: 5, timeoutMs: 30_000 });
+  const t0 = 1_700_000_000_000;
+  const rec = log.record({
+    seatId: 'dev-check-devin@rig',
+    type: 'key',
+    payload: 'Left',
+    httpStatus: 200,
+    ok: true,
+    baseline: { displayState: 'needs-input', needsInputCount: 1 },
+    nowMs: t0
+  });
+  assert.equal(rec.actionId, 'adjust_prompt_scope');
+  assert.equal(rec.postconditionStatus, 'verified');
+  assert.ok(rec.verifiedAt);
 });

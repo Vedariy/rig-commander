@@ -12,8 +12,8 @@ const HITL_BOTTOM_YN_RE = /(?:\[Y\/n\]|\[y\/N\]|\(y\/n\)|run\s+this\s+command\?|
 
 // Covers ALL Unicode Braille spinner glyphs (U+2801..U+28FF, incl. ⠋..⠏ and ⣟⣯⣷⣾⣽⣻⢿⡿) + active streaming & Antigravity CLI task markers
 const ACTIVE_TERMINAL_WORK_RE = /(?:[\u2801-\u28FF]\s+\S|esc\s+to\s+interrupt|ctrl\+c\s+to\s+(?:interrupt|stop|cancel)|(?:thinking|reasoning|generating|streaming|searching|evaluating)\.{2,3}|running\s+\d+\s+test|working\s*\(\d+|⏳\s*running|[○●]\s+running\b|●\s*\[\d{2}:\d{2}:\d{2}\][^\n]*\brunning\b)/i;
-const IDLE_FOOTER_MARKER_RE = /(?:^\?\s*for\s+shortcuts\b|^>\s*accept-edits\s+mode\b|shift\+tab\s+to\s+cycle|bypass\s+permissions\s+on\b|auto-accept\s+edits\s+on\b|enter\s+to\s+send\b.*shortcuts|type\s+your\s+message|ask\s+codex\s+to\s+do\s+anything|ask\s+anything|send\s+a\s+message|[·•]\s*Ready\s*[·•])/i;
-const IDLE_BARE_PROMPT_RE = /^\s*[›❯>]\s*(?:$|try\s+"|\/help\b|accept-edits\b|ask\s+codex\b)/i;
+const IDLE_FOOTER_MARKER_RE = /(?:^\?\s*for\s+shortcuts\b|^>\s*accept-edits\s+mode\b|shift\+tab\s+to\s+cycle|bypass\s+permissions\s+on\b|auto-accept\s+edits\s+on\b|enter\s+to\s+send\b.*shortcuts|type\s+your\s+message|ask\s+codex\s+to\s+do\s+anything|ask\s+devin\s+to\s+build\s+features|ctrl\+o\s+to\s+expand\s+edits|\bswe-\d+(?:\.\d+)?(?:\s+\w+)?\s*[·•]\s*(?:autonomous|interactive)\b|ask\s+anything|send\s+a\s+message|[·•]\s*Ready\s*[·•])/i;
+const IDLE_BARE_PROMPT_RE = /^\s*[❭›❯>▸]\s*(?:$|try\s+"|\/help\b|accept-edits\b|ask\s+codex\b|ask\s+devin\b)/i;
 // Bare OS shell prompts (zsh/bash/sh) indicating the AI agent process exited back to shell
 const SHELL_EXIT_PROMPT_RE = /^(?:[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\s+\S.*[%$#]|(?:sh|bash|zsh)-\d+\.\d+[$%#]|-[a-zA-Z0-9._-]+\s+\S+\s*[%$#]?|[~\/][^\s]*\s*[%$])\s*$/;
 
@@ -402,20 +402,52 @@ function extractPromptContextLines(screen, maxLines = 3) {
   return picked.reverse();
 }
 
+const SCOPE_SLIDER_RE = /←\s*([◼■▪◻□▫]+)\s*→\s*(.+)$/;
+const SCOPE_FOOTER_RE = /←→\s*(?:1-\d+\s*)?scope\b/i;
+
+function extractPromptScopeControl(screen, rawOptions = []) {
+  const hasFooterHint = SCOPE_FOOTER_RE.test(screen.split(/\r?\n/).slice(-8).join('\n'));
+  for (const opt of rawOptions) {
+    const m = String(opt?.fullText || '').match(SCOPE_SLIDER_RE);
+    if (m) {
+      return {
+        hasScopeToggle: true,
+        slider: m[1].trim(),
+        currentScope: safePromptText(m[2].replace(/\s+/g, ' ').trim()),
+        prevKey: 'Left',
+        nextKey: 'Right'
+      };
+    }
+  }
+  if (hasFooterHint) {
+    return {
+      hasScopeToggle: true,
+      slider: '',
+      currentScope: '',
+      prevKey: 'Left',
+      nextKey: 'Right'
+    };
+  }
+  return null;
+}
+
 /** Presentation data for both approval surfaces. Only sanitized text reaches their tooltips. */
 export function getHitlPromptPresentation(screenText) {
   const screen = typeof screenText === 'string' ? stripTerminalFormatting(screenText) : '';
   const hitl = detectPlainHitlPrompt(screen);
-  if (!hitl.blocked) return { preview: '', fullCommand: '', options: [], contextLines: [] };
+  if (!hitl.blocked) return { preview: '', fullCommand: '', options: [], contextLines: [], scopeControl: null };
   const fullCommand = safePromptText(currentPromptCommand(screen));
   const characters = Array.from(fullCommand);
   const preview = characters.length > 180 ? characters.slice(0, 179).join('') + '…' : fullCommand;
+  const scopeControl = extractPromptScopeControl(screen, hitl.options);
   const options = hitl.options.map(opt => {
-    const fullText = safePromptText(opt.fullText);
-    return fullText === opt.fullText ? opt : { ...opt, fullText, shortLabel: fullText };
+    const cleanedSliderText = String(opt.fullText || '').replace(/\s*←\s*[◼■▪◻□▫]+\s*→\s*/g, ' · ');
+    const fullText = safePromptText(cleanedSliderText);
+    const shortLabel = fullText.length > 44 ? fullText.slice(0, 42) + '…' : fullText;
+    return fullText === opt.fullText ? opt : { ...opt, fullText, shortLabel };
   });
   const contextLines = extractPromptContextLines(screen, 3);
-  return { preview, fullCommand, options, contextLines };
+  return { preview, fullCommand, options, contextLines, scopeControl };
 }
 
 export function extractHitlCommandPreview(screenText) {
@@ -451,11 +483,15 @@ export function extractDetectedTerminalModel(screenText) {
   const claudeBanner = sample.match(/\b(Claude\s+(?:Opus|Sonnet|Haiku)\s+\d+(?:\.\d+)?)\b/i);
   if (claudeBanner && claudeBanner[1]) return claudeBanner[1].trim();
 
+  // Devin CLI footer: "SWE-2 High · autonomous"
+  const devinFooter = sample.match(/\b(SWE-\d+(?:\.\d+)?(?:\s+(?:High|Medium|Low|Pro|Mini))?)\b/i);
+  if (devinFooter && devinFooter[1]) return devinFooter[1].trim();
+
   return '';
 }
 
 /**
- * Detects whether an idle agent prompt line (› / ❯ / >) currently holds unsent typed text
+ * Detects whether an idle agent prompt line (❭ / › / ❯ / >) currently holds unsent typed text
  * (as opposed to an empty input or built-in placeholder like "Ask Codex to do anything").
  */
 export function hasDirtyTerminalInputBox(screenText) {
@@ -468,12 +504,12 @@ export function hasDirtyTerminalInputBox(screenText) {
   for (let i = tail10.length - 1; i >= 0; i--) {
     const line = tail10[i];
     if (IDLE_FOOTER_MARKER_RE.test(line.trim())) continue;
-    const m = line.match(/^\s*[›❯>]\s*(.*)$/);
+    const m = line.match(/^\s*[❭›❯>▸]\s*(.*)$/);
     if (!m) continue;
     if (IDLE_BARE_PROMPT_RE.test(line)) return false;
     const content = m[1].trim();
     if (!content) return false;
-    if (/^(?:ask\s+codex\b|ask\s+anything\b|type\s+your\s+message\b|send\s+a\s+message\b|try\s+"|\/help\b|accept-edits\b)/i.test(content)) {
+    if (/^(?:ask\s+codex\b|ask\s+devin\b|ask\s+anything\b|type\s+your\s+message\b|send\s+a\s+message\b|try\s+"|\/help\b|accept-edits\b)/i.test(content)) {
       return false;
     }
     return true;
@@ -526,7 +562,7 @@ export function classifyTerminalScreen(screenText, hint = '') {
   let harness = 'generic';
   if (/antigravity cli|accept-edits mode|gemini \d|tab amend/i.test(raw) || lowerHint.includes('agy')) {
     harness = 'antigravity';
-  } else if (/←\s*[◼■▪□]+\s*→|↑↓\s*select\s*[·•]\s*←→|save to global config\.json/i.test(raw) || lowerHint.includes('devin')) {
+  } else if (/←\s*[◼■▪◻□▫]+\s*→|↑↓\s*select\s*[·•]\s*←→|save to global config\.json|ask devin to build features|\bswe-\d+(?:\.\d+)?(?:\s+\w+)?\s*[·•]\s*(?:autonomous|interactive)\b|app\.devin\.ai/i.test(raw) || lowerHint.includes('devin')) {
     harness = 'devin';
   } else if (/ask codex to do anything|tell codex what to do/i.test(raw) || lowerHint.includes('codex')) {
     harness = 'codex';

@@ -270,7 +270,7 @@ export function dedupeRadarItemsByAgent(items) {
 
 export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, statusElId = 'cmdSendStatus') {
   const { td, escapeHtml, getControlLockAttrs } = ctx;
-  const { preview, fullCommand, options, contextLines = [] } = getHitlPromptPresentation(screenText);
+  const { preview, fullCommand, options, contextLines = [], scopeControl = null } = getHitlPromptPresentation(screenText);
   if (!preview && !options.length) return '';
   const agent = Array.isArray(ctx.agents) ? ctx.agents.find(a => a && a.id === seatId) : null;
   const shortName = ctx.shortSeat ? ctx.shortSeat(seatId) : String(seatId || '').split('@')[0];
@@ -332,6 +332,18 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   };
 
   const optionsHtml = options.map(opt => renderOptBtn(opt, opt === primaryOpt)).join('');
+  let scopeStepperHtml = '';
+  if (scopeControl && scopeControl.hasScopeToggle) {
+    const renderScopeBtn = (keyStr, labelKey) => {
+      const fp = buildSeatSendKey(seatId, 'key', keyStr);
+      const rawLock = getControlLockAttrs(scopeKey, fp);
+      const lockAttrs = guardBlocked && !/\bdisabled\b/.test(rawLock) ? `${rawLock} disabled` : rawLock;
+      return `<button type="button" class="action-pill key-pill key-neutral hitl-scope-btn" title="${escapeHtml(td('insp.hitlScopeTip'))}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(keyStr)}" data-action-override="adjust_prompt_scope" data-status="${escapeHtml(statusElId)}"${lockAttrs} onclick="triggerPromptOption(this)">${escapeHtml(td(labelKey))}</button>`;
+    };
+    const sliderHtml = scopeControl.slider ? `<span class="hitl-scope-slider">${escapeHtml(scopeControl.slider)}</span>` : '';
+    const scopeValHtml = scopeControl.currentScope ? `<code class="hitl-scope-val">${escapeHtml(scopeControl.currentScope)}</code>` : '';
+    scopeStepperHtml = `<div class="hitl-scope-stepper" role="group" aria-label="${escapeHtml(td('insp.hitlScopeLabel'))}"><span class="hitl-scope-meta"><span class="hitl-scope-lbl">${escapeHtml(td('insp.hitlScopeLabel'))}:</span>${sliderHtml}${scopeValHtml}</span><span class="hitl-scope-actions">${renderScopeBtn(scopeControl.prevKey || 'Left', 'insp.hitlScopePrev')}${renderScopeBtn(scopeControl.nextKey || 'Right', 'insp.hitlScopeNext')}</span></div>`;
+  }
   const alwaysNoteHtml = options.some(isAlwaysOption)
     ? `<span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span>`
     : '';
@@ -345,6 +357,7 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       ${termContextHtml}
       ${guardBannerHtml}
       <span class="hitl-options-kicker" style="font-family:var(--font-mono); font-size:10.5px; color:#fbbf24; font-weight:800;">${td('insp.promptOptions')}</span>
+      ${scopeStepperHtml}
       <div class="hitl-option-list">${optionsHtml}</div>
       ${alwaysNoteHtml}
       ${truncatedNoteHtml}

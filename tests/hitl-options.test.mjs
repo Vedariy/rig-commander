@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getHitlPromptPresentation, classifyTerminalScreen } from '../openrig/assets/domain/prompt-parser.js';
+import {
+  getHitlPromptPresentation,
+  classifyTerminalScreen,
+  extractDetectedTerminalModel,
+  hasDirtyTerminalInputBox
+} from '../openrig/assets/domain/prompt-parser.js';
 import { renderInteractivePromptOptionsHtml } from '../openrig/assets/ui/inspector-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 import { readFile } from 'node:fs/promises';
@@ -70,7 +75,7 @@ test('working heart actually runs the existing pulse keyframes, with reduced mot
   assert.ok(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.heart-anim\s*\{\s*animation:\s*none;/.test(css));
 });
 
-function confirmationFixture(lang = 'en') {
+function confirmationFixture(lang = 'en', customScreen = screen) {
   const sent = [], timers = new Map(), observers = new Set();
   let now = 10000, nextTimer = 0;
   const td = (key, values) => tDeck(lang, key, values);
@@ -86,7 +91,7 @@ function confirmationFixture(lang = 'en') {
     sendTerminalKey(seat, key, status, action) { sent.push([seat, key, status, action]); }
   };
   vm.runInNewContext(handlerCode, sandbox);
-  const html = renderInteractivePromptOptionsHtml({ td, escapeHtml, getControlLockAttrs: () => '' }, 'qa@fixture', screen);
+  const html = renderInteractivePromptOptionsHtml({ td, escapeHtml, getControlLockAttrs: () => '' }, 'qa@fixture', customScreen);
   const buttons = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, body]) => {
     const data = new Map([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&')]));
     const chip = { textContent: '', hidden: true };
@@ -238,5 +243,84 @@ test('Devin CLI unnumbered arrow-navigated permission prompts (wide & narrow wra
   const shifted = classifyTerminalScreen(devinCursorOnSecond, 'devin-swe2');
   assert.equal(shifted.blocked, true);
   assert.deepEqual(shifted.options.map(o => o.keyStroke), ['Up Enter', 'Enter', 'Escape']);
+});
+
+test('Devin CLI scope stepper extracts slider/scope, renders Left/Right buttons, and dispatches adjust_prompt_scope', () => {
+  const standardPres = getHitlPromptPresentation(screen);
+  assert.equal(standardPres.scopeControl, null);
+
+  const devinPrompt = [
+    ' ⏺ Requesting write access to /private/tmp/qa-sandbox',
+    '',
+    '❭ Allow                                                          ← ◼◼ → Session  Write(/private/tmp)',
+    '  Yes, and allow all `mkdir` commands to run outside the sandbox                 (Save to global config.json)',
+    '  Deny',
+    '',
+    '↑↓ select · ←→ 1-2 scope · ↵ confirm · esc cancel'
+  ].join('\n');
+
+  const pres = getHitlPromptPresentation(devinPrompt);
+  assert.deepEqual(pres.scopeControl, {
+    hasScopeToggle: true,
+    slider: '◼◼',
+    currentScope: 'Session Write(/private/tmp)',
+    prevKey: 'Left',
+    nextKey: 'Right'
+  });
+  assert.equal(pres.options[0].fullText, 'Allow · Session Write(/private/tmp)');
+
+  for (const lang of ['en', 'ru']) {
+    const td = (k, v) => tDeck(lang, k, v);
+    const html = renderInteractivePromptOptionsHtml({ td, escapeHtml, getControlLockAttrs: () => '' }, 'dev-check-devin@fixture', devinPrompt);
+    assert.match(html, /class="hitl-scope-stepper"/);
+    assert.ok(html.includes(td('insp.hitlScopeLabel')));
+    assert.ok(html.includes(td('insp.hitlScopePrev')));
+    assert.ok(html.includes(td('insp.hitlScopeNext')));
+    assert.match(html, /data-key="Left"[^>]*data-action-override="adjust_prompt_scope"/);
+    assert.match(html, /data-key="Right"[^>]*data-action-override="adjust_prompt_scope"/);
+
+    const f = confirmationFixture(lang, devinPrompt);
+    const leftBtn = f.buttons.find(b => b.getAttribute('data-key') === 'Left');
+    const rightBtn = f.buttons.find(b => b.getAttribute('data-key') === 'Right');
+    const enterBtn = f.buttons.find(b => b.getAttribute('data-key') === 'Enter');
+    const cancelBtn = f.buttons.find(b => b.getAttribute('data-key') === 'Escape');
+    assert.ok(leftBtn && rightBtn && enterBtn && cancelBtn);
+    f.click(leftBtn);
+    f.click(rightBtn);
+    // Session-scoped Allow arms 5s double-confirm on 1st click and confirms on 2nd click
+    f.click(enterBtn);
+    assert.equal(f.sent.length, 2);
+    f.click(enterBtn);
+    f.click(cancelBtn);
+    assert.deepEqual(f.sent, [
+      ['qa@fixture', 'Left', 'cmdSendStatus', 'adjust_prompt_scope'],
+      ['qa@fixture', 'Right', 'cmdSendStatus', 'adjust_prompt_scope'],
+      ['qa@fixture', 'Enter', 'cmdSendStatus', 'answer_prompt_option'],
+      ['qa@fixture', 'Escape', 'cmdSendStatus', 'answer_prompt_option']
+    ]);
+  }
+});
+
+test('Devin CLI idle/autonomous screen detects harness, model, idle state, and clean vs dirty input box', () => {
+  const devinIdle = [
+    ' ✓ Completed QA checks for batch 1.',
+    '',
+    '❭ Ask Devin to build features, fix bugs, or work on your code',
+    '───────────────────────────────────────────────────────────────',
+    'SWE-2 High · autonomous                  ctrl+o to expand edits'
+  ].join('\n');
+
+  const cls = classifyTerminalScreen(devinIdle, '');
+  assert.equal(cls.harness, 'devin');
+  assert.equal(cls.state, 'idle');
+  assert.equal(cls.blocked, false);
+  assert.equal(extractDetectedTerminalModel(devinIdle), 'SWE-2 High');
+  assert.equal(hasDirtyTerminalInputBox(devinIdle), false);
+
+  const devinDirty = devinIdle.replace(
+    '❭ Ask Devin to build features, fix bugs, or work on your code',
+    '❭ run final verification on staging'
+  );
+  assert.equal(hasDirtyTerminalInputBox(devinDirty), true);
 });
 

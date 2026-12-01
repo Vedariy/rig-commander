@@ -214,13 +214,16 @@ export class ServerIdempotencyCache {
    *  - `{ action: 'reject', status: 409, reason }` if same key/seat is currently in-flight or exact same command was just sent
    *  - `{ action: 'proceed', complete(status, body), abort() }` if allowed to execute
    */
-  begin({ idempotencyKey = '', seatId = '', semanticKey = '' } = {}) {
+  begin({ idempotencyKey = '', seatId = '', semanticKey = '', semanticTtlMs = null } = {}) {
     const now = this.nowFn();
     this._prune(now);
 
     const cleanKey = String(idempotencyKey || '').trim().slice(0, 128);
     const cleanSeat = String(seatId || '').trim();
     const cleanSemantic = String(semanticKey || '').trim();
+    const effectiveSemanticTtl = Number.isFinite(semanticTtlMs) && semanticTtlMs >= 0
+      ? Number(semanticTtlMs)
+      : this.semanticTtlMs;
 
     if (cleanKey) {
       const cached = this.byKey.get(cleanKey);
@@ -272,7 +275,7 @@ export class ServerIdempotencyCache {
         }
         if (cleanSemantic && status >= 200 && status < 300) {
           this._boundedSet(this.bySemantic, cleanSemantic, {
-            expiresAt: doneAt + this.semanticTtlMs,
+            expiresAt: doneAt + effectiveSemanticTtl,
             execId: (body && body.execId) || ''
           });
         }

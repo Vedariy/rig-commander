@@ -125,3 +125,29 @@ test('ServerIdempotencyCache replays exact idempotencyKey and rejects rapid sema
   tx2.abort();
   assert.equal(cache.inFlightSeats.size, 0);
 });
+
+test('ServerIdempotencyCache honors per-call semanticTtlMs override for rapid scope stepping', () => {
+  let now = 80_000;
+  const cache = new ServerIdempotencyCache({
+    keyTtlMs: 30_000,
+    semanticTtlMs: 1500,
+    nowFn: () => now
+  });
+  const scopeKey = buildSeatSendKey('dev-check-devin@rig', 'key', 'Left');
+
+  const step1 = cache.begin({ idempotencyKey: 'req-step-1', seatId: 'dev-check-devin@rig', semanticKey: scopeKey, semanticTtlMs: 160 });
+  assert.equal(step1.action, 'proceed');
+  step1.complete(200, { ok: true, execId: 'step-1' });
+
+  // Bounce within 100ms is still suppressed
+  now += 100;
+  const bounce = cache.begin({ idempotencyKey: 'req-step-bounce', seatId: 'dev-check-devin@rig', semanticKey: scopeKey, semanticTtlMs: 160 });
+  assert.equal(bounce.action, 'reject');
+  assert.equal(bounce.status, 409);
+
+  // Deliberate second step after 200ms proceeds cleanly (without waiting 1500ms)
+  now += 100;
+  const step2 = cache.begin({ idempotencyKey: 'req-step-2', seatId: 'dev-check-devin@rig', semanticKey: scopeKey, semanticTtlMs: 160 });
+  assert.equal(step2.action, 'proceed');
+  step2.complete(200, { ok: true, execId: 'step-2' });
+});
