@@ -263,13 +263,13 @@
 
     <!-- COLUMN B: SANKEY TOPOLOGY GRAPH + PROPORTIONAL SLICE SWIMLANES -->
     <section class="panel" id="panelCenter">
-      <div class="panel-header">
-        <span style="display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap;">
-          <span id="centerPanelTitle" data-i18n="center.graphTitle">🕸️ МАГИСТРАЛИ ВЫЗОВОВ</span>
-          <span id="centerScopeSlot" style="display:inline-flex; align-items:center; gap:6px;"></span>
+      <div class="panel-header center-panel-header">
+        <span style="display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:nowrap; overflow:hidden;">
+          <span id="centerPanelTitle" class="center-panel-title" data-i18n="center.graphTitle">🕸️ МАГИСТРАЛИ ВЫЗОВОВ</span>
+          <span id="centerScopeSlot" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;"></span>
         </span>
-        <span style="display:flex; align-items:center; gap:6px;">
-          <span id="activeFilterLabel" style="color:#00ff9d" data-i18n="center.allHighways">ВСЕ МАГИСТРАЛИ</span>
+        <span style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+          <span id="activeFilterLabel" hidden></span>
           <div class="hud-segmented-group graph-layout-switch" id="graphLayoutSwitch" role="group" aria-label="Graph layout mode">
             <button type="button" class="hud-segment-btn active" id="btnLayoutDynamic" onclick="setGraphLayoutMode('dynamic')" data-i18n="graph.layoutDynamic">Динам</button>
             <button type="button" class="hud-segment-btn" id="btnLayoutFixed" onclick="setGraphLayoutMode('fixed')" data-i18n="graph.layoutFixed">Фикс</button>
@@ -2003,12 +2003,14 @@
       const el = document.getElementById('activeFilterLabel');
       if (!el) return;
       if (currentSliceFilter === 'all') {
+        el.hidden = true;
         el.className = '';
-        el.style.color = '#00ff9d';
+        el.style.color = '';
         el.removeAttribute('title');
         el.onclick = null;
-        el.textContent = td('center.allHighways');
+        el.textContent = '';
       } else {
+        el.hidden = false;
         el.className = 'active-filter-chip';
         el.style.color = '';
         el.title = deckLang === 'en' ? 'Click to reset slice filter' : 'Нажмите, чтобы сбросить фильтр потока';

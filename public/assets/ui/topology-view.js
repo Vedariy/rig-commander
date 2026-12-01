@@ -369,9 +369,12 @@ export function renderTopologyEdgesHtml({
     const segClass = isLive ? 'is-live' : (isQueuedStatic ? `is-${statusKey}` : 'is-ghost');
     const isDormantGhost = isGhost &&
       (layoutResult.tiers[edge.from] === 'dormant' || layoutResult.tiers[edge.to] === 'dormant');
+    const fromRig = String(n1?.rigId || (String(edge.from || '').includes('@') ? String(edge.from).split('@')[1] : '')).trim();
+    const toRig = String(n2?.rigId || (String(edge.to || '').includes('@') ? String(edge.to).split('@')[1] : '')).trim();
+    const isCrossRig = Boolean(fromRig && toRig && fromRig !== toRig);
     const trunkWidth = isLive
       ? Math.min(9, Math.max(4, Math.round(Math.log2(1 + (edge.calls || 1)) * 2.1)))
-      : (isQueuedStatic ? 2.6 : 2);
+      : (isQueuedStatic ? (isCrossRig ? 2 : 2.6) : 2);
     const streamWidth = Math.min(4, Math.max(2, Math.round(trunkWidth * 0.45)));
 
     const isVisibleSlice = !hasSliceMatch || isEdgeInSlice(edge);
@@ -412,7 +415,7 @@ export function renderTopologyEdgesHtml({
     }
 
     return `
-      <g class="edge-group ${segClass} ${isP0 ? 'is-p0-anomaly' : ''} ${isDormantGhost ? 'is-dormant-edge' : ''} ${dimmedClass} ${hoverFocusClass}" style="--edge-stroke:${edgeColor};" data-from="${escapeHtml(edge.from)}" data-to="${escapeHtml(edge.to)}" data-slice="${escapeHtml(edge.slice)}" data-edge-status="${escapeHtml(statusKey)}" data-edge-severity="${isP0 ? 'p0' : 'routine'}" onclick="selectEdge(${edgeIdx}, event)">
+      <g class="edge-group ${segClass} ${isP0 ? 'is-p0-anomaly' : ''} ${isCrossRig ? 'is-cross-rig' : ''} ${isDormantGhost ? 'is-dormant-edge' : ''} ${dimmedClass} ${hoverFocusClass}" style="--edge-stroke:${edgeColor};" data-from="${escapeHtml(edge.from)}" data-to="${escapeHtml(edge.to)}" data-slice="${escapeHtml(edge.slice)}" data-edge-status="${escapeHtml(statusKey)}" data-edge-severity="${isP0 ? 'p0' : 'routine'}"${isCrossRig ? ' data-cross-rig="1"' : ''} onclick="selectEdge(${edgeIdx}, event)">
         <title>${escapeHtml(tooltipText)}</title>
         <path d="${pathD}" stroke="transparent" stroke-width="18" fill="none" style="pointer-events:stroke;" />
         <path d="${isLive ? (trunkPathD || pathD) : pathD}" class="edge-trunk" stroke="${isLive || isQueuedStatic ? edgeColor : '#334155'}" stroke-width="${trunkWidth}"${isQueuedStatic ? ` marker-end="url(#${edgeMarker || 'arr-amber'})"` : ''} />

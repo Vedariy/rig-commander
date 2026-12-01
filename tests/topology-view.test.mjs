@@ -403,3 +403,41 @@ test('working card exposes detail on the whole badge and only displays a heart a
     }
   }
 });
+
+test('Slice 6 Dark Cockpit Graph tags cross-rig static edges, hides resting idle Zzz badges via CSS, and hides default activeFilterLabel', async () => {
+  const fs = await import('node:fs/promises');
+  const crossNodes = {
+    'dev-owner@rig-a': { id: 'dev-owner@rig-a', rigId: 'rig-a', x: 20, y: 20, state: 'idle' },
+    'operator-agent@kernel': { id: 'operator-agent@kernel', rigId: 'kernel', x: 80, y: 80, state: 'idle' },
+    'dev-coder@rig-a': { id: 'dev-coder@rig-a', rigId: 'rig-a', x: 60, y: 20, state: 'working' }
+  };
+  const crossEdge = { from: 'dev-owner@rig-a', to: 'operator-agent@kernel', slice: 'handoff', calls: 1, queueStatus: 'parked', color: '#f59e0b', marker: 'arr-amber' };
+  const sameRigEdge = { from: 'dev-owner@rig-a', to: 'dev-coder@rig-a', slice: 'feat', calls: 2, queueStatus: 'live', color: '#38bdf8', marker: 'arr-cyan', speed: '2s' };
+  const baseRenderOpts = {
+    ...deps('ru'),
+    nodeMap: crossNodes,
+    cw: 1000,
+    ch: 500,
+    boxSizes: {
+      'dev-owner@rig-a': { hw: 100, hh: 30 },
+      'operator-agent@kernel': { hw: 100, hh: 30 },
+      'dev-coder@rig-a': { hw: 100, hh: 30 }
+    },
+    hasSliceMatch: false,
+    isEdgeInSlice: () => true
+  };
+
+  const crossHtml = renderTopologyEdgesHtml({ ...baseRenderOpts, edges: [crossEdge] });
+  assert.match(crossHtml, /class="edge-group is-parked[^"]*\bis-cross-rig\b/);
+  assert.match(crossHtml, /data-cross-rig="1"/);
+
+  const sameHtml = renderTopologyEdgesHtml({ ...baseRenderOpts, edges: [sameRigEdge] });
+  assert.doesNotMatch(sameHtml, /\bis-cross-rig\b|data-cross-rig="1"/);
+
+  const css = await fs.readFile(new URL('../openrig/assets/styles/deck.css', import.meta.url), 'utf8');
+  assert.match(css, /\.agent-node\.state-idle:not\(:hover\):not\(\.selected\)\s+\.status-led\.led-idle\s*\{[^}]*opacity:\s*0;/);
+  assert.match(css, /\.edge-group\.is-cross-rig:not\(\.is-live\):not\(\.is-p0-anomaly\)\s+\.edge-trunk\s*\{[^}]*opacity:\s*0\.32;/);
+
+  const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  assert.match(indexHtml, /<span id="activeFilterLabel" hidden><\/span>/);
+});

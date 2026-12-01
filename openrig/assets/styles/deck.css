@@ -1580,49 +1580,78 @@
       letter-spacing: 0.3px;
     }
 
-    /* STATIC QUEUE STATES: BLOCKED (🚧), PARKED (🅿️), HELD (⏸️), PENDING (⏳) — NO FAKE FLOW ANIMATION */
+    /* STATIC QUEUE STATES: BLOCKED (🚧), PARKED (🅿️), HELD (⏸️), PENDING (⏳) — Dark Cockpit calm contrast at rest, full spotlight on focus */
     .edge-group.is-blocked .edge-trunk {
       fill: none;
       stroke: #f97316 !important;
       stroke-dasharray: 6 4;
       stroke-linecap: round;
-      opacity: 0.85;
+      opacity: 0.48;
+      transition: opacity 0.2s ease, stroke-width 0.2s ease;
     }
     .edge-group.is-parked .edge-trunk {
       fill: none;
       stroke: #f59e0b !important;
       stroke-dasharray: 8 5;
       stroke-linecap: round;
-      opacity: 0.78;
+      opacity: 0.42;
+      transition: opacity 0.2s ease, stroke-width 0.2s ease;
     }
     .edge-group.is-held .edge-trunk {
       fill: none;
       stroke: #a78bfa !important;
       stroke-dasharray: 3 5;
       stroke-linecap: round;
-      opacity: 0.72;
+      opacity: 0.38;
+      transition: opacity 0.2s ease, stroke-width 0.2s ease;
     }
     .edge-group.is-pending .edge-trunk {
       fill: none;
       stroke: #38bdf8 !important;
       stroke-dasharray: 5 5;
       stroke-linecap: round;
-      opacity: 0.75;
+      opacity: 0.44;
+      transition: opacity 0.2s ease, stroke-width 0.2s ease;
+    }
+    .edge-group.is-cross-rig:not(.is-live):not(.is-p0-anomaly) .edge-trunk {
+      opacity: 0.32;
     }
     .edge-group.is-blocked .edge-badge-bg,
     .edge-group.is-parked .edge-badge-bg,
     .edge-group.is-held .edge-badge-bg,
     .edge-group.is-pending .edge-badge-bg {
-      fill: rgba(8, 14, 28, 0.96);
+      fill: rgba(8, 14, 28, 0.88);
       stroke: var(--edge-stroke, #f59e0b);
-      stroke-width: 1.3;
+      stroke-opacity: 0.48;
+      stroke-width: 1.1;
       rx: 5;
-      opacity: 0.96;
+      opacity: 0.72;
+      transition: opacity 0.2s ease, stroke-opacity 0.2s ease;
     }
-    .edge-group.is-blocked .edge-badge-text { font-family: var(--font-mono); font-size: 10.5px; fill: #fdba74; font-weight: 800; }
-    .edge-group.is-parked .edge-badge-text  { font-family: var(--font-mono); font-size: 10.5px; fill: #fde68a; font-weight: 800; }
-    .edge-group.is-held .edge-badge-text    { font-family: var(--font-mono); font-size: 10.5px; fill: #ddd6fe; font-weight: 700; }
-    .edge-group.is-pending .edge-badge-text { font-family: var(--font-mono); font-size: 10.5px; fill: #bae6fd; font-weight: 700; }
+    .edge-group.is-cross-rig:not(.is-live):not(.is-p0-anomaly) .edge-badge-bg {
+      opacity: 0.56;
+    }
+    .edge-group.is-blocked .edge-badge-text { font-family: var(--font-mono); font-size: 10px; fill: #fdba74; font-weight: 700; opacity: 0.82; }
+    .edge-group.is-parked .edge-badge-text  { font-family: var(--font-mono); font-size: 10px; fill: #fde68a; font-weight: 700; opacity: 0.78; }
+    .edge-group.is-held .edge-badge-text    { font-family: var(--font-mono); font-size: 10px; fill: #ddd6fe; font-weight: 600; opacity: 0.76; }
+    .edge-group.is-pending .edge-badge-text { font-family: var(--font-mono); font-size: 10px; fill: #bae6fd; font-weight: 600; opacity: 0.78; }
+    .edge-group.is-cross-rig:not(.is-live):not(.is-p0-anomaly) .edge-badge-text { opacity: 0.62; }
+    .edge-group:hover .edge-trunk,
+    .edge-group.selected .edge-trunk,
+    .edge-group.hover-focus .edge-trunk {
+      opacity: 0.96 !important;
+    }
+    .edge-group:hover .edge-badge-bg,
+    .edge-group.selected .edge-badge-bg,
+    .edge-group.hover-focus .edge-badge-bg {
+      opacity: 1 !important;
+      stroke-opacity: 0.95 !important;
+    }
+    .edge-group:hover .edge-badge-text,
+    .edge-group.selected .edge-badge-text,
+    .edge-group.hover-focus .edge-badge-text {
+      opacity: 1 !important;
+    }
 
     /* AGENT NODES */
     .nodes-layer {
@@ -2482,6 +2511,29 @@
       box-shadow: 0 0 16px rgba(255, 0, 85, 0.55);
     }
     .led-idle    { background: rgba(8, 20, 36, 0.94); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    /* Dark Cockpit: quiet resting idle cards suppress floating Zzz... balloons until hovered or selected */
+    .agent-node.state-idle:not(:hover):not(.selected) .status-led.led-idle {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(3px);
+    }
+    .agent-node.state-idle .status-led.led-idle {
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .center-panel-header {
+      flex-wrap: nowrap;
+      gap: 6px;
+      min-height: 36px;
+    }
+    .center-panel-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #94a3b8;
+    }
+    #activeFilterLabel[hidden] {
+      display: none !important;
+    }
 
     /* Calm status indicator dot for Working Node & Floating Zzz... for Sleeping Node */
     .heart-anim {
