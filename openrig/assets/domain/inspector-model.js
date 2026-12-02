@@ -178,7 +178,7 @@ export function classifyInspectorLifecycleState(agent, opts = {}) {
   if (agent.hasLivePane === false) {
     return 'blind';
   }
-  return 'waiting_dep';
+  return 'idle';
 }
 
 /**
@@ -447,9 +447,10 @@ export function buildExecutiveVerdict(agent, opts = {}) {
     };
   }
 
+  const hasUrgentOrHighFinding = seatFindings.some(f => f && (f.severity === 'p0_urgent' || f.severity === 'p1_high'));
   return {
-    tone: (truth && truth.staleSample) || seatFindings.length > 0 ? 'warning' : 'calm',
-    doNotIntervene: seatFindings.length === 0 && !(truth && truth.staleSample),
+    tone: (truth && truth.staleSample) || hasUrgentOrHighFinding ? 'warning' : 'calm',
+    doNotIntervene: !hasUrgentOrHighFinding && !(truth && truth.staleSample),
     now: en ? 'Idle · no active inbound obligation' : 'Простаивает · нет активных входящих задач',
     blockingSeats: br.blockingSeats,
     decision: truth && truth.staleSample

@@ -213,6 +213,13 @@ function renderSingleCard(w, {
 
   // Calm Dark Cockpit task / handoff card with same-rig deduplication & 2-line clamped summary
   const flow = formatRadarActorFlow(w.from, w.to);
+  const renderActorHtml = (rawLabel) => {
+    const parsed = splitSeatRig(rawLabel);
+    if (parsed.rig && !flow.sharedRig) {
+      return `${esc(parsed.name)}<span class="wait-inline-rig"> @${esc(parsed.rig)}</span>`;
+    }
+    return esc(rawLabel);
+  };
   const rawSummary = String(w.summary || '');
   const isLongDesc = rawSummary.length > 105;
   const isDescOpen = Boolean(expandedRadarDescs && expandedRadarDescs.has(descKey));
@@ -227,9 +234,9 @@ function renderSingleCard(w, {
          onclick="if (this.getAttribute('data-seat')) focusFromRadar(this.getAttribute('data-seat'), 'focus')">
       <div class="wait-task-head">
         <div class="wait-flow-inline">
-          <span class="wait-actor-name">${esc(flow.fromLabel)}</span>
+          <span class="wait-actor-name">${renderActorHtml(flow.fromLabel)}</span>
           <span class="wait-arrow" aria-hidden="true">→</span>
-          <span class="wait-actor-name is-target">${esc(flow.toLabel)}</span>
+          <span class="wait-actor-name is-target">${renderActorHtml(flow.toLabel)}</span>
         </div>
         ${flow.sharedRig ? `<span class="wait-rig-tag">@${esc(flow.sharedRig)}</span>` : ''}
         ${groupBtn}

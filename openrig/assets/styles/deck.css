@@ -2366,33 +2366,39 @@
       border-color: rgba(0, 240, 255, 0.88);
       background: linear-gradient(180deg, rgba(10, 32, 54, 0.96), rgba(7, 18, 36, 0.98));
       outline: 2px solid #00f0ff;
-      outline-offset: 3px;
+      outline-offset: 2px;
+      z-index: 30;
     }
     body:not(.density-detailed) .agent-node[data-activity-tier="dormant"].selected::after {
-      inset: -5px;
-      border-radius: 999px;
-      box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.38), 0 0 18px rgba(0, 240, 255, 0.5);
+      inset: -4px;
+      border-radius: 10px;
+      box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.34), 0 0 14px rgba(0, 240, 255, 0.42);
+    }
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"].selected:not(:hover) .node-role,
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"].selected:not(:hover) .badge-row,
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"].selected:not(:hover) .node-spec-meta {
+      display: none;
     }
     body:not(.density-detailed) .agent-node[data-activity-tier="dormant"].selected .node-name {
       color: #ffffff;
     }
-    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:is(:hover, .selected) {
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:hover {
       opacity: 1;
       width: var(--node-collapsed-width, max-content);
       border-radius: 9px;
       z-index: 34;
     }
-    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:is(:hover, .selected) .node-name {
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:hover .node-name {
       color: #fff;
     }
-    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:is(:hover, .selected) .node-meta-row:not(:empty) {
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:hover .node-meta-row:not(:empty) {
       display: flex;
       flex-wrap: wrap;
     }
-    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:is(:hover, .selected) .status-led {
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:hover .status-led {
       display: inline-flex;
     }
-    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:is(:hover, .selected) .node-dormant-flag {
+    body:not(.density-detailed) .agent-node[data-activity-tier="dormant"]:hover .node-dormant-flag {
       display: none !important;
     }
     /* Expansion keeps the measured compact top edge fixed; only the bottom moves. */
@@ -9984,10 +9990,20 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   background: rgba(6, 78, 59, 0.32);
   color: #6ee7b7;
 }
+.insp-honest-state-pill.is-idle {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+}
 .insp-honest-state-pill.is-warn {
   border-color: rgba(245, 158, 11, 0.48);
   background: rgba(120, 53, 15, 0.28);
   color: #fde68a;
+}
+.wait-inline-rig {
+  color: #64748b;
+  font-weight: 500;
+  font-size: 9.5px;
 }
 .insp-honest-state-pill.is-urgent {
   border-color: rgba(244, 63, 94, 0.65);

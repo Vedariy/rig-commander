@@ -205,7 +205,7 @@ export function buildUnifiedDecisionStream({
     const rigId = inferRigSlug(q.rigId, seatId) || inferRigSlug('', to);
     const qitemId = String(q.id || q.qitemId || '').trim();
     const route = from && to ? `${shortSeatName(from)} → ${shortSeatName(to)}` : shortSeatName(seatId);
-    const titlePrefix = gate ? `gate:${gate}` : (isFromQa ? 'QA' : (q.state === 'blocked' ? 'BLOCKED' : ''));
+    const titlePrefix = gate ? `${gate} · ` : '';
     pushEntry({
       id: qitemId || `q-${tsMs}-${route}`,
       qitemId,
@@ -213,7 +213,7 @@ export function buildUnifiedDecisionStream({
       rigId,
       seatId,
       slice: sliceTag,
-      title: `${titlePrefix ? `[${titlePrefix}] ` : ''}${route}${sliceTag ? ` · ${sliceTag}` : ''}`,
+      title: `${titlePrefix}${sliceTag ? `${sliceTag} · ` : ''}${route}`,
       detail: resolution || summary,
       status: q.state === 'blocked' || q.state === 'canceled' ? 'warn' : 'verified',
       statusIcon: q.state === 'blocked' || q.state === 'canceled' ? '!' : '✓',

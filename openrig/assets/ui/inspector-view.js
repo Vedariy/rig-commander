@@ -550,7 +550,10 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
   } = ctx;
   if (!agent || !agent.id) return '';
   const { seatFindings: findings, fleetFindings } = getSeparatedFindingsForSeat(ctx, agent.id);
-  const fleetHintHtml = renderFleetSignalHintHtml(ctx, fleetFindings);
+  const relevantFleetFindings = fleetFindings.filter(f =>
+    Array.isArray(f?.metrics?.affectedSeats) && f.metrics.affectedSeats.includes(agent.id)
+  );
+  const fleetHintHtml = renderFleetSignalHintHtml(ctx, relevantFleetFindings);
   if (agent.state === 'urgent' && !findings.some(f => f && f.severity === 'p0_urgent')) {
     const sName = shortSeat(agent.id);
     findings.unshift({
@@ -587,16 +590,12 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
   `;
   if (findings.length === 0) {
     const isEvalActive = Boolean(s1Busy || s2Busy || evalVerdictHtml);
-    const relevantFleetFindings = fleetFindings.filter(f =>
-      Array.isArray(f?.metrics?.affectedSeats) && f.metrics.affectedSeats.includes(agent.id)
-    );
-    const scopedFleetHintHtml = renderFleetSignalHintHtml(ctx, relevantFleetFindings);
     return `
       <div class="eval-bar-row${isEvalActive ? '' : ' is-quiet-inline'}" id="inspEvalMiniBar">
         ${evalDetailsHtml}
       </div>
       ${evalVerdictHtml}
-      ${scopedFleetHintHtml}
+      ${fleetHintHtml}
     `;
   }
 
@@ -986,7 +985,9 @@ function renderStickyInspectorChrome(document, ctx, agent, model, meta) {
       : (shortSeat(agent.id) || getNodeDisplayTitle(agent));
     const stateToneCls = model.lifecycleState === 'working'
       ? 'is-working'
-      : (model.lifecycleState === 'waiting_human' || model.lifecycleState === 'blind' ? 'is-urgent' : 'is-warn');
+      : model.lifecycleState === 'idle'
+        ? 'is-idle'
+        : (model.lifecycleState === 'waiting_human' || model.lifecycleState === 'blind' ? 'is-urgent' : 'is-warn');
     const proofChip = (lbl, proof) => {
       const cls = proof.status === 'ok' ? 'is-ok' : (proof.status === 'fail' ? 'is-fail' : 'is-warn');
       const sym = proof.status === 'ok' ? '✓' : (proof.status === 'fail' ? '✕' : '!');
@@ -1013,7 +1014,7 @@ function renderStickyInspectorChrome(document, ctx, agent, model, meta) {
           <div class="insp-sticky-id">
             <div class="insp-sticky-name-row" title="${escapeHtml(agent.id)}">
               <span class="insp-sticky-short">${escapeHtml(shortDisplay)}</span>
-              ${rigSlug ? `<span class="insp-sticky-role">· ${escapeHtml(formatRoleForRig(agent.role))}</span>` : `<span class="insp-sticky-role">${escapeHtml(formatRoleForRig(agent.role))}</span>`}
+              ${formatRoleForRig(agent.role) ? `<span class="insp-sticky-role">${escapeHtml(formatRoleForRig(agent.role))}</span>` : ''}
             </div>
           </div>
           <div class="insp-sticky-actions">

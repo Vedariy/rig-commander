@@ -533,3 +533,62 @@ test('Slice 9 blind-panel P0 fixes: HITL-priority inspector ordering, P0 topbar 
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(indexHtml, /triage\.awaitingShort[^;\n]*triage\.p1Short/);
 });
+
+test('Live screenshot defect fixes: idle lifecycle state, calm P2-only verdict, scoped fleet hint, honest P1 topbar, compact dormant selection, and readable radar/decision titles', async () => {
+  const fs = await import('node:fs/promises');
+  const idleSeat = {
+    id: 'dev-senior-architector@streamdonation-pwa',
+    shortName: 'dev-senior-architect',
+    role: 'Старший Архитектор (Spec & Arch)',
+    icon: '📐',
+    state: 'idle',
+    operationalState: 'running',
+    harness: 'codex',
+    model: 'gpt-6.2-sol',
+    assignedWorkCount: 0
+  };
+  assert.equal(classifyInspectorLifecycleState(idleSeat, {}), 'idle');
+
+  const { doc, getEl } = makeStickyDom();
+  renderInspectorAndScorecards(doc, {
+    ...baseCtx('ru'),
+    agents: [idleSeat],
+    selectedAgentId: idleSeat.id,
+    useStickyInspectorChrome: true,
+    liveIntelligence: {
+      findings: [
+        {
+          id: 'p2-git',
+          detectorId: 'git_behind',
+          severity: 'p2_medium',
+          title: 'Branch behind upstream',
+          summary: 'Behind by 56 commits',
+          metrics: { affectedSeats: [idleSeat.id] }
+        },
+        {
+          id: 'fleet-storm',
+          code: 'QUEUE_ZOMBIE_STORM',
+          detectorId: 'control_plane.hygiene',
+          severity: 'p1_high',
+          title: 'Queue storm',
+          metrics: { affectedSeats: ['other-seat@rig'] }
+        }
+      ]
+    }
+  }, true);
+
+  const stickyHtml = getEl('inspStickySeatSummary').innerHTML;
+  const bodyHtml = getEl('nodeInspector').innerHTML;
+  assert.match(stickyHtml, /insp-honest-state-pill is-idle[^>]*>Простаивает</);
+  assert.match(stickyHtml, /class="insp-sticky-role">Старший Архитектор/);
+  assert.doesNotMatch(stickyHtml, /class="insp-sticky-role">· /);
+  assert.match(bodyHtml, /class="insp-verdict-card is-calm is-compact-nominal"/);
+  assert.doesNotMatch(bodyHtml, /class="insp-fleet-hint-row"/);
+
+  const css = await fs.readFile(new URL('../openrig/assets/styles/deck.css', import.meta.url), 'utf8');
+  assert.match(css, /\.agent-node\[data-activity-tier="dormant"\]\.selected:not\(:hover\)\s+\.node-role/);
+
+  const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  assert.match(indexHtml, /function formatFleetP1Summary\(stats\)/);
+  assert.match(indexHtml, /triage\.shellShort/);
+});
