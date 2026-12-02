@@ -6,7 +6,7 @@ import * as RigDomain from '../openrig/assets/domain/index.js';
 import * as RigOntology from '../openrig/assets/ontology/index.js';
 import * as RadarView from '../openrig/assets/ui/radar-view.js';
 import * as InspectorView from '../openrig/assets/ui/inspector-view.js';
-import { buildUnifiedDecisionStream } from '../openrig/assets/domain/decision-stream.js';
+import { buildUnifiedDecisionStream, filterDecisionStreamBySource } from '../openrig/assets/domain/decision-stream.js';
 import { renderDecisionStreamHtml } from '../openrig/assets/ui/radar-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 
@@ -261,4 +261,48 @@ test('Slice 9 /demo Unified Decision Stream fuses OPERATOR, AUTO playbook, and D
   assert.match(decHtml, /is-src-auto/);
   assert.match(decHtml, /OPERATOR/);
   assert.match(decHtml, /AUTO/);
+  assert.match(decHtml, /class="decisions-filter-row"/, 'multi-source /demo stream renders filter chip bar');
+  assert.match(decHtml, /openGuardrailsModal\('auto-consent'\)/, 'AUTO card exposes Policy deep-link');
+});
+
+test('Slice 12 Decision Stream source filter chips, deep links, show-all toggle, and filtered empty reset work in EN & RU', () => {
+  const sample = [
+    { id: '1', source: 'operator', seatId: 'dev-owner@rig', title: 'HITL approved', detail: '2 Enter', status: 'verified', statusIcon: '✓', timeLabel: '12:05' },
+    { id: '2', source: 'auto', seatId: 'dev-coder@rig', title: 'Auto-Consent approved npm test', detail: '3s grace', status: 'verified', statusIcon: '✓', timeLabel: '12:04' },
+    { id: '3', source: 'qa', qitemId: 'q-99', title: 'QA PASS', detail: '0 fail', status: 'verified', statusIcon: '✓', timeLabel: '12:03' },
+    { id: '4', source: 'ai', seatId: 'dev-coder@rig', title: 'VETO · dev-coder', detail: 'git push --force', status: 'failed', statusIcon: '✕', timeLabel: '12:02' },
+    { id: '5', source: 'qa', qitemId: 'q-98', title: 'QA PASS 2', detail: 'green', status: 'verified', statusIcon: '✓', timeLabel: '12:01' },
+    { id: '6', source: 'qa', qitemId: 'q-97', title: 'QA PASS 3', detail: 'green', status: 'verified', statusIcon: '✓', timeLabel: '12:00' }
+  ];
+
+  const scoped = filterDecisionStreamBySource(sample, 'auto');
+  assert.equal(scoped.items.length, 1);
+  assert.equal(scoped.counts.all, 6);
+  assert.equal(scoped.counts.qa, 3);
+  assert.equal(scoped.distinctSources, 4);
+
+  for (const lang of ['en', 'ru']) {
+    const td = (k, v) => tDeck(lang, k, v);
+    const htmlAll = renderDecisionStreamHtml(sample, { td, limit: 5, sourceFilter: 'all', showAll: false });
+    assert.ok(htmlAll.includes('data-dec-filter="operator"'));
+    assert.ok(htmlAll.includes('data-dec-filter="auto"'));
+    assert.ok(htmlAll.includes('data-dec-filter="qa"'));
+    assert.ok(htmlAll.includes('data-dec-filter="ai"'));
+    assert.ok(htmlAll.includes(td('radar.decPolicyLink')));
+    assert.ok(htmlAll.includes(td('radar.decEvalLink')));
+    assert.ok(htmlAll.includes(td('radar.decShowMore', { n: 6 })));
+
+    const htmlShowAll = renderDecisionStreamHtml(sample, { td, limit: 5, sourceFilter: 'all', showAll: true });
+    assert.ok(htmlShowAll.includes(td('radar.decShowLess')));
+    assert.ok(htmlShowAll.includes('QA PASS 3'));
+
+    const htmlAuto = renderDecisionStreamHtml(sample, { td, limit: 5, sourceFilter: 'auto' });
+    assert.ok(htmlAuto.includes('Auto-Consent approved npm test'));
+    assert.ok(!htmlAuto.includes('QA PASS 2'));
+    assert.ok(htmlAuto.includes('1/6'));
+
+    const htmlEmptyFilter = renderDecisionStreamHtml([sample[0]], { td, sourceFilter: 'ai' });
+    assert.ok(htmlEmptyFilter.includes(td('radar.decEmptyFiltered')));
+    assert.ok(htmlEmptyFilter.includes(td('radar.decResetFilter')));
+  }
 });

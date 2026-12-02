@@ -2528,6 +2528,75 @@
     }
 
     const expandedRadarDescs = new Set();
+    let currentDecisionStreamFilter = 'all';
+    let decisionsShowAll = false;
+    let armedRadarBatchId = '';
+    let armedRadarBatchTimer = null;
+    let busyRadarBatchId = '';
+    let lastRadarBatchPlans = [];
+
+    function setDecisionStreamFilter(src) {
+      currentDecisionStreamFilter = String(src || 'all');
+      decisionsShowAll = false;
+      renderWaitRadarAndDecisions();
+    }
+
+    function toggleDecisionsShowAll() {
+      decisionsShowAll = !decisionsShowAll;
+      renderWaitRadarAndDecisions();
+    }
+
+    async function runRadarBatchAction(planId) {
+      const plan = lastRadarBatchPlans.find(p => p.id === planId);
+      if (!plan) return;
+      if (plan.disabled) {
+        const msg = plan.disabledReason === 'read_only'
+          ? td('radar.batchBlockedReadOnly')
+          : td('radar.batchBlockedPaused');
+        if (typeof showToast === 'function') showToast(msg, false);
+        return;
+      }
+      if (plan.transport === 'hygiene_modal') {
+        if (resilienceUi && typeof resilienceUi.openHygienePlan === 'function') {
+          resilienceUi.openHygienePlan();
+        }
+        return;
+      }
+      // 2-step confirmation guard for multi-seat write batches
+      if (armedRadarBatchId !== plan.id) {
+        armedRadarBatchId = plan.id;
+        if (armedRadarBatchTimer) clearTimeout(armedRadarBatchTimer);
+        armedRadarBatchTimer = setTimeout(() => {
+          if (armedRadarBatchId === plan.id) {
+            armedRadarBatchId = '';
+            renderWaitRadarAndDecisions();
+          }
+        }, 5000);
+        renderWaitRadarAndDecisions();
+        return;
+      }
+      if (armedRadarBatchTimer) clearTimeout(armedRadarBatchTimer);
+      armedRadarBatchId = '';
+      busyRadarBatchId = plan.id;
+      renderWaitRadarAndDecisions();
+      try {
+        const runner = typeof executeBatchActionPlan === 'function' ? executeBatchActionPlan : null;
+        if (!runner) return;
+        const summary = await runner(plan, {
+          dispatchSeat: (seatId, p) => p.transport === 'tmux_key'
+            ? sendTerminalKey(seatId, p.payload, 'cmdSendStatus', p.actionId)
+            : sendTerminalRaw(seatId, p.payload, 'cmdSendStatus', p.actionId),
+          openHygienePlan: () => resilienceUi?.openHygienePlan?.()
+        });
+        const label = plan.id === 'batch_compact_ctx' ? '/compact' : 'Enter';
+        if (typeof showToast === 'function') {
+          showToast(td('radar.batchDoneToast', { action: label, ok: summary.succeeded, total: summary.attempted }), summary.ok);
+        }
+      } finally {
+        busyRadarBatchId = '';
+        renderWaitRadarAndDecisions();
+      }
+    }
 
     function toggleRadarDesc(descKey) {
       if (expandedRadarDescs.has(descKey)) expandedRadarDescs.delete(descKey);
@@ -2561,13 +2630,21 @@
             expandedRadarDescs,
             isFlatNoEdges,
             renderActionBtn: renderOntologyActionBtn,
-            agents: AGENTS
+            agents: AGENTS,
+            batchContext: {
+              readOnly: Boolean(IS_READ_ONLY_MODE),
+              paused: Boolean(fleetSafetyPaused)
+            },
+            armedBatchId: armedRadarBatchId,
+            busyBatchId: busyRadarBatchId
           })
         : {
             html: '',
             counts: { all: sliceFiltered.length, blockers: 0, tasks: 0, system: 0 },
-            badgeText: `${sliceFiltered.length} ${td('radar.inLoop')}`
+            badgeText: `${sliceFiltered.length} ${td('radar.inLoop')}`,
+            batchPlans: []
           };
+      lastRadarBatchPlans = Array.isArray(rendered.batchPlans) ? rendered.batchPlans : [];
 
       const tabAll = document.querySelector('#radarFilterBar [data-radar-tab="all"]');
       const tabBlk = document.querySelector('#radarFilterBar [data-radar-tab="blockers"]');
@@ -2597,14 +2674,16 @@
             sliceFilter: currentSliceFilter,
             visibleSlices: getVisibleSliceLanes().map(l => l.id),
             lang: deckLang,
-            limit: 12
+            limit: 24
           })
         : scopedDecisions;
       const nextDecHtml = typeof RadarView !== 'undefined' && typeof RadarView.renderDecisionStreamHtml === 'function'
         ? RadarView.renderDecisionStreamHtml(unifiedDecisions, {
             td,
             collapsed: Boolean(window.__decisionsDrawerCollapsed),
-            limit: 5
+            limit: 5,
+            sourceFilter: currentDecisionStreamFilter,
+            showAll: decisionsShowAll
           })
         : '';
       if (decContainer && decContainer.__lastHtml !== nextDecHtml) {

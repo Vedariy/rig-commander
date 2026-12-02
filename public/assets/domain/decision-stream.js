@@ -1,5 +1,32 @@
 import { rigInScope, seatInRigScope } from './rig-scope.js';
 
+export const DECISION_STREAM_FILTERS = Object.freeze(['all', 'operator', 'auto', 'qa', 'ai']);
+
+export function filterDecisionStreamBySource(entries = [], sourceFilter = 'all') {
+  const list = Array.isArray(entries) ? entries : [];
+  const norm = DECISION_STREAM_FILTERS.includes(String(sourceFilter || '').toLowerCase())
+    ? String(sourceFilter).toLowerCase()
+    : 'all';
+  const counts = { all: list.length, operator: 0, auto: 0, qa: 0, ai: 0 };
+  const distinctSet = new Set();
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const src = String(item.source || 'shift');
+    distinctSet.add(src);
+    if (src === 'operator') counts.operator += 1;
+    else if (src === 'auto') counts.auto += 1;
+    else if (src === 'qa') counts.qa += 1;
+    else if (src === 'ai') counts.ai += 1;
+  }
+  const items = norm === 'all' ? list : list.filter(item => item && item.source === norm);
+  return {
+    items,
+    counts,
+    activeFilter: norm,
+    distinctSources: distinctSet.size
+  };
+}
+
 const QUEUE_NOISE_RE = /(?:stuck-sweep|undelivered-wake|stalled-after-claim|change-detector|context-guardian-observer|opgate|wake\s+escalation)/i;
 const DECISION_SUMMARY_RE = /\b(?:accept(?:ed)?|reject(?:ed)?|approve(?:d)?|blocked|hold|held|gate|go:|no-go|verdict|decision|rework|rollback|defer(?:red)?|принят[ао]?|отклон[её]н|решени[ея]|вердикт|возврат|заблокирован|доработк)\b/i;
 
@@ -83,6 +110,7 @@ export function buildUnifiedDecisionStream({
   tsvDecisions = [],
   rigFilter = 'all',
   sliceFilter = 'all',
+  sourceFilter = 'all',
   visibleSlices = [],
   lang = 'en',
   limit = 14
@@ -289,5 +317,6 @@ export function buildUnifiedDecisionStream({
   // Sort newest first; break ties by source priority (operator/auto > ai > qa > shift > tsv)
   const sourceRank = { operator: 0, auto: 1, ai: 2, qa: 3, shift: 4, tsv: 5 };
   filtered.sort((a, b) => (b.tsMs - a.tsMs) || ((sourceRank[a.source] ?? 9) - (sourceRank[b.source] ?? 9)));
-  return filtered.slice(0, Math.max(1, limit));
+  const sourceScoped = filterDecisionStreamBySource(filtered, sourceFilter).items;
+  return sourceScoped.slice(0, Math.max(1, limit));
 }

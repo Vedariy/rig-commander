@@ -6,6 +6,8 @@
  * - Strict Dark Cockpit color hierarchy (crimson strictly for P0 HITL, calm amber for P1, quiet slate for tasks)
  * - Same-rig deduplication on actor flows (dev-owner → dev-check-devin + single @rig chip)
  */
+import { DECISION_STREAM_FILTERS, filterDecisionStreamBySource } from '../domain/decision-stream.js';
+import { planRadarBatchActions } from '../domain/batch-actions.js';
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -119,11 +121,16 @@ function renderShellGroupCard(shellItems, { td, selectedAgentId = '', renderActi
       </div>`;
   }).join('');
 
+  const batchBtnHtml = shellItems.length >= 2
+    ? `<button type="button" class="radar-shell-batch-btn" data-batch-id="batch_hygiene_shells" onclick="event.stopPropagation(); if (typeof runRadarBatchAction === 'function') runRadarBatchAction('batch_hygiene_shells')" title="${esc(td('resilience.hygieneTitle') || td('radar.batchShellPlan', { n: shellItems.length }))}">🩺 ${esc(td('radar.batchShellPlan', { n: shellItems.length }))}</button>`
+    : '';
+
   return `
     <div class="wait-card is-compact-alert is-p1-alert wait-shell-group" style="--wait-color:#f59e0b; --wait-wash:rgba(245, 158, 11, 0.10);">
       <div class="wait-compact-head">
         <span class="wait-prio-tag is-p1">SHELL</span>
         <strong class="wait-seat-name">${esc(td('radar.shellGroupTitle'))} · ${shellItems.length}</strong>
+        ${batchBtnHtml}
       </div>
       <div class="wait-shell-list">${rowsHtml}</div>
     </div>`;
@@ -266,9 +273,14 @@ export function renderWaitRadarListHtml(items, {
   expandedRadarDescs = new Set(),
   isFlatNoEdges = false,
   renderActionBtn = null,
-  agents = []
+  agents = [],
+  batchContext = null,
+  armedBatchId = '',
+  busyBatchId = ''
 } = {}) {
   const { activeItems, systemSignals, counts } = partitionRadarItems(items, filter);
+  const batchPlans = planRadarBatchActions(activeItems, batchContext || {});
+  const writeBatchPlans = batchPlans.filter(p => p.requiresWrite);
 
   // Extract 2+ homogeneous SHELL crashes into 1 compact grouped Dark Cockpit card
   const shellItems = activeItems.filter(w => w.kind === 'shell');
@@ -294,6 +306,26 @@ export function renderWaitRadarListHtml(items, {
   let foldedHealthyCount = 0;
   let shellGroupInserted = false;
   const cards = [];
+
+  if (writeBatchPlans.length > 0) {
+    const btnsHtml = writeBatchPlans.map(plan => {
+      const isArmed = armedBatchId === plan.id && !plan.disabled;
+      const isBusy = busyBatchId === plan.id;
+      const baseLbl = plan.id === 'batch_compact_ctx'
+        ? `🗜️ ${td('radar.batchCompact', { n: plan.count })}`
+        : `▶ ${td('radar.batchWake', { n: plan.count })}`;
+      const label = isBusy
+        ? td('radar.batchRunning', { n: plan.count })
+        : (isArmed ? `⚠️ ${td('radar.batchConfirm', { n: plan.count })}` : baseLbl);
+      const disabledTitle = plan.disabledReason === 'read_only'
+        ? td('radar.batchBlockedReadOnly')
+        : (plan.disabledReason === 'paused' || plan.disabledReason === 'input_locked'
+            ? td('radar.batchBlockedPaused')
+            : `${plan.payload} → ${plan.seatIds.join(', ')}`);
+      return `<button type="button" class="radar-batch-btn${isArmed ? ' is-armed' : ''}" data-batch-id="${esc(plan.id)}"${plan.disabled || isBusy ? ' disabled' : ''} title="${esc(disabledTitle)}" onclick="event.stopPropagation(); if (typeof runRadarBatchAction === 'function') runRadarBatchAction(this.getAttribute('data-batch-id'))">${esc(label)}</button>`;
+    }).join('');
+    cards.push(`<div class="radar-batch-bar" id="radarBatchBar">${btnsHtml}</div>`);
+  }
 
   if (activeItems.length === 0) {
     cards.push(`<div class="wait-card is-empty-card"><div class="wait-empty-text">${esc(td('radar.empty'))}</div></div>`);
@@ -368,18 +400,22 @@ export function renderWaitRadarListHtml(items, {
     counts,
     badgeText,
     shellGroupedCount: groupShells ? shellItems.length : 0,
-    foldedHealthyCount
+    foldedHealthyCount,
+    batchPlans
   };
 }
 
 /**
  * Pure Dark Cockpit renderer for the Unified Operational Decision Stream in the left rail.
- * Collapses to a single quiet 26px line when empty; shows compact source-attributed cards when populated.
+ * Collapses to a single quiet 26px line when empty; shows source filter chips, deep-links,
+ * and compact source-attributed cards when populated.
  */
 export function renderDecisionStreamHtml(decisions = [], {
   td,
   collapsed = false,
-  limit = 5
+  limit = 5,
+  sourceFilter = 'all',
+  showAll = false
 } = {}) {
   const list = Array.isArray(decisions) ? decisions : [];
   const count = list.length;
@@ -397,39 +433,70 @@ export function renderDecisionStreamHtml(decisions = [], {
       </details>`;
   }
 
-  const shown = list.slice(0, Math.max(1, limit));
-  const cardsHtml = shown.map(d => {
-    const src = String(d.source || 'shift');
-    const srcLabel = td(`radar.decSrc.${src}`) || src.toUpperCase();
-    const statusCls = d.status === 'failed' ? 'is-fail' : (d.status === 'warn' ? 'is-warn' : (d.status === 'verified' ? 'is-ok' : ''));
-    const clickAttrs = d.qitemId
-      ? ` data-qitem="${esc(d.qitemId)}" onclick="openQueueItemContext(this.getAttribute('data-qitem'))"`
-      : (d.seatId
-          ? ` data-seat="${esc(d.seatId)}" onclick="focusFromRadar(this.getAttribute('data-seat'), 'focus')"`
-          : '');
-    const clickableCls = clickAttrs ? ' is-clickable' : '';
-    const detailText = String(d.detail || '').replace(/\s+/g, ' ').trim();
-    return `
+  const scoped = filterDecisionStreamBySource(list, sourceFilter);
+  const showFilterRow = scoped.distinctSources >= 2 || scoped.activeFilter !== 'all';
+  const filterRowHtml = showFilterRow
+    ? `<div class="decisions-filter-row" role="tablist" aria-label="${esc(titleText)}">${DECISION_STREAM_FILTERS
+        .filter(key => key === 'all' || scoped.counts[key] > 0 || scoped.activeFilter === key)
+        .map(key => {
+          const isAct = scoped.activeFilter === key;
+          const cnt = scoped.counts[key] ?? 0;
+          const lbl = td(`radar.decFilter.${key}`) || key;
+          return `<button type="button" class="dec-filter-chip is-src-${esc(key)}${isAct ? ' active' : ''}" data-dec-filter="${esc(key)}" aria-pressed="${isAct ? 'true' : 'false'}" onclick="event.stopPropagation(); if (typeof setDecisionStreamFilter === 'function') setDecisionStreamFilter(this.getAttribute('data-dec-filter'))">${esc(lbl)} <span class="dec-filter-cnt">${cnt}</span></button>`;
+        }).join('')}</div>`
+    : '';
+
+  const effectiveLimit = showAll ? scoped.items.length : Math.max(1, limit);
+  const shown = scoped.items.slice(0, effectiveLimit);
+  const cardsHtml = shown.length > 0
+    ? shown.map(d => {
+        const src = String(d.source || 'shift');
+        const srcLabel = td(`radar.decSrc.${src}`) || src.toUpperCase();
+        const statusCls = d.status === 'failed' ? 'is-fail' : (d.status === 'warn' ? 'is-warn' : (d.status === 'verified' ? 'is-ok' : ''));
+        const clickAttrs = d.qitemId
+          ? ` data-qitem="${esc(d.qitemId)}" onclick="openQueueItemContext(this.getAttribute('data-qitem'))"`
+          : (d.seatId
+              ? ` data-seat="${esc(d.seatId)}" onclick="focusFromRadar(this.getAttribute('data-seat'), 'focus')"`
+              : (src === 'auto'
+                  ? ` onclick="if (typeof openGuardrailsModal === 'function') openGuardrailsModal('auto-consent')"`
+                  : (src === 'ai' ? ` onclick="if (typeof openGuardrailsModal === 'function') openGuardrailsModal('evaluator')"` : '')));
+        const clickableCls = clickAttrs ? ' is-clickable' : '';
+        const detailText = String(d.detail || '').replace(/\s+/g, ' ').trim();
+        const deepLinkHtml = src === 'auto'
+          ? `<button type="button" class="dec-deep-link is-src-auto" onclick="event.stopPropagation(); if (typeof openGuardrailsModal === 'function') openGuardrailsModal('auto-consent')">${esc(td('radar.decPolicyLink'))}</button>`
+          : (src === 'ai'
+              ? `<button type="button" class="dec-deep-link is-src-ai" onclick="event.stopPropagation(); if (typeof openGuardrailsModal === 'function') openGuardrailsModal('evaluator')">${esc(td('radar.decEvalLink'))}</button>`
+              : '');
+        return `
       <div class="dec-card is-src-${esc(src)}${clickableCls}"${clickAttrs} title="${esc(`${d.title}${detailText ? ' — ' + detailText : ''}`)}">
         <div class="dec-card-head">
           <span class="dec-src-badge is-src-${esc(src)}">${esc(srcLabel)}</span>
           ${d.statusIcon ? `<span class="dec-status-icon ${statusCls}">${esc(d.statusIcon)}</span>` : ''}
           <span class="dec-card-title">${esc(d.title)}</span>
+          ${deepLinkHtml}
           <span class="dec-card-time">${esc(d.timeLabel || d.time || '')}</span>
         </div>
         ${detailText ? `<div class="dec-card-detail">${esc(detailText)}</div>` : ''}
       </div>`;
-  }).join('');
+      }).join('')
+    : `<div class="decisions-stream-empty">${esc(td('radar.decEmptyFiltered'))} <button type="button" class="decisions-digest-link" onclick="event.stopPropagation(); if (typeof setDecisionStreamFilter === 'function') setDecisionStreamFilter('all')">${esc(td('radar.decResetFilter'))}</button></div>`;
 
+  const moreBtnHtml = scoped.items.length > Math.max(1, limit)
+    ? `<button type="button" class="decisions-more-btn" onclick="event.stopPropagation(); if (typeof toggleDecisionsShowAll === 'function') toggleDecisionsShowAll()">${esc(showAll ? td('radar.decShowLess') : td('radar.decShowMore', { n: scoped.items.length }))}</button>`
+    : '';
+
+  const displayCount = scoped.activeFilter === 'all' ? `${count}` : `${scoped.items.length}/${count}`;
   return `
     <details class="decisions-stream-drawer" id="decisionsStreamDrawer"${isOpen ? ' open' : ''} ontoggle="window.__decisionsDrawerCollapsed = !this.open;">
       <summary class="decisions-stream-summary">
         <span class="decisions-stream-title">📜 ${esc(titleText)}</span>
         <span class="decisions-stream-meta">
-          <span class="decisions-stream-count">${count}</span>
+          <span class="decisions-stream-count">${esc(displayCount)}</span>
           <button type="button" class="decisions-digest-link" onclick="event.preventDefault(); event.stopPropagation(); if (typeof openShiftDigestModal === 'function') openShiftDigestModal();">${esc(td('radar.decisionsAllDigest'))}</button>
         </span>
       </summary>
+      ${filterRowHtml}
       <div class="decisions-stream-list">${cardsHtml}</div>
+      ${moreBtnHtml}
     </details>`;
 }

@@ -1300,6 +1300,151 @@
       gap: 5px;
       margin-top: 6px;
     }
+    .decisions-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+    }
+    .dec-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      min-height: 22px;
+      border-radius: 5px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(15, 23, 42, 0.72);
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .dec-filter-chip:hover {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+    }
+    .dec-filter-chip.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #f8fafc;
+    }
+    .dec-filter-chip.active.is-src-auto {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.58);
+      color: #fde68a;
+    }
+    .dec-filter-chip.active.is-src-qa {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.58);
+      color: #6ee7b7;
+    }
+    .dec-filter-chip.active.is-src-ai {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.58);
+      color: #fda4af;
+    }
+    .dec-filter-cnt {
+      opacity: 0.75;
+      font-variant-numeric: tabular-nums;
+    }
+    .dec-deep-link {
+      flex-shrink: 0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.85);
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .dec-deep-link.is-src-auto {
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fde68a;
+    }
+    .dec-deep-link.is-src-auto:hover { background: rgba(245, 158, 11, 0.18); }
+    .dec-deep-link.is-src-ai {
+      border-color: rgba(244, 63, 94, 0.42);
+      color: #fda4af;
+    }
+    .dec-deep-link.is-src-ai:hover { background: rgba(244, 63, 94, 0.18); }
+    .decisions-more-btn {
+      margin-top: 5px;
+      width: 100%;
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px dashed rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.52);
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .decisions-more-btn:hover {
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #e2e8f0;
+    }
+    .radar-batch-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      background: rgba(12, 20, 36, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+    }
+    .radar-batch-btn {
+      flex: 1 1 auto;
+      padding: 4px 8px;
+      min-height: 26px;
+      border-radius: 5px;
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .radar-batch-btn:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #f8fafc;
+    }
+    .radar-batch-btn.is-armed {
+      border-color: rgba(245, 158, 11, 0.78);
+      background: rgba(245, 158, 11, 0.22);
+      color: #fef3c7;
+    }
+    .radar-batch-btn:disabled {
+      opacity: 0.46;
+      cursor: not-allowed;
+    }
+    .radar-shell-batch-btn {
+      margin-left: auto;
+      padding: 2px 7px;
+      min-height: 22px;
+      border-radius: 5px;
+      border: 1px solid rgba(245, 158, 11, 0.46);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .radar-shell-batch-btn:hover {
+      background: rgba(245, 158, 11, 0.28);
+      border-color: rgba(251, 191, 36, 0.8);
+    }
     .dec-card {
       background: rgba(10, 18, 34, 0.78);
       border: 1px solid rgba(148, 163, 184, 0.16);
@@ -8634,6 +8779,20 @@ body.fleet-no-edges #nodesLayer .node-meta-row:empty {
 .wait-shell-group {
   gap: 6px !important;
   cursor: default !important;
+}
+.wait-shell-group .wait-compact-head {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.wait-shell-group .wait-seat-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+}
+.wait-shell-group .radar-shell-batch-btn {
+  flex-shrink: 0;
 }
 .wait-shell-group:hover {
   transform: none !important;
