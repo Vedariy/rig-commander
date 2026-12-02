@@ -10319,6 +10319,17 @@
       `;
     }
 
+    function centerMobileCanvasOnSelectedNode() {
+      const wrap = document.querySelector('#panelCenter .canvas-wrap');
+      if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 4) return;
+      const target = wrap.querySelector('.agent-node.selected') || wrap.querySelector('.agent-node.state-urgent');
+      if (!target) return;
+      const wrapRect = wrap.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const targetCenterInContent = (targetRect.left - wrapRect.left) + wrap.scrollLeft + targetRect.width / 2;
+      wrap.scrollLeft = Math.max(0, Math.min(wrap.scrollWidth - wrap.clientWidth, Math.round(targetCenterInContent - wrap.clientWidth / 2)));
+    }
+
     function setMobileTab(tab, silent = false) {
       const next = (tab === 'radar' || tab === 'tmux') ? tab : 'map';
       currentMobileTab = next;
@@ -10330,7 +10341,12 @@
       if (!silent) {
         if (next === 'map') {
           if (centerViewMode === 'gantt') renderGantt();
-          else renderTopology();
+          else {
+            renderTopology();
+            requestAnimationFrame(centerMobileCanvasOnSelectedNode);
+          }
+        } else if (next === 'radar') {
+          renderWaitRadarAndDecisions();
         } else if (next === 'tmux') {
           renderInspectorAndScorecards();
           fetchTerminalCapture(selectedAgentId);
@@ -10342,13 +10358,18 @@
     function syncMobileRadarBadge() {
       const badge = document.getElementById('mobileRadarBadge');
       if (!badge) return;
-      const stats = typeof getFleetBlockerCounts === 'function' ? getFleetBlockerCounts() : { totalBlockers: AGENTS.filter(a => a.state === 'urgent').length };
-      const urgentCount = stats.totalBlockers;
-      if (urgentCount > 0) {
-        badge.textContent = String(urgentCount > 9 ? '9+' : urgentCount);
+      const stats = typeof getFleetBlockerCounts === 'function'
+        ? getFleetBlockerCounts()
+        : { p0: AGENTS.filter(a => a.state === 'urgent').length, p1: 0, totalBlockers: AGENTS.filter(a => a.state === 'urgent').length };
+      const p0 = Number(stats.p0) || 0;
+      const p1 = Number(stats.p1) || 0;
+      const displayCount = p0 > 0 ? p0 : p1;
+      if (displayCount > 0) {
+        badge.textContent = String(displayCount > 9 ? '9+' : displayCount);
         badge.classList.add('show');
+        badge.classList.toggle('is-warn', p0 === 0 && p1 > 0);
       } else {
-        badge.classList.remove('show');
+        badge.classList.remove('show', 'is-warn');
       }
     }
 

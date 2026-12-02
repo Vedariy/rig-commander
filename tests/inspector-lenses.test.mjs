@@ -528,7 +528,7 @@ test('Slice 9 blind-panel P0 fixes: HITL-priority inspector ordering, P0 topbar 
   assert.match(css, /\.inspector-box\.is-hitl-priority > #inspSeatDiagnosis\s*\{\s*order:\s*1;\s*\}/);
   assert.match(css, /\.inspector-box\.is-hitl-priority > #inspContextStrip\s*\{\s*order:\s*2;\s*\}/);
   assert.match(css, /\.insp-truth-bar-btn\.is-nominal-compact\s*\{[^}]*min-height:\s*24px;/);
-  assert.match(css, /\.insp-truth-bar-btn\.is-nominal-compact\s*\{\s*min-height:\s*32px;/);
+  assert.match(css, /\.insp-truth-bar-btn\.is-nominal-compact\s*\{\s*min-height:\s*36px;/);
 
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(indexHtml, /triage\.awaitingShort[^;\n]*triage\.p1Short/);

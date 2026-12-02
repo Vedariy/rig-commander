@@ -115,3 +115,14 @@ test('Slice 8 Dark Cockpit modals use calm slate glass chrome and responsive mob
  assert.doesNotMatch(html,/id="modalFleetHeaderTitle"[^>]*color:var\(--cyan\)/);
  assert.doesNotMatch(html,/id="guardrailsModalTitle"[^>]*color:#6ee7b7/);
 });
+
+test('Slice 10 Mobile PWA 2.0 overrides desktop collapsed rails, restores bottom dock order, syncs P0/P1 badge, and enforces >=36px/48px touch targets',async ()=>{
+ const css=await fs.readFile(new URL('../openrig/assets/styles/deck.css',import.meta.url),'utf8');
+ assert.match(css,/body\.mobile-tab-radar \.main-layout #panelLeft\s*\{\s*display:\s*flex !important;/);
+ assert.match(css,/body\.mobile-tab-tmux \.main-layout #panelRight\s*\{\s*display:\s*flex !important;/);
+ assert.match(css,/body\.demo-mode #centerBottomBar\s*\{\s*order:\s*3;\s*\}/);
+ assert.match(css,/\.diag-inline-hitl \.hitl-opt-btn\s*\{[^}]*min-height:\s*48px;/);
+ assert.match(css,/\.mobile-nav-badge\.is-warn\s*\{/);
+ assert.match(html,/function centerMobileCanvasOnSelectedNode\(\)/);
+ assert.match(html,/badge\.classList\.toggle\('is-warn',\s*p0 === 0 && p1 > 0\)/);
+});

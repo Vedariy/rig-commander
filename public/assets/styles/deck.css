@@ -4576,15 +4576,18 @@
         margin-bottom: 10px;
       }
 
-      body.mobile-tab-map #panelCenter,
-      body:not(.mobile-tab-radar):not(.mobile-tab-tmux) #panelCenter {
-        display: flex;
+      body.mobile-tab-map .main-layout #panelCenter,
+      body:not(.mobile-tab-radar):not(.mobile-tab-tmux) .main-layout #panelCenter {
+        display: flex !important;
       }
-      body.mobile-tab-radar #panelLeft {
-        display: flex;
+      body.mobile-tab-radar .main-layout #panelLeft {
+        display: flex !important;
       }
-      body.mobile-tab-tmux #panelRight {
-        display: flex;
+      body.mobile-tab-tmux .main-layout #panelRight {
+        display: flex !important;
+      }
+      body.mobile-tab-tmux #panelRight .panel-body {
+        padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
       }
 
       .canvas-wrap {
@@ -4708,6 +4711,10 @@
       }
       .mobile-nav-badge.show {
         display: inline-flex;
+      }
+      .mobile-nav-badge.is-warn {
+        background: #d97706;
+        box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
       }
     }
 
@@ -5826,7 +5833,8 @@ body.demo-mode .node-meta-row > span { flex: 0 0 auto; white-space: nowrap; }
   body.demo-mode #panelCenter > .panel-header { order: 0; flex-shrink: 0; }
   body.demo-mode #demoQuestBanner { order: 1; }
   body.demo-mode #panelCenter > .canvas-wrap, body.demo-mode #ganttWrap { order: 2; }
-  body.demo-mode #panelCenter > .canvas-wrap { min-height: 440px; height: 58dvh; flex: 0 0 auto; }
+  body.demo-mode #panelCenter > .canvas-wrap { min-height: 480px; height: calc(100dvh - 260px); flex: 0 0 auto; }
+  body.demo-mode #centerBottomBar { order: 3; }
   body.demo-mode #canvasBottomDock { order: 3; }
   .canvas-bottom-dock { min-width: 0; max-width: 100%; box-sizing: border-box; }
   .canvas-bottom-dock > div { max-width: 100%; box-sizing: border-box; overflow-x: auto; }
@@ -10925,11 +10933,63 @@ button.live-conn-pill[data-tone="offline"] .live-conn-dot {
 
   /* Slice 8: Mobile PWA (390x844) Dark Cockpit Ergonomics */
   .center-panel-header {
+    flex-wrap: nowrap !important;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    padding: 6px 8px;
   }
   .center-panel-header::-webkit-scrollbar { display: none; }
+  .center-panel-header .rig-select,
+  .center-panel-header .hud-segment-btn,
+  #btnViewGraph,
+  #btnViewGantt,
+  #btnToggleSwimlanes,
+  .swimlanes-toggle-btn {
+    min-height: 36px !important;
+    min-width: 36px !important;
+  }
+  #sliceFilterSelect {
+    max-width: 108px !important;
+    min-width: 0 !important;
+  }
+  .radar-tab,
+  .radar-quick-btn,
+  .decisions-stream-summary {
+    min-height: 36px !important;
+  }
+  .decisions-digest-link {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 6px;
+  }
+  .mobile-brand-chip,
+  #triageBadge,
+  #btnReadOnlyLock,
+  .triage-tools > summary {
+    min-height: 36px !important;
+    display: inline-flex;
+    align-items: center;
+  }
+  .insp-lens-btn {
+    min-height: 40px;
+    padding: 6px 4px;
+  }
+  .insp-sticky-actions .env-copy-btn,
+  .diag-ai-summary,
+  #inspCtxQuickCompactSlot .action-pill {
+    min-height: 36px !important;
+    padding: 5px 10px !important;
+    display: inline-flex !important;
+    align-items: center;
+    box-sizing: border-box;
+  }
+  .diag-inline-hitl .hitl-opt-btn {
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
   .gantt-toolbar {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -10978,8 +11038,8 @@ button.live-conn-pill[data-tone="offline"] .live-conn-dot {
     white-space: nowrap;
   }
   .insp-truth-bar-btn.is-nominal-compact {
-    min-height: 32px;
-    padding: 5px 10px;
+    min-height: 36px;
+    padding: 6px 12px;
   }
 }
 @media (max-width: 640px) {
