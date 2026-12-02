@@ -9,10 +9,7 @@
  */
 
 import { GIT_STALE_BEHIND_FINDING } from '../../../assets/domain/git-radar.js';
-
-function shortSeat(seatId) {
-  return String(seatId || '').split('@')[0] || String(seatId || '');
-}
+import { shortSeat } from '../../../assets/domain/format.js';
 
 export class GitConflictDetector {
   constructor() {

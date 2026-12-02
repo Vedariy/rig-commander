@@ -59,6 +59,7 @@ export class SelfUpdater {
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
     this.execFileImpl = options.execFileImpl || execFileAsync;
     this.onRestart = typeof options.onRestart === 'function' ? options.onRestart : null;
+    this.readOnly = Boolean(options.readOnly);
 
     this.latestVersion = '';
     this.releaseUrl = `https://www.npmjs.com/package/${this.packageName}`;
@@ -82,11 +83,15 @@ export class SelfUpdater {
       lastCheckedAt: this.lastCheckedAt,
       lastError: this.lastError,
       releaseUrl: this.releaseUrl,
-      progressLog: this.progressLog
+      progressLog: this.progressLog,
+      readOnly: this.readOnly
     };
   }
 
   async check({ force = false } = {}) {
+    if (this.readOnly) {
+      return { ...this.getStatus(), skipped: true, reason: 'read_only' };
+    }
     if (this.state === 'updating' || this.state === 'restarting') {
       return this.getStatus();
     }
@@ -135,6 +140,14 @@ export class SelfUpdater {
   }
 
   async applyUpdate() {
+    if (this.readOnly) {
+      return {
+        ok: false,
+        code: 'READ_ONLY_MODE',
+        error: 'Self-update is disabled in --read-only mode.',
+        status: this.getStatus()
+      };
+    }
     if (this.state === 'updating' || this.state === 'restarting') {
       return { ok: false, error: 'Update already in progress', status: this.getStatus() };
     }

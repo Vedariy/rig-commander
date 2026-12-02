@@ -2206,37 +2206,40 @@
       let agent = AGENTS.find(a => a.id === id);
       if (agent) return agent;
 
+      const en = deckLang === 'en';
       const shortName = id.replace('@core-platform', '').replace('@kernel', ' (kernel)');
       let icon = '🤖';
-      let role = liveNode.resolvedSpecName ? `Агент: ${liveNode.resolvedSpecName}` : 'Агент OpenRig';
+      let role = liveNode.resolvedSpecName
+        ? (en ? `Agent: ${liveNode.resolvedSpecName}` : `Агент: ${liveNode.resolvedSpecName}`)
+        : (en ? 'OpenRig Agent' : 'Агент OpenRig');
       let defaultX = 50;
       let defaultY = 44;
 
       if (id.includes('senior') || id.includes('architector') || id.includes('architect')) {
         icon = '📐';
-        role = 'Старший Архитектор (Spec & Arch)';
+        role = en ? 'Senior Architect (Spec & Arch)' : 'Старший Архитектор (Spec & Arch)';
         defaultX = 60;
         defaultY = 12;
       } else if (id.includes('owner')) {
         icon = '🏛️';
-        role = 'Архитектор и Оркестратор';
+        role = en ? 'Architect & Orchestrator' : 'Архитектор и Оркестратор';
         defaultX = 36;
         defaultY = 22;
       } else if (id.includes('check') || id.includes('qa')) {
         icon = '🛡️';
-        role = 'Доказательный QA';
+        role = en ? 'Evidence QA' : 'Доказательный QA';
         const existingCheckers = AGENTS.filter(a => a.id.includes('check') || a.id.includes('qa'));
         const checkerSlots = [36, 66, 18];
         defaultX = checkerSlots[existingCheckers.length] ?? 50;
         defaultY = 86;
       } else if (id.includes('operator')) {
         icon = '🧭';
-        role = 'Оператор рига';
+        role = en ? 'Rig Operator' : 'Оператор рига';
         defaultX = id.includes('kernel') ? 13 : 86;
         defaultY = id.includes('kernel') ? 14 : 20;
       } else if (id.includes('coder')) {
         icon = '💻';
-        role = `Кодер (${shortName})`;
+        role = en ? `Coder (${shortName})` : `Кодер (${shortName})`;
         // Balanced 2-tier coder distribution (y=46% and y=66%) well above QA row (y=86%)
         const tier2Coders = AGENTS.filter(a => Math.abs(a.y - 46) < 6 && /coder/i.test(a.id));
         const tier3Coders = AGENTS.filter(a => Math.abs(a.y - 66) < 6 && /coder/i.test(a.id));
@@ -5813,8 +5816,8 @@
         const filterPills = `
           <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
             ${categories.map(c => `
-              <button class="action-pill ${fleetCategoryFilter === c.id ? 'active' : ''}" onclick="setFleetCategoryFilter('${c.id}')" style="${fleetCategoryFilter === c.id ? 'border-color:var(--cyan); color:var(--cyan); background:rgba(0,240,255,0.15);' : ''}">
-                ${c.label}
+              <button type="button" class="action-pill ${fleetCategoryFilter === c.id ? 'active' : ''}" data-cat="${escapeHtml(c.id)}" onclick="setFleetCategoryFilter(this.getAttribute('data-cat'))" style="${fleetCategoryFilter === c.id ? 'border-color:var(--cyan); color:var(--cyan); background:rgba(0,240,255,0.15);' : ''}">
+                ${escapeHtml(c.label)}
               </button>
             `).join('')}
           </div>
@@ -5883,37 +5886,38 @@
         const coders = scopedAgents.filter(a => a.reworkHistory || a.id.includes('coder'));
         tabContentHtml = `
           <div style="font-size:12px; color:#94a3b8; margin-bottom:8px; font-family:var(--font-mono);">
-            📊 МАТРИЦА КАЧЕСТВА И ВОЗВРАТОВ QA: Зависимость стабильности кода от контекста и истории кругов доработки.
+            ${escapeHtml(td('advisor.qualityDesc'))}
           </div>
           <table class="fleet-table">
             <thead>
               <tr>
-                <th>СИДЕНЬЕ</th>
-                <th>ХАРНЕС / МОДЕЛЬ</th>
-                <th>ТЕКУЩИЙ CTX%</th>
-                <th>AVG КРУГОВ QA</th>
-                <th>1-Й ПАС %</th>
-                <th>СДАНО СЛАЙСОВ</th>
-                <th>СТАТУС РИСКА</th>
+                <th>${escapeHtml(td('advisor.colSeat'))}</th>
+                <th>${escapeHtml(td('advisor.colHarness'))}</th>
+                <th>${escapeHtml(td('advisor.colCtx'))}</th>
+                <th>${escapeHtml(td('advisor.colAvgQa'))}</th>
+                <th>${escapeHtml(td('advisor.colFirstPass'))}</th>
+                <th>${escapeHtml(td('advisor.colSlices'))}</th>
+                <th>${escapeHtml(td('advisor.colRisk'))}</th>
               </tr>
             </thead>
             <tbody>
               ${coders.map(c => {
                 const thermal = getContextThermal(c.ctxPct, c.ctxWindowSize);
                 const isRisk = (c.ctxPct || 0) >= 65 || (c.reworkAvg && c.reworkAvg > 2.0);
+                const qaAvgText = c.reworkAvg ? `${Number(c.reworkAvg).toFixed(1)} ${td('advisor.unitRounds')}` : `1.0 ${td('advisor.unitRounds')}`;
                 return `
                   <tr>
-                    <td style="font-weight:700; color:var(--cyan); cursor:pointer;" onclick="selectAgent('${c.id}'); closeFleetAdvisorModal();">
-                      ${c.shortName}
+                    <td style="font-weight:700; color:var(--cyan); cursor:pointer;" data-seat="${escapeHtml(c.id)}" onclick="selectAgent(this.getAttribute('data-seat')); closeFleetAdvisorModal();">
+                      ${escapeHtml(c.shortName || shortSeat(c.id))}
                     </td>
-                    <td>${c.harness || 'codex'} • <span style="color:#94a3b8;">${c.model || 'default'}</span></td>
+                    <td>${escapeHtml(c.harness || 'codex')} • <span style="color:#94a3b8;">${escapeHtml(c.model || 'default')}</span></td>
                     <td style="color:${thermal.color}; font-weight:700;">${c.ctxPct ? `${c.ctxPct}%` : '—'}</td>
-                    <td style="color:${(c.reworkAvg || 1) > 2 ? '#f59e0b' : '#00ff9d'};">${c.reworkAvg ? `${c.reworkAvg} кр` : '1.0 кр'}</td>
-                    <td>${c.firstPassPct || '100%'}</td>
-                    <td>${c.reworkHistory ? c.reworkHistory.length : 0} шт</td>
+                    <td style="color:${(c.reworkAvg || 1) > 2 ? '#f59e0b' : '#00ff9d'};">${escapeHtml(qaAvgText)}</td>
+                    <td>${escapeHtml(c.firstPassPct || '100%')}</td>
+                    <td>${c.reworkHistory ? c.reworkHistory.length : 0} ${escapeHtml(td('advisor.unitItems'))}</td>
                     <td>
                       <span class="action-pill" style="font-size:10.5px; border-color:${isRisk ? '#f59e0b' : '#00ff9d'}; color:${isRisk ? '#f59e0b' : '#00ff9d'};">
-                        ${isRisk ? '⚠️ РИСК ДЕГРАДАЦИИ' : '🟢 НОРМА'}
+                        ${escapeHtml(isRisk ? td('advisor.riskWarn') : td('advisor.riskOk'))}
                       </span>
                     </td>
                   </tr>
@@ -6015,13 +6019,14 @@
                   <td style="color:#cbd5e1; font-size:11px;">${escapeHtml(p.seatNames.join(', '))}</td>
                   <td>
                     <div style="display:inline-flex; gap:3px; background:rgba(2,6,23,0.75); border:1px solid rgba(56,189,248,0.22); border-radius:5px; padding:2px;">
-                      <button type="button" class="hud-segment-btn ${p.plan.mode === 'sub' ? 'active' : ''}" style="padding:2px 6px; font-size:10px;" onclick="setPoolBillingPlan('${escapeHtml(p.poolId)}', { mode: 'sub' })">SUB</button>
-                      <button type="button" class="hud-segment-btn ${p.plan.mode === 'payg' ? 'active' : ''}" style="padding:2px 6px; font-size:10px;" onclick="setPoolBillingPlan('${escapeHtml(p.poolId)}', { mode: 'payg' })">PAYG</button>
+                      <button type="button" class="hud-segment-btn ${p.plan.mode === 'sub' ? 'active' : ''}" style="padding:2px 6px; font-size:10px;" data-pool="${escapeHtml(p.poolId)}" onclick="setPoolBillingPlan(this.getAttribute('data-pool'), { mode: 'sub' })">SUB</button>
+                      <button type="button" class="hud-segment-btn ${p.plan.mode === 'payg' ? 'active' : ''}" style="padding:2px 6px; font-size:10px;" data-pool="${escapeHtml(p.poolId)}" onclick="setPoolBillingPlan(this.getAttribute('data-pool'), { mode: 'payg' })">PAYG</button>
                     </div>
                   </td>
                   <td>
                     <input type="number" min="0" max="10000" step="5" value="${p.plan.monthlyUsd}"
-                           onchange="setPoolBillingPlan('${escapeHtml(p.poolId)}', { monthlyUsd: Number(this.value) })"
+                           data-pool="${escapeHtml(p.poolId)}"
+                           onchange="setPoolBillingPlan(this.getAttribute('data-pool'), { monthlyUsd: Number(this.value) })"
                            style="width:72px; background:#020617; color:#e2e8f0; border:1px solid rgba(56,189,248,0.3); border-radius:4px; padding:3px 6px; font-family:var(--font-mono); font-size:11px;" />
                   </td>
                   <td style="font-family:var(--font-mono); color:${p.plan.mode === 'sub' ? '#7dd3fc' : '#64748b'};">
@@ -6083,41 +6088,92 @@
 
         tabContentHtml = `${winBtnsHtml}${kpiCardsHtml}${poolsTableHtml}${seatsTableHtml}`;
       } else if (activeFleetTab === 'topology') {
+        const ganttSpans = typeof getGanttItems === 'function' ? getGanttItems() : [];
+        const openQueueItems = IS_LIVE
+          ? (Array.isArray(LIVE_OPEN_QUEUE) ? LIVE_OPEN_QUEUE : [])
+          : (Array.isArray(window.DEMO_OPEN_QUEUE) ? window.DEMO_OPEN_QUEUE : []);
+        const nowTopoMs = Date.now();
+        const seatLatencyStats = new Map();
+        const ensureTopoStat = (sid) => {
+          if (!seatLatencyStats.has(sid)) seatLatencyStats.set(sid, { waitMs: 0, workMs: 0, samples: 0, openCount: 0 });
+          return seatLatencyStats.get(sid);
+        };
+        for (const item of ganttSpans) {
+          const sid = item && (item.to || item.destinationSession);
+          if (!sid) continue;
+          const st = ensureTopoStat(sid);
+          const cMs = typeof toMs === 'function' ? toMs(item.createdAt || item.ts) : 0;
+          const clMs = typeof toMs === 'function' ? toMs(item.claimedAt) : 0;
+          const eMs = typeof toMs === 'function' ? toMs(item.endAt || item.updatedAt) : 0;
+          if (cMs > 0) {
+            const waitEnd = clMs > cMs ? clMs : (eMs > cMs ? eMs : nowTopoMs);
+            const waitSpan = Math.min(24 * 3600000, Math.max(0, waitEnd - cMs));
+            if (clMs > cMs) {
+              st.waitMs += waitSpan;
+              st.samples += 1;
+              if (eMs > clMs) st.workMs += Math.min(24 * 3600000, eMs - clMs);
+            } else if (eMs > cMs) {
+              st.workMs += Math.min(24 * 3600000, eMs - cMs);
+              st.samples += 1;
+            }
+          }
+        }
+        for (const q of openQueueItems) {
+          const sid = q && (q.destinationSession || q.to);
+          if (!sid) continue;
+          const st = ensureTopoStat(sid);
+          st.openCount += 1;
+          const cMs = typeof toMs === 'function' ? toMs(q.tsCreated || q.createdAt) : 0;
+          if (cMs > 0 && cMs <= nowTopoMs) {
+            st.waitMs += Math.min(24 * 3600000, nowTopoMs - cMs);
+            st.samples += 1;
+          }
+        }
         tabContentHtml = `
           <div style="font-size:12px; color:#94a3b8; margin-bottom:8px; font-family:var(--font-mono);">
-            🌐 ТОПОЛОГИЯ И ЗАДЕРЖКИ ОЧЕРЕДИ: Расчёт Wait-to-Work Ratio (WWR) и обнаружение заторов в контуре.
+            ${escapeHtml(td('advisor.topologyDesc'))}
           </div>
           <table class="fleet-table">
             <thead>
               <tr>
-                <th>СИДЕНЬЕ</th>
-                <th>РОЛЬ</th>
-                <th>В РАБОТЕ</th>
-                <th>В ОЧЕРЕДИ</th>
-                <th>СРЕДНЕЕ ОЖИДАНИЕ</th>
-                <th>WWR ИНДЕКС</th>
-                <th>ДИАГНОЗ ТОПОЛОГИИ</th>
+                <th>${escapeHtml(td('advisor.colSeat'))}</th>
+                <th>${escapeHtml(td('advisor.colRole'))}</th>
+                <th>${escapeHtml(td('advisor.colInWork'))}</th>
+                <th>${escapeHtml(td('advisor.colInQueue'))}</th>
+                <th>${escapeHtml(td('advisor.colAvgWait'))}</th>
+                <th>${escapeHtml(td('advisor.colWwr'))}</th>
+                <th>${escapeHtml(td('advisor.colTopoDiag'))}</th>
               </tr>
             </thead>
             <tbody>
               ${AGENTS.filter(a => inCurrentRig(a.id)).map(a => {
-                const isCheck = a.id.includes('check');
-                const isOwner = a.id.includes('owner');
-                const wwrVal = isCheck ? '1.9' : isOwner ? '1.4' : '0.8';
-                const wwrColor = parseFloat(wwrVal) >= 1.8 ? '#ff0055' : parseFloat(wwrVal) >= 1.2 ? '#f59e0b' : '#00ff9d';
+                const st = seatLatencyStats.get(a.id) || { waitMs: 0, workMs: 0, samples: 0, openCount: 0 };
+                const hasSamples = st.samples > 0;
+                const avgWaitMin = hasSamples ? Math.round(st.waitMs / st.samples / 60000) : null;
+                const avgWaitText = !hasSamples ? '—' : (avgWaitMin < 1 ? `<1 ${td('advisor.unitMin')}` : `${avgWaitMin} ${td('advisor.unitMin')}`);
+                const wwrNum = !hasSamples
+                  ? null
+                  : (st.workMs > 0 ? Math.min(9.9, st.waitMs / st.workMs) : (st.waitMs > 0 ? 9.9 : 0));
+                const wwrVal = wwrNum === null ? '—' : wwrNum.toFixed(2);
+                const wwrColor = wwrNum === null ? '#64748b' : (wwrNum >= 1.8 ? '#ff0055' : wwrNum >= 1.2 ? '#f59e0b' : '#00ff9d');
+                const diagText = wwrNum === null
+                  ? td('advisor.topoNoData')
+                  : (wwrNum >= 1.8 ? td('advisor.topoBottleneck') : wwrNum >= 1.2 ? td('advisor.topoModerate') : td('advisor.topoBalanced'));
+                const inWork = Number(a.assignedWorkCount || st.openCount || 0);
+                const callsIn = Number(a.callsIn || 0);
                 return `
                   <tr>
-                    <td style="font-weight:700; color:var(--cyan); cursor:pointer;" onclick="selectAgent('${a.id}'); closeFleetAdvisorModal();">
-                      ${a.shortName}
+                    <td style="font-weight:700; color:var(--cyan); cursor:pointer;" data-seat="${escapeHtml(a.id)}" onclick="selectAgent(this.getAttribute('data-seat')); closeFleetAdvisorModal();">
+                      ${escapeHtml(a.shortName || shortSeat(a.id))}
                     </td>
-                    <td>${a.role || 'implementer'}</td>
-                    <td>${a.assignedWorkCount || 0} шт</td>
-                    <td>${a.callsIn || 0} выз</td>
-                    <td>${isCheck ? '~18 мин' : '~6 мин'}</td>
-                    <td style="font-weight:700; color:${wwrColor};">${wwrVal}</td>
+                    <td>${escapeHtml(a.role || 'implementer')}</td>
+                    <td>${inWork} ${escapeHtml(td('advisor.unitItems'))}</td>
+                    <td>${callsIn} ${escapeHtml(td('advisor.unitCalls'))}</td>
+                    <td>${escapeHtml(avgWaitText)}</td>
+                    <td style="font-weight:700; color:${wwrColor};">${escapeHtml(wwrVal)}</td>
                     <td>
                       <span class="action-pill" style="font-size:10.5px; border-color:${wwrColor}; color:${wwrColor};">
-                        ${parseFloat(wwrVal) >= 1.8 ? '🚨 БУТЫЛОЧНОЕ ГОРЛЫШКО' : parseFloat(wwrVal) >= 1.2 ? '⚠️ УМЕРЕННАЯ ОЧЕРЕДЬ' : '🟢 БАЛАНС'}
+                        ${escapeHtml(diagText)}
                       </span>
                     </td>
                   </tr>

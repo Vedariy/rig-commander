@@ -172,3 +172,33 @@ test('SelfUpdater.applyUpdate executes strict hardcoded commands per installMode
   await new Promise(r => setTimeout(r, 400));
   assert.equal(restartCalledOnErr, false);
 });
+
+test('SelfUpdater with readOnly: true performs 0 outbound network fetches and blocks applyUpdate', async () => {
+  let fetchCalls = 0;
+  let execCalls = 0;
+  const updater = new SelfUpdater({
+    currentVersion: '3.19.0',
+    installMode: 'global-npm',
+    readOnly: true,
+    fetchImpl: async () => {
+      fetchCalls += 1;
+      throw new Error('Must never fetch in read-only mode');
+    },
+    execFileImpl: async () => {
+      execCalls += 1;
+      throw new Error('Must never exec in read-only mode');
+    }
+  });
+
+  const chk = await updater.check({ force: true });
+  assert.equal(fetchCalls, 0);
+  assert.equal(chk.readOnly, true);
+  assert.equal(chk.skipped, true);
+  assert.equal(chk.reason, 'read_only');
+  assert.equal(chk.updateAvailable, false);
+
+  const upd = await updater.applyUpdate();
+  assert.equal(execCalls, 0);
+  assert.equal(upd.ok, false);
+  assert.equal(upd.code, 'READ_ONLY_MODE');
+});

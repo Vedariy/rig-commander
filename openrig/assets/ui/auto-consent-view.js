@@ -4,6 +4,8 @@
  * 100% escapeHtml + data-* delegation) + explicit event/timer controller.
  */
 import { ActionFlightGuard } from '../domain/action-guard.js';
+import { escapeHtml } from '../domain/format.js';
+export { escapeHtml };
 import {
   AUTO_CONSENT_LIMITS,
   AUTO_CONSENT_MODES,
@@ -21,16 +23,6 @@ import {
 export const AUTO_CONSENT_SWITCH_COOLDOWN_MS = 2500;
 
 const array = (value) => (Array.isArray(value) ? value : []);
-
-export function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[ch]);
-}
 
 function inferRigId(seatId) {
   const s = String(seatId || '').trim();

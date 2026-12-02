@@ -670,6 +670,7 @@ const remoteAccess = new RemoteAccessGuard({
 const selfUpdater = new SelfUpdater({
   currentVersion: APP_VERSION,
   installRoot: INSTALL_ROOT,
+  readOnly: READ_ONLY_MODE,
   onRestart: ({ installMode }) => {
     const finishExit = () => {
       if (process.env.RIGCOMMANDER_SUPERVISED === '1') {
@@ -3450,16 +3451,18 @@ if (isMainModule) {
         }
       }
     }, 2600).unref();
-    setTimeout(() => {
-      selfUpdater.check().then(st => {
-        if (st && st.updateAvailable) {
-          console.log(`⬆️  Update available on npmjs: v${st.currentVersion} -> v${st.latestVersion} (click Update in the deck)`);
-        }
-      }).catch(() => {});
-    }, 2500).unref();
-    setInterval(() => {
-      selfUpdater.check().catch(() => {});
-    }, 30 * 60 * 1000).unref();
+    if (!READ_ONLY_MODE) {
+      setTimeout(() => {
+        selfUpdater.check().then(st => {
+          if (st && st.updateAvailable) {
+            console.log(`⬆️  Update available on npmjs: v${st.currentVersion} -> v${st.latestVersion} (click Update in the deck)`);
+          }
+        }).catch(() => {});
+      }, 2500).unref();
+      setInterval(() => {
+        selfUpdater.check().catch(() => {});
+      }, 30 * 60 * 1000).unref();
+    }
     if (remoteAccess.getStatus().enabled) {
       console.log(`📱 Live Mobile PWA pairing active: ${remoteAccess.getStatus().publicOrigin}`);
     } else if (!READ_ONLY_MODE) {

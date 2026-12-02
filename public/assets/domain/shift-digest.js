@@ -1,4 +1,5 @@
 import { seatInRigScope, rigInScope, rigScopeLabel } from './rig-scope.js';
+import { shortSeat as shortSeatLabel, rigFromSeat, toMs } from './format.js';
 /**
  * Pure zero-DOM domain module for Shift Catch-Up / Overnight Digest
  * and telemetry state-transition diffing (ADR-0014).
@@ -12,25 +13,6 @@ export const CHECKPOINT_SPEND_DELTA_USD = 0.25;
 export const CTX_WARN_THRESHOLD = 75;
 export const CTX_CRIT_THRESHOLD = 85;
 export const CTX_COMPACT_DROP_PCT = 15;
-
-function toMs(val) {
-  if (typeof val === 'number' && Number.isFinite(val)) return val;
-  if (!val) return 0;
-  const parsed = Date.parse(String(val));
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function shortSeatLabel(seatId) {
-  const s = String(seatId || '').trim();
-  const at = s.indexOf('@');
-  return at > 0 ? s.slice(0, at) : s;
-}
-
-function rigFromSeat(seatId) {
-  const s = String(seatId || '').trim();
-  const at = s.indexOf('@');
-  return at > 0 ? s.slice(at + 1) : '';
-}
 
 function isQaSeat(seatId) {
   return /(?:check|qa|verif|audit)/i.test(String(seatId || ''));

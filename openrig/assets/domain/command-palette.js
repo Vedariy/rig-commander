@@ -14,6 +14,7 @@ import { seatInRigScope } from './rig-scope.js';
 
 import { extractItemContextMeta } from './context-lineage.js';
 import { isGanttItemNoise } from './gantt-model.js';
+import { shortSeat, toMs } from './format.js';
 
 export const PALETTE_SCOPES = Object.freeze({
   '>': 'action',
@@ -28,19 +29,6 @@ export const PALETTE_RECENT_MAX = 8;
 export const PALETTE_GROUP_ORDER = Object.freeze(['triage', 'queue', 'actions', 'seats', 'findings', 'slices', 'navigate']);
 
 const TRIAGE_SEVERITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3 };
-
-function toMs(val) {
-  if (typeof val === 'number' && Number.isFinite(val)) return val;
-  if (!val) return 0;
-  const parsed = Date.parse(String(val));
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function shortSeat(seatId) {
-  const s = String(seatId || '');
-  const at = s.indexOf('@');
-  return at > 0 ? s.slice(0, at) : s;
-}
 
 function fmtAge(ms, lang) {
   const ru = lang === 'ru';
