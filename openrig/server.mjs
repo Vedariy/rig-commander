@@ -43,6 +43,7 @@ import { AutoConsentEngine, deriveSeatSessionEpoch } from './lib/auto-consent-en
 import { stripAnsiAndRedact } from './lib/ai-evaluator/redactor.mjs';
 import { FleetResilienceService } from './lib/resilience/index.mjs';
 import { OpenRigResilienceProvider } from './lib/resilience/openrig-provider.mjs';
+import { UniversalTmuxResilienceProvider } from './lib/resilience/universal-tmux-provider.mjs';
 import { registerResilienceRoutes } from './lib/routes/resilience.mjs';
 import { registerTelemetryRoutes } from './lib/routes/telemetry.mjs';
 import { registerGuardrailRoutes } from './lib/routes/guardrails.mjs';
@@ -2240,6 +2241,9 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
         }
       }
       resolvedAvailableRigs = universal.availableRigs;
+      if (typeof universalTmuxProvider?.observeNodes === 'function') {
+        universalTmuxProvider.observeNodes(universal.nodes, universal.tmuxTargets);
+      }
       nodes = (rigKey === 'all')
         ? universal.nodes
         : universal.nodes.filter(n => n.rigId === rigKey);
@@ -2276,6 +2280,9 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
           boundedMapSet(universalTmuxTargets, seatId, target, MAX_GUIDANCE_CACHE);
         }
         if (merged.addedNodes.length > 0) {
+          if (typeof universalTmuxProvider?.observeNodes === 'function') {
+            universalTmuxProvider.observeNodes(merged.addedNodes, merged.addedTmuxTargets);
+          }
           const extraGantt = buildUniversalGanttItems(merged.addedNodes);
           if (extraGantt.length > 0) {
             resolvedHistory = {
@@ -2999,12 +3006,21 @@ if (READ_ONLY_MODE) {
   };
 }
 
+const universalTmuxProvider = new UniversalTmuxResilienceProvider({
+  tmuxBin: TMUX_BIN,
+  tmuxSocket: TMUX_SOCKET,
+  tmuxSessionFilter: TMUX_SESSION_FILTER
+});
+
 const resilience = new FleetResilienceService({
   stateDir: resolvedStateDir,
   openrigHome: process.env.OPENRIG_HOME || undefined,
   rigBin: RIG_BIN,
   readOnly: READ_ONLY_MODE,
-  providers: [new OpenRigResilienceProvider({ rigBin: RIG_BIN, daemonUrl: () => resolveOpenRigDaemonUrl() })],
+  providers: [
+    new OpenRigResilienceProvider({ rigBin: RIG_BIN, daemonUrl: () => resolveOpenRigDaemonUrl() }),
+    universalTmuxProvider
+  ],
   actionAudit, shiftHistory,
   notify: async advisory => {
     sseHub.publishShiftEvent(advisory);
