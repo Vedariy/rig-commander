@@ -53,7 +53,8 @@ export {
   getWindowAmortizedPlanUsd,
   projectMonthlyApiUsd,
   evaluatePoolBilling,
-  computeFleetFinOpsReport
+  computeFleetFinOpsReport,
+  computeEpicSliceFinOps
 } from './finops.js';
 export { buildShareCardModel, renderShareCardSvg } from './share-card.js';
 export { encodeQrMatrix, renderQrSvg } from './qr.js';

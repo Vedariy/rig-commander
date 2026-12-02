@@ -191,6 +191,7 @@ export function renderShiftDigestModalHtml(digest, opts = {}) {
                     <span class="digest-epic-slice-name" title="${escapeHtml(s.slice)}">${sIcon} ${escapeHtml(titleText)}</span>
                     <span class="digest-slice-delta is-${escapeHtml(s.inShiftDelta)}">${escapeHtml(deltaLbl)}</span>
                     ${s.qaRounds > 0 ? `<span class="digest-slice-qa">🪃${s.qaRounds}</span>` : ''}
+                    ${s.hasMeter && typeof s.estUsd === 'number' ? `<span class="digest-slice-cost">~$${s.estUsd.toFixed(2)}${s.qaTaxUsd > 0 ? ` · 🔥$${s.qaTaxUsd.toFixed(2)}` : ''}</span>` : ''}
                     ${s.shiftEventsCount > 0 ? `<span class="digest-slice-ev">${escapeHtml(td('digest.shiftCorrEvents', { n: s.shiftEventsCount }))}</span>` : ''}
                   </div>
                   <div class="digest-epic-slice-actions">
@@ -213,6 +214,8 @@ export function renderShiftDigestModalHtml(digest, opts = {}) {
                   <span class="digest-epic-title">📦 ${escapeHtml(ep.epic)}</span>
                   <span class="digest-epic-badge ${epTone}">${escapeHtml(epLbl)}</span>
                   <span class="digest-epic-counts">${ep.completedCount}/${ep.totalSlices} · ${ep.progressPct}%</span>
+                  ${ep.hasMeter && typeof ep.estUsd === 'number' ? `<span class="digest-epic-cost">~$${ep.estUsd.toFixed(2)}</span>` : ''}
+                  ${ep.hasMeter && ep.qaTaxUsd > 0 ? `<span class="digest-epic-qatax">${escapeHtml(td('finops.qaTaxBadge', { usd: ep.qaTaxUsd.toFixed(2), pct: ep.qaTaxPct || 0 }))}</span>` : ''}
                   ${ep.shiftEventsCount > 0 ? `<span class="digest-slice-ev">⚡ ${escapeHtml(td('digest.shiftCorrEvents', { n: ep.shiftEventsCount }))}</span>` : ''}
                 </div>
                 ${trailHtml}

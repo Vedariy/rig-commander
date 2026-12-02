@@ -5412,6 +5412,12 @@
         (finding.metrics?.affectedSlices || []).some(id => getVisibleSliceLanes().some(l => l.id === id));
     }
 
+    let finopsOnlyQaTax = false;
+    function setFinopsOnlyQaTax(flag) {
+      finopsOnlyQaTax = Boolean(flag);
+      renderFleetAdvisorModal();
+    }
+
     function renderFleetAdvisorModal() {
       const modal = document.getElementById('fleetAdvisorModal');
       const body = document.getElementById('fleetAdvisorModalBody');
@@ -5440,6 +5446,7 @@
         activeFleetTab,
         fleetCategoryFilter,
         budgetWindow,
+        finopsOnlyQaTax,
         contextCritPct: CONTEXT_CRIT_PCT,
         isOfflineDemo: IS_OFFLINE_DEMO,
         liveProviderDrift: window.LIVE_PROVIDER_DRIFT || null,
@@ -7112,7 +7119,8 @@
         },
         contextUsage: typeof a.ctxPct === 'number' ? { usedPercentage: a.ctxPct } : null,
         parkedData: a.parkedData || null,
-        assignedWorkCount: a.assignedWorkCount || 0
+        assignedWorkCount: a.assignedWorkCount || 0,
+        usage: a.usage || null
       }));
       const effectiveSinceMs = activeDigestWindow === 'shift' && ledger.activeShift && ledger.activeShift.startedAt
         ? (Date.parse(ledger.activeShift.startedAt) || sinceMs)

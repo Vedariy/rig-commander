@@ -5,6 +5,7 @@
 import { escapeHtml, shortSeat, toMs } from '../domain/format.js';
 import { getContextThermal, formatTokensShort } from '../domain/thermal.js';
 import { tDeck } from '../domain/i18n.js';
+import { computeEpicSliceFinOps as defaultComputeEpicSliceFinOps } from '../domain/finops.js';
 
 export function renderFleetWorktreesTabHtml(radar, ctx = {}) {
   const {
@@ -177,6 +178,7 @@ export function renderFleetAdvisorModalView(ctx = {}) {
     activeFleetTab = 'findings',
     fleetCategoryFilter = 'all',
     budgetWindow = 'h24',
+    finopsOnlyQaTax = false,
     contextCritPct = 85,
     isOfflineDemo = false,
     liveProviderDrift = null,
@@ -189,6 +191,7 @@ export function renderFleetAdvisorModalView(ctx = {}) {
     isPiHarness = () => false,
     buildSeatRelaunchCommand = () => '',
     computeFleetFinOpsReport = null,
+    computeEpicSliceFinOps = defaultComputeEpicSliceFinOps,
     getUsageForWindow = null,
     classifyModelPool = null,
     computeModelPools = null,
@@ -712,7 +715,131 @@ export function renderFleetAdvisorModalView(ctx = {}) {
       </table>
     ` : '';
 
-    tabContentHtml = `${winBtnsHtml}${kpiCardsHtml}${poolsTableHtml}${seatsTableHtml}`;
+    const epicFin = typeof computeEpicSliceFinOps === 'function'
+      ? computeEpicSliceFinOps({
+          agents,
+          ganttItems: ganttSpans,
+          openQueueItems,
+          rigFilter: currentRigFilter,
+          windowKey: budgetWindow,
+          nowMs
+        })
+      : null;
+
+    let epicsEconomicsHtml = '';
+    if (epicFin) {
+      const et = epicFin.totals;
+      const allEpics = Array.isArray(epicFin.epics) ? epicFin.epics : [];
+      const taxEpics = allEpics.filter(ep => ep.qaTaxUsd > 0 || ep.reworkLoopsTotal > 0);
+      const shownEpics = finopsOnlyQaTax ? taxEpics : allEpics;
+      const topTax = et.highestTaxSlice;
+      const firstPassText = et.firstPassRatePct === null ? '—' : `${et.firstPassRatePct}%`;
+      const firstPassSub = et.qaMeasuredSlicesCount > 0
+        ? td('finops.kpiFirstPassSub', { ok: et.firstPassSlicesCount, total: et.qaMeasuredSlicesCount })
+        : td('finops.kpiFirstPassNone');
+
+      const topTaxBannerHtml = topTax && (topTax.qaTaxUsd > 0 || topTax.reworkLoops > 0) ? `
+        <div class="finops-top-tax-banner">
+          <span>🔥 ${escapeHtml(td('finops.topTaxCallout', {
+            slice: topTax.displayTitle || topTax.slice,
+            tax: topTax.qaTaxUsd.toFixed(2),
+            pct: topTax.qaTaxPct,
+            total: topTax.totalUsd.toFixed(2)
+          }))}</span>
+          <button type="button" class="action-pill" style="padding:1px 7px; font-size:10px; white-space:nowrap;" data-slice="${escapeHtml(topTax.slice)}" onclick="closeFleetAdvisorModal(); openSliceOnGantt(this.getAttribute('data-slice'))">${escapeHtml(td('digest.openGantt'))}</button>
+        </div>
+      ` : '';
+
+      const epicCardsHtml = shownEpics.length === 0
+        ? `<div class="finops-epics-empty">${escapeHtml(td('finops.epicsEmpty'))}</div>`
+        : shownEpics.map(ep => {
+            const totalForBar = ep.totalUsd > 0 ? ep.totalUsd : 0;
+            const buildPct = totalForBar > 0 ? Math.round((ep.buildUsd / totalForBar) * 100) : 0;
+            const qa1Pct = totalForBar > 0 ? Math.round((ep.firstPassQaUsd / totalForBar) * 100) : 0;
+            const taxPct = totalForBar > 0 ? Math.max(0, 100 - buildPct - qa1Pct) : 0;
+            const costText = ep.hasMeter ? `~$${ep.totalUsd.toFixed(2)}` : '—';
+            const sliceRowsHtml = (ep.slices || []).slice(0, 8).map(s => {
+              const sIcon = s.status === 'completed' ? '✅' : (s.status === 'blocked' ? '🔴' : (s.status === 'in_qa' ? '🟣' : '🟢'));
+              const sCost = s.hasMeter ? `~$${s.totalUsd.toFixed(2)}` : '—';
+              const sTaxPill = s.qaTaxUsd > 0
+                ? `<span class="finops-qatax-pill">${escapeHtml(td('finops.qaTaxBadge', { usd: s.qaTaxUsd.toFixed(2), pct: s.qaTaxPct }))}</span>`
+                : (s.passedFirstTry ? `<span class="finops-firstpass-pill">${escapeHtml(td('finops.firstPassBadge'))}</span>` : '');
+              return `
+                <div class="finops-slice-row">
+                  <div class="finops-slice-main">
+                    <span class="finops-slice-name" title="${escapeHtml(s.slice)}">${sIcon} ${escapeHtml(s.displayTitle || s.slice)}</span>
+                    ${s.qaRounds > 0 ? `<span class="digest-slice-qa">🪃${s.qaRounds}</span>` : ''}
+                    ${sTaxPill}
+                    ${s.seats && s.seats.length ? `<span class="finops-slice-seats">${escapeHtml(s.seats.join(', '))}</span>` : ''}
+                  </div>
+                  <div class="finops-slice-right">
+                    <span class="finops-slice-cost">${escapeHtml(sCost)}</span>
+                    <button type="button" class="action-pill" style="padding:1px 6px; font-size:9.5px;" data-slice="${escapeHtml(s.slice)}" onclick="closeFleetAdvisorModal(); openSliceOnGantt(this.getAttribute('data-slice'))">${escapeHtml(td('digest.openGantt'))}</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+            return `
+              <div class="finops-epic-card${ep.qaTaxPct >= 30 ? ' is-high-tax' : ''}">
+                <div class="finops-epic-head">
+                  <span class="finops-epic-title">📦 ${escapeHtml(ep.epic)}</span>
+                  <span class="finops-epic-progress">${ep.completedCount}/${ep.totalSlices} · ${ep.progressPct}%</span>
+                  <span class="finops-epic-cost">${escapeHtml(costText)}</span>
+                  ${ep.qaTaxUsd > 0 ? `<span class="finops-qatax-pill">${escapeHtml(td('finops.qaTaxBadge', { usd: ep.qaTaxUsd.toFixed(2), pct: ep.qaTaxPct }))}</span>` : ''}
+                  ${ep.firstPassRatePct !== null ? `<span class="finops-firstpass-pill">🎯 ${ep.firstPassRatePct}%</span>` : ''}
+                </div>
+                ${totalForBar > 0 ? `
+                  <div class="finops-cost-bar" title="${escapeHtml(`${td('finops.legendBuild')}: $${ep.buildUsd.toFixed(2)} · ${td('finops.legendFirstQa')}: $${ep.firstPassQaUsd.toFixed(2)} · ${td('finops.legendQaTax')}: $${ep.qaTaxUsd.toFixed(2)}`)}">
+                    <span class="seg-build" style="width:${buildPct}%"></span>
+                    <span class="seg-qa1" style="width:${qa1Pct}%"></span>
+                    <span class="seg-tax" style="width:${taxPct}%"></span>
+                  </div>
+                  <div class="finops-cost-legend">
+                    <span><i class="dot-build"></i>${escapeHtml(td('finops.legendBuild'))} $${ep.buildUsd.toFixed(2)}</span>
+                    <span><i class="dot-qa1"></i>${escapeHtml(td('finops.legendFirstQa'))} $${ep.firstPassQaUsd.toFixed(2)}</span>
+                    <span class="${ep.qaTaxUsd > 0 ? 'is-tax' : ''}"><i class="dot-tax"></i>${escapeHtml(td('finops.legendQaTax'))} $${ep.qaTaxUsd.toFixed(2)}</span>
+                  </div>
+                ` : ''}
+                <div class="finops-epic-slices">${sliceRowsHtml}</div>
+              </div>
+            `;
+          }).join('');
+
+      epicsEconomicsHtml = `
+        <div class="finops-epics-section">
+          <div class="finops-epics-header">
+            <span class="finops-epics-title">${escapeHtml(td('finops.epicsTitle'))}</span>
+            <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
+              <button type="button" class="hud-segment-btn ${!finopsOnlyQaTax ? 'active' : ''}" onclick="setFinopsOnlyQaTax(false)">${escapeHtml(td('finops.epicsFilterAll', { n: allEpics.length }))}</button>
+              <button type="button" class="hud-segment-btn ${finopsOnlyQaTax ? 'active' : ''}" onclick="setFinopsOnlyQaTax(true)">${escapeHtml(td('finops.epicsFilterTax', { n: taxEpics.length }))}</button>
+            </div>
+          </div>
+          <div class="finops-epics-kpis">
+            <div class="finops-epics-kpi">
+              <div class="finops-epics-kpi-lbl">${escapeHtml(td('finops.kpiAttributed'))}</div>
+              <div class="finops-epics-kpi-val" style="color:#7dd3fc;">~$${et.attributedUsd.toFixed(2)}</div>
+              <div class="finops-epics-kpi-sub">${escapeHtml(td('finops.kpiUnattributed', { usd: et.unattributedUsd.toFixed(2) }))}</div>
+            </div>
+            <div class="finops-epics-kpi${et.qaTaxUsd > 0 ? ' is-tax' : ''}">
+              <div class="finops-epics-kpi-lbl">${escapeHtml(td('finops.kpiQaTax'))}</div>
+              <div class="finops-epics-kpi-val" style="color:${et.qaTaxUsd > 0 ? '#fda4af' : '#6ee7b7'};">~$${et.qaTaxUsd.toFixed(2)}</div>
+              <div class="finops-epics-kpi-sub">${escapeHtml(td('finops.kpiQaTaxSub', { pct: et.qaTaxPct, loops: et.totalReworkLoops }))}</div>
+            </div>
+            <div class="finops-epics-kpi">
+              <div class="finops-epics-kpi-lbl">${escapeHtml(td('finops.kpiFirstPass'))}</div>
+              <div class="finops-epics-kpi-val" style="color:${et.firstPassRatePct === null ? '#94a3b8' : (et.firstPassRatePct >= 75 ? '#6ee7b7' : '#fde68a')};">${escapeHtml(firstPassText)}</div>
+              <div class="finops-epics-kpi-sub">${escapeHtml(firstPassSub)}</div>
+            </div>
+          </div>
+          ${topTaxBannerHtml}
+          <div class="finops-epics-list">${epicCardsHtml}</div>
+          <div class="finops-epics-footnote">${escapeHtml(td('finops.epicsFootnote'))}</div>
+        </div>
+      `;
+    }
+
+    tabContentHtml = `${winBtnsHtml}${kpiCardsHtml}${poolsTableHtml}${epicsEconomicsHtml}${seatsTableHtml}`;
   } else if (activeFleetTab === 'topology') {
     const seatLatencyStats = new Map();
     const ensureTopoStat = (sid) => {
