@@ -746,7 +746,9 @@ test('v3.8.1 UX: Top triage button badge, localized modal header badges, Inspect
   assert.match(staging, /id="btnShareCard"[^>]*onclick="openShareCardModal\(\)"/);
   assert.match(staging, /id="btnPwaInstall"[^>]*onclick="triggerPwaInstall\(\)"/);
   assert.match(indexHtml, /keepDirect\s*=\s*new Set\((?!.*btnPwaInstall)/, 'PWA Install must live in Tools menu rather than permanent topbar');
-  const deckCss = fs.readFileSync(path.join(rootDir, 'openrig/assets/styles/deck.css'), 'utf8');
+  const deckCss = ['deck.css', 'modals.css', 'mobile.css']
+    .map(f => fs.readFileSync(path.join(rootDir, 'openrig/assets/styles', f), 'utf8'))
+    .join('\n');
   const digestBadgeRule = deckCss.match(/\.digest-btn-badge\s*\{[^}]*\}/)?.[0] || '';
   assert.doesNotMatch(digestBadgeRule, /244,\s*63,\s*94|251,\s*113,\s*133|#fecdd3/i, 'Default Shift Digest counter badge must be calm slate, not alarm red');
   const hudCtrlRule = deckCss.match(/\.ac-hud-ctrl-btn\s*\{[^}]*\}/)?.[0] || '';

@@ -524,7 +524,7 @@ test('Slice 9 blind-panel P0 fixes: HITL-priority inspector ordering, P0 topbar 
   const bodyHtml = getEl('nodeInspector').innerHTML;
   assert.match(bodyHtml, /class="inspector-box is-hitl-priority" id="inspectorBoxCard"[^>]*data-hitl-priority="1"/);
 
-  const css = await fs.readFile(new URL('../openrig/assets/styles/deck.css', import.meta.url), 'utf8');
+  const css = (await Promise.all(['deck.css', 'mobile.css'].map(f => fs.readFile(new URL(`../openrig/assets/styles/${f}`, import.meta.url), 'utf8')))).join('\n');
   assert.match(css, /\.inspector-box\.is-hitl-priority > #inspSeatDiagnosis\s*\{\s*order:\s*1;\s*\}/);
   assert.match(css, /\.inspector-box\.is-hitl-priority > #inspContextStrip\s*\{\s*order:\s*2;\s*\}/);
   assert.match(css, /\.insp-truth-bar-btn\.is-nominal-compact\s*\{[^}]*min-height:\s*24px;/);
@@ -585,7 +585,7 @@ test('Live screenshot defect fixes: idle lifecycle state, calm P2-only verdict, 
   assert.match(bodyHtml, /class="insp-verdict-card is-calm is-compact-nominal"/);
   assert.doesNotMatch(bodyHtml, /class="insp-fleet-hint-row"/);
 
-  const css = await fs.readFile(new URL('../openrig/assets/styles/deck.css', import.meta.url), 'utf8');
+  const css = (await Promise.all(['deck.css', 'mobile.css'].map(f => fs.readFile(new URL(`../openrig/assets/styles/${f}`, import.meta.url), 'utf8')))).join('\n');
   assert.match(css, /\.agent-node\[data-activity-tier="dormant"\]\.selected:not\(:hover\)\s+\.node-role/);
 
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');

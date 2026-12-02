@@ -15,6 +15,8 @@ const OFFLINE_FALLBACK_HTML = `<!DOCTYPE html>
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/assets/styles/deck.css',
+  '/assets/styles/modals.css',
+  '/assets/styles/mobile.css',
   '/assets/icons/favicon.svg',
   '/assets/icons/icon-192.png',
   '/assets/domain/index.js',

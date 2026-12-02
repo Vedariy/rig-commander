@@ -105,7 +105,7 @@ test('copy command stays clipboard-only and its active toast follows EN/RU langu
 });
 
 test('Slice 8 Dark Cockpit modals use calm slate glass chrome and responsive mobile bottom-sheet / toolbar rules',async ()=>{
- const css=await fs.readFile(new URL('../openrig/assets/styles/deck.css',import.meta.url),'utf8');
+ const css=(await Promise.all(['deck.css','modals.css','mobile.css'].map(f=>fs.readFile(new URL(`../openrig/assets/styles/${f}`,import.meta.url),'utf8')))).join('\n');
  assert.match(css,/\.modal-fleet-card\s*\{[^}]*border:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.28\);/);
  assert.match(css,/\.modal-terminal-card\s*\{[^}]*border:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.28\);/);
  assert.match(css,/\.palette-card\s*\{[^}]*border:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.28\);/);
@@ -118,7 +118,7 @@ test('Slice 8 Dark Cockpit modals use calm slate glass chrome and responsive mob
 });
 
 test('Slice 10 Mobile PWA 2.0 overrides desktop collapsed rails, restores bottom dock order, syncs P0/P1 badge, and enforces >=36px/48px touch targets',async ()=>{
- const css=await fs.readFile(new URL('../openrig/assets/styles/deck.css',import.meta.url),'utf8');
+ const css=(await Promise.all(['deck.css','mobile.css'].map(f=>fs.readFile(new URL(`../openrig/assets/styles/${f}`,import.meta.url),'utf8')))).join('\n');
  assert.match(css,/body\.mobile-tab-radar \.main-layout #panelLeft\s*\{\s*display:\s*flex !important;/);
  assert.match(css,/body\.mobile-tab-tmux \.main-layout #panelRight\s*\{\s*display:\s*flex !important;/);
  assert.match(css,/body\.demo-mode #centerBottomBar\s*\{\s*order:\s*3;\s*\}/);
