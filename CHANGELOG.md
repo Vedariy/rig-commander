@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.17.0] - 2026-12-02
+
+### Added & Improved
+- **Dark Cockpit Gantt & Route X-Ray (`openrig/assets/ui/gantt-view.js`, `openrig/assets/ui/topology-view.js`, `openrig/assets/styles/deck.css`):**
+  - Tagged timeline spans (`data-span-state="open|anomaly|done"`) and handoff sequence steps (`data-step-state`) so completed normal work rests calmly (`fill-opacity: 0.46` / `opacity: 0.78`) and illuminates on hover/selection while `LIVE`, long waits, and QA bounces stand out immediately.
+  - Recolored the `NOW` timeline marker from P0 crimson (`#ff2a6d`) to calm cyan (`rgba(0,240,255,0.68)` / `#7dd3fc`), hid the KPI legend when the window is empty, and aligned the wait/work ratio track colors with the legend.
+  - Refreshed the Route X-Ray drawer with calm slate glass chrome and distinct semantic card styling (`is-live`, `is-blocked`, `is-done`) using clean `●` indicators.
+- **Dark Cockpit Modals & Mobile PWA Ergonomics (`openrig/assets/styles/deck.css`, `openrig/index.html`):**
+  - Unified all tool modals (`Fleet Advisor`, `Guardrails / Auto-Consent / Playbooks / AI Evaluator`, `Shift Digest`, `Context Lineage`, `Share Card`, `Mobile QR`, `Git Diff`, `Terminal`, and `⌘K` Command Palette) on calm slate glass chrome with neutral `#f1f5f9` headings (reserving color for live statuses and alerts).
+  - Hardened mobile `390×844` responsiveness: bottom-sheet modal layout with safe-area padding, single-row horizontally scrollable Gantt toolbar and Guardrails tab bar, hidden mobile Gantt legend (`≤ 640 px`), stacked Fleet summary bar, and non-clipping center header (`≤ 520 px`).
+- **HITL-First Inspector Priority & Honest Live Cockpit Fixes (`openrig/assets/ui/inspector-view.js`, `openrig/assets/domain/inspector-model.js`, `openrig/assets/domain/decision-stream.js`, `openrig/assets/ui/radar-view.js`, `openrig/index.html`):**
+  - Promoted active HITL prompt commands, action buttons (`1 / 2 / 3`), and 5-second double-click safety notes to the top of the Inspector (`is-hitl-priority`) above the `CTX` strip and verdict card so all HITL decisions stay 100% above the fold on `1280×720` laptops and `390×844` phones.
+  - Removed duplicate `CTX` from the red P0 topbar badge and split P1 blocker counts honestly into `SHELL`, `PARKED`, and `CTX` (so `2 SHELL` crashes never display as `2 CTX`).
+  - Added an explicit neutral **`idle`** lifecycle state (`Idle` / `Простаивает`) instead of amber `Waiting on dependency` on healthy idle seats, collapsed P2-only idle verdicts to a single calm row, scoped fleet storm hints strictly to affected seats across all branches, removed the dangling leading dot on wrapped role subtitles, and bumped the `✓ 4/4 OK ▾` hit target to `24 px` desktop / `32 px` mobile.
+  - Kept selected dormant bench capsules compact (`24 px`) so selecting a dormant seat never overlaps neighboring bench nodes (while hover still previews metadata).
+  - Tagged playbook actions (`evalId: "playbook:..."`) as **`AUTO`** in the Unified Decision Stream, wired `/demo` to fuse `OPERATOR` + `AUTO` + `DEMO_SHIFT_EVENTS`, removed redundant `[BLOCKED]`/`[QA]` bracket prefixes so slice titles stay readable, and separated cross-rig `@rig` labels cleanly in Wait Radar cards.
+
+### Fixed & Verified
+- Refreshed Landing (`landing/index.html`), Public Passport (`landing/passport.html`), Agent Skill (`SKILL.md`), and PWA Service Worker cache (`rigcommander-pwa-v3.17.0`).
+- Expanded automated test suite to **491 / 491 passing tests** across **60 test suites** (`npm test`) with `npm run audit:exposure` passing cleanly.
+
+---
+
 ## [3.16.0] - 2026-12-01
 
 ### Added & Improved
