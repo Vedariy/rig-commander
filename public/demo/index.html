@@ -5734,6 +5734,47 @@
 
       summaryHtml += actionPlanHtml;
 
+      // Multi-Vendor Provider Contracts Matrix (strictly local probe status; folds calmly inside Health tab)
+      const driftObj = window.LIVE_PROVIDER_DRIFT || (IS_OFFLINE_DEMO ? {
+        providers: {
+          openrig: { providerId: 'openrig', version: '0.7.24', testedVersionRange: '>=0.7.0 <0.9.0', status: 'verified' },
+          codex: { providerId: 'codex', version: '0.172.0', testedVersionRange: '>=0.150.0 <0.200.0', status: 'verified' },
+          'claude-code': { providerId: 'claude-code', version: '2.1.0', testedVersionRange: '>=1.0.0 <3.0.0', status: 'verified' },
+          agy: { providerId: 'agy', version: '1.5.22', testedVersionRange: '>=1.4.0 <2.0.0', status: 'verified' }
+        },
+        findings: []
+      } : null);
+      if (isHealthView && driftObj && driftObj.providers && Object.keys(driftObj.providers).length > 0) {
+        const provList = Object.values(driftObj.providers);
+        const driftByProvider = new Set((driftObj.findings || []).map(f => f?.metrics?.providerId).filter(Boolean));
+        const installedCount = provList.filter(p => p && p.status !== 'not_installed').length;
+        const verifiedCount = provList.filter(p => p && p.status === 'verified' && !driftByProvider.has(p.providerId)).length;
+        const hasAnyIssue = driftByProvider.size > 0 || provList.some(p => p && p.status === 'unverified_version');
+        const rowsHtml = provList.map(p => {
+          const hasDrift = driftByProvider.has(p.providerId);
+          const tone = hasDrift ? 'is-drift' : (p.status === 'verified' ? 'is-ok' : (p.status === 'unverified_version' ? 'is-warn' : 'is-absent'));
+          const stLabel = hasDrift
+            ? td('advisor.providerDrift')
+            : (p.status === 'verified' ? td('advisor.providerVerified') : (p.status === 'unverified_version' ? td('advisor.providerUnverified') : td('advisor.providerAbsent')));
+          const verTxt = p.version ? `v${p.version}` : '—';
+          return `
+            <div class="provider-contract-row ${tone}">
+              <span class="provider-contract-id">${escapeHtml(p.providerId)}</span>
+              <span class="provider-contract-ver">${escapeHtml(verTxt)}</span>
+              <span class="provider-contract-range">${escapeHtml(p.testedVersionRange || '*')}</span>
+              <span class="provider-contract-badge ${tone}">${escapeHtml(stLabel)}</span>
+            </div>`;
+        }).join('');
+        summaryHtml += `
+          <details class="provider-contracts-card"${hasAnyIssue ? ' open' : ''}>
+            <summary class="provider-contracts-summary">
+              <span>${escapeHtml(td('advisor.providersTitle'))}</span>
+              <span class="provider-contracts-meta">${escapeHtml(td('advisor.providersMeta', { installed: installedCount, verified: verifiedCount }))}</span>
+            </summary>
+            <div class="provider-contracts-list">${rowsHtml}</div>
+          </details>`;
+      }
+
       // Navigation Tabs
       const liveGitRadar = window.LIVE_GIT_RADAR || (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.gitRadar) || null;
       const gitConflictBadge = ((liveGitRadar && liveGitRadar.conflicts && liveGitRadar.conflicts.length) || 0)

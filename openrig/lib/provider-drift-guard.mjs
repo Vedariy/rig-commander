@@ -386,18 +386,19 @@ export class ProviderDriftGuard {
       badge = inRange ? 'verified' : 'unverified_version';
     }
 
-    const result = {
-      providerId,
-      binary: binName,
-      binaryPath: path.basename(resolvedPath),
-      status,
-      badge,
-      severity: status === 'unverified_version' ? 'info' : null,
-      version,
-      testedVersionRange: testedRange,
-      probedAt: new Date(this.now()).toISOString(),
-      cached: false
-    };
+      const result = {
+        providerId,
+        binary: binName,
+        binaryPath: path.basename(resolvedPath),
+        optional: Boolean(spec.optional),
+        status,
+        badge,
+        severity: status === 'unverified_version' ? 'info' : null,
+        version,
+        testedVersionRange: testedRange,
+        probedAt: new Date(this.now()).toISOString(),
+        cached: false
+      };
     this.versionCache.set(providerId, { binaryPath: resolvedPath, mtimeNs, mtimeMs, size, result });
     return result;
   }
@@ -528,6 +529,7 @@ export class ProviderDriftGuard {
       results.push({
         providerId,
         binary: binName,
+        optional: Boolean(spec.optional),
         installed: versionProbe.status !== 'not_installed',
         version: versionProbe.version,
         testedVersionRange: spec.testedVersionRange,
@@ -535,7 +537,7 @@ export class ProviderDriftGuard {
         helpStatus,
         missingHelpTokens,
         sampleChecks,
-        contractStatus: hasDrift ? 'drift' : (versionProbe.status === 'not_installed' ? 'not_installed' : 'pass')
+        contractStatus: hasDrift ? 'drift' : (versionProbe.status === 'not_installed' ? (spec.optional ? 'optional_absent' : 'not_installed') : 'pass')
       });
     }
 

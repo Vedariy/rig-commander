@@ -9,6 +9,10 @@ import {
   discoverUniversalFleet,
   discoverRecentTranscripts,
   buildUniversalGanttItems,
+  inferRuntimeFromPane,
+  inferContextWindow,
+  isOpenRigManagedTmuxPane,
+  mergeAdditiveUniversalFleet,
   isValidTmuxTarget
 } from '../openrig/lib/universal-discovery.mjs';
 
@@ -211,4 +215,53 @@ test('stale JSONL remains available as history and metadata for a live tmux pane
   assert.equal(node.contextUsage.usedTokens, 80_000);
   assert.equal(node.activityState.display, 'idle');
   assert.equal(result.availableRigs[0].nodeCount, 1);
+});
+
+test('Slice 14 multi-vendor runtime inference and additive merge alongside OpenRig deduplicates managed sessions cleanly', () => {
+  assert.equal(inferRuntimeFromPane({ command: 'gemini', title: '' }), 'gemini-cli');
+  assert.equal(inferRuntimeFromPane({ command: 'aider', title: '' }), 'aider');
+  assert.equal(inferRuntimeFromPane({ command: 'opencode', title: '' }), 'opencode');
+  assert.equal(inferRuntimeFromPane({ command: 'goose', title: '' }), 'goose');
+  assert.equal(inferRuntimeFromPane({ command: 'devin', title: '' }), 'devin');
+  assert.equal(inferRuntimeFromPane({ command: 'agy', title: '' }), 'agy');
+  assert.equal(inferContextWindow('custom', 'gemini-cli'), 1_000_000);
+
+  const openRigNodes = [
+    { canonicalSessionName: 'dev-coder@core-platform', rigId: 'core-platform', tmuxSession: 'rig-core-platform-dev-coder', tmuxTarget: '%1', cwd: '/work/core' }
+  ];
+  const openRigRigs = [{ id: 'core-platform', name: 'core-platform', nodeCount: 1 }];
+
+  assert.equal(isOpenRigManagedTmuxPane({ sessionName: 'rig-core-platform-dev-coder', target: '%1' }, openRigNodes), true);
+  assert.equal(isOpenRigManagedTmuxPane({ sessionName: 'solo-gemini', target: '%22' }, openRigNodes), false);
+
+  const universal = {
+    nodes: [
+      { canonicalSessionName: 'rig-core-platform-dev-coder@core', rigId: 'core', runtime: 'claude-code', tmuxAttachCommand: 'tmux attach -t rig-core-platform-dev-coder', cwd: '/work/core' },
+      { canonicalSessionName: 'solo-gemini@playground', rigId: 'playground', runtime: 'gemini-cli', tmuxAttachCommand: 'tmux attach -t solo-gemini', cwd: '/work/playground' },
+      { canonicalSessionName: 'claude-core@claude-local', rigId: 'claude-local', runtime: 'claude-code', readOnlyTranscript: true, cwd: '/work/core' }
+    ],
+    availableRigs: [
+      { id: 'core', name: 'core', nodeCount: 1 },
+      { id: 'playground', name: 'playground', nodeCount: 1 },
+      { id: 'claude-local', name: 'claude-local', nodeCount: 1 }
+    ],
+    tmuxTargets: new Map([
+      ['rig-core-platform-dev-coder@core', '%1'],
+      ['solo-gemini@playground', '%22']
+    ])
+  };
+
+  const merged = mergeAdditiveUniversalFleet({
+    existingNodes: openRigNodes,
+    existingRigs: openRigRigs,
+    universal,
+    rigKey: 'all'
+  });
+
+  assert.equal(merged.addedNodes.length, 1, 'OpenRig-managed pane and overlapping standalone JSONL are excluded; standalone gemini pane is merged');
+  assert.equal(merged.addedNodes[0].canonicalSessionName, 'solo-gemini@playground');
+  assert.equal(merged.addedNodes[0].discoverySource, 'universal-additive');
+  assert.equal(merged.addedRigs.length, 1);
+  assert.equal(merged.addedRigs[0].id, 'playground');
+  assert.equal(merged.addedTmuxTargets.get('solo-gemini@playground'), '%22');
 });

@@ -160,6 +160,69 @@
           }
         }
       }
+    },
+    "gemini-cli": {
+      "providerId": "gemini-cli",
+      "binary": "gemini",
+      "optional": true,
+      "versionArgs": ["--version"],
+      "helpArgs": ["--help"],
+      "versionRegex": "(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)",
+      "testedVersionRange": ">=0.1.0 <2.0.0",
+      "requiredHelpTokens": [
+        "--model"
+      ],
+      "contracts": {
+        "tmuxPaneNode": {
+          "required": ["canonicalSessionName", "runtime"],
+          "types": {
+            "canonicalSessionName": "string",
+            "runtime": "string"
+          }
+        }
+      }
+    },
+    "aider": {
+      "providerId": "aider",
+      "binary": "aider",
+      "optional": true,
+      "versionArgs": ["--version"],
+      "helpArgs": ["--help"],
+      "versionRegex": "(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)",
+      "testedVersionRange": ">=0.60.0 <2.0.0",
+      "requiredHelpTokens": [
+        "--model"
+      ],
+      "contracts": {
+        "tmuxPaneNode": {
+          "required": ["canonicalSessionName", "runtime"],
+          "types": {
+            "canonicalSessionName": "string",
+            "runtime": "string"
+          }
+        }
+      }
+    },
+    "opencode": {
+      "providerId": "opencode",
+      "binary": "opencode",
+      "optional": true,
+      "versionArgs": ["--version"],
+      "helpArgs": ["--help"],
+      "versionRegex": "(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)",
+      "testedVersionRange": ">=0.1.0 <3.0.0",
+      "requiredHelpTokens": [
+        "--help"
+      ],
+      "contracts": {
+        "tmuxPaneNode": {
+          "required": ["canonicalSessionName", "runtime"],
+          "types": {
+            "canonicalSessionName": "string",
+            "runtime": "string"
+          }
+        }
+      }
     }
   }
 }

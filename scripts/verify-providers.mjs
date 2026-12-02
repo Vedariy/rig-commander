@@ -64,6 +64,15 @@ const DEFAULT_CONTRACT_SAMPLES = Object.freeze({
     swarmMemberEntry: { role: 'worker', phase: 'RUNNING', wake_mode: 'working' },
     swarmPlan: { goal: { title: 'Goal', line: 'Line' }, tasks: {} },
     swarmBoardEntry: { seq: 1, agent: 'coordinator', text: '@worker start' }
+  },
+  'gemini-cli': {
+    tmuxPaneNode: { canonicalSessionName: 'gemini-app@demo', runtime: 'gemini-cli' }
+  },
+  aider: {
+    tmuxPaneNode: { canonicalSessionName: 'aider-app@demo', runtime: 'aider' }
+  },
+  opencode: {
+    tmuxPaneNode: { canonicalSessionName: 'opencode-app@demo', runtime: 'opencode' }
   }
 });
 

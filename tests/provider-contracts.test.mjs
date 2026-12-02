@@ -26,7 +26,7 @@ const FAKE_TOKEN_VAL = 'Bearer ' + 'SecretTokenPayload1234567890';
 
 test('provider-contracts.json & satisfiesVersionRange handle SemVer ranges accurately', () => {
   const registry = loadProviderContracts();
-  assert.deepEqual(Object.keys(registry.providers).sort(), ['agy', 'claude-code', 'codex', 'openrig']);
+  assert.deepEqual(Object.keys(registry.providers).sort(), ['agy', 'aider', 'claude-code', 'codex', 'gemini-cli', 'opencode', 'openrig']);
 
   assert.equal(satisfiesVersionRange('0.7.6', '>=0.7.0 <0.9.0'), true);
   assert.equal(satisfiesVersionRange('0.172.0', '>=0.150.0 <0.200.0'), true);
@@ -226,7 +226,7 @@ test('Contour B verify-providers CLI produces accurate diffs for green, unverifi
       if (bin.endsWith('rig')) return { ok: true, stdout: 'start status crash-cart parked ps queue transcript' };
       if (bin.endsWith('codex')) return { ok: true, stdout: 'exec review resume agents' };
       if (bin.endsWith('claude')) return { ok: true, stdout: '--print --output-format --resume' };
-      return { ok: true, stdout: '--print --output-format --conversation --model agents' };
+      return { ok: true, stdout: '--print --output-format --conversation --model --help agents' };
     }
   });
   assert.equal(greenCli.report.ok, true, 'newer version with intact help+samples stays green in non-strict mode');
@@ -267,5 +267,8 @@ test('Contour B verify-providers CLI produces accurate diffs for green, unverifi
   const parsed = JSON.parse(stdout);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.unexpectedDriftCount, 0);
-  assert.equal(parsed.providers.length, 4);
+  assert.equal(parsed.providers.length, 7);
+  const geminiEntry = parsed.providers.find(p => p.providerId === 'gemini-cli');
+  assert.equal(geminiEntry.optional, true);
+  assert.ok(['pass', 'optional_absent'].includes(geminiEntry.contractStatus));
 });

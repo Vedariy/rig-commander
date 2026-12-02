@@ -14,6 +14,7 @@ import { ActionAuditLog, extractSeatBaseline } from './lib/action-audit.mjs';
 import {
   discoverUniversalFleet,
   buildUniversalGanttItems,
+  mergeAdditiveUniversalFleet,
   isValidTmuxTarget,
   buildTmuxArgs,
   sanitizeTmuxSocketName,
@@ -2254,6 +2255,37 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
 
   if (discoveryMode === 'openrig' && nodes.length > 0) {
     nodes = await enrichOpenRigTerminalPrompts(nodes, { allowBackgroundSWR: true });
+    // Additive non-OpenRig local tmux agent discovery (Claude/Codex/Gemini/Aider/OpenCode/Goose/Devin)
+    if (process.env.RIGCOMMANDER_DISABLE_ADDITIVE_TMUX !== '1') {
+      const additiveUniversal = await discoverUniversalFleet({
+        tmuxBin: TMUX_BIN,
+        tmuxSocket: TMUX_SOCKET,
+        tmuxSessionFilter: TMUX_SESSION_FILTER,
+        readSessionLogs: false
+      }).catch(() => null);
+      if (additiveUniversal && additiveUniversal.nodes.length > 0) {
+        const merged = mergeAdditiveUniversalFleet({
+          existingNodes: nodes,
+          existingRigs: resolvedAvailableRigs,
+          universal: additiveUniversal,
+          rigKey
+        });
+        for (const r of merged.addedRigs) resolvedAvailableRigs.push(r);
+        for (const n of merged.addedNodes) nodes.push(n);
+        for (const [seatId, target] of merged.addedTmuxTargets.entries()) {
+          boundedMapSet(universalTmuxTargets, seatId, target, MAX_GUIDANCE_CACHE);
+        }
+        if (merged.addedNodes.length > 0) {
+          const extraGantt = buildUniversalGanttItems(merged.addedNodes);
+          if (extraGantt.length > 0) {
+            resolvedHistory = {
+              ...resolvedHistory,
+              ganttItems: [...(Array.isArray(resolvedHistory.ganttItems) ? resolvedHistory.ganttItems : []), ...extraGantt]
+            };
+          }
+        }
+      }
+    }
   }
 
   // Additive multi-vendor swarm discovery (Antigravity /swarm, Claude Teams, Codex subagents)

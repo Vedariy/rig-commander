@@ -7,7 +7,7 @@ import { detectLiveHitlPrompt } from '../assets/domain/prompt-parser.js';
 
 const execFileAsync = promisify(execFile);
 
-const AGENT_CMD_RE = /(claude|codex|aider|gemini|agy|pi|opencode|goose)/i;
+const AGENT_CMD_RE = /(claude|codex|aider|gemini|agy|pi|opencode|goose|devin)/i;
 const SPINNER_RE = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]|(?:Thinking|Reasoning|Running|Working|Searching|Executing)\.{0,3}\s*$/im;
 
 export function sanitizeIdPart(raw, fallback = 'seat') {
@@ -60,10 +60,11 @@ export function matchesTmuxSessionFilter(sessionName, filterList = []) {
 
 export function inferContextWindow(model = '', runtime = '') {
   const m = String(model || '').toLowerCase();
-  if (/gemini|glm/i.test(m)) return 1_000_000;
+  const r = String(runtime || '').toLowerCase();
+  if (/gemini|glm/i.test(m) || r === 'gemini-cli' || r === 'agy') return 1_000_000;
   if (/sol|gpt-6/i.test(m)) return 475_000;
   if (/gpt-5|codex|o[134]/i.test(m)) return 272_000;
-  if (/claude|sonnet|opus|haiku/i.test(m) || String(runtime).includes('claude')) return 200_000;
+  if (/claude|sonnet|opus|haiku/i.test(m) || r.includes('claude')) return 200_000;
   if (/deepseek/i.test(m)) return 258_400;
   return 200_000;
 }
@@ -72,10 +73,107 @@ export function inferRuntimeFromPane(pane) {
   const hay = `${pane.command || ''} ${pane.title || ''}`.toLowerCase();
   if (/claude/.test(hay)) return 'claude-code';
   if (/codex/.test(hay)) return 'codex';
+  if (/gemini/.test(hay)) return 'gemini-cli';
+  if (/\bagy\b/.test(hay)) return 'agy';
+  if (/aider/.test(hay)) return 'aider';
+  if (/opencode/.test(hay)) return 'opencode';
+  if (/goose/.test(hay)) return 'goose';
+  if (/devin/.test(hay)) return 'devin';
   if (/\bpi\b/.test(hay)) return 'pi';
-  if (/gemini|agy/.test(hay)) return 'terminal';
   if (AGENT_CMD_RE.test(hay)) return 'terminal';
   return null;
+}
+
+/**
+ * Returns true if a tmux pane is already managed by an OpenRig rig session
+ * so additive universal discovery never duplicates OpenRig seats.
+ */
+export function isOpenRigManagedTmuxPane(pane, openRigNodes = []) {
+  if (!pane || typeof pane !== 'object') return false;
+  const sess = String(pane.sessionName || '').trim();
+  if (/^rig-/i.test(sess) || /^openrig-/i.test(sess)) return true;
+  const target = String(pane.target || pane.paneId || '').trim();
+  for (const n of Array.isArray(openRigNodes) ? openRigNodes : []) {
+    if (!n || typeof n !== 'object') continue;
+    const nodeSess = String(n.tmuxSession || n.sessionName || '').trim();
+    const nodeTarget = String(n.tmuxTarget || n.paneId || '').trim();
+    const canon = String(n.canonicalSessionName || '').trim();
+    if (nodeSess && sess && nodeSess === sess) return true;
+    if (nodeTarget && target && nodeTarget === target) return true;
+    if (canon && sess && canon.replace(/@/g, '-') === sess) return true;
+  }
+  return false;
+}
+
+/**
+ * Pure additive merger that folds standalone non-OpenRig local tmux agent panes
+ * alongside existing OpenRig rigs without duplicating seatIds, rigs, or tmux targets.
+ */
+export function mergeAdditiveUniversalFleet({
+  existingNodes = [],
+  existingRigs = [],
+  universal = null,
+  rigKey = 'all'
+} = {}) {
+  const addedNodes = [];
+  const addedRigs = [];
+  const addedTmuxTargets = new Map();
+  if (!universal || !Array.isArray(universal.nodes) || universal.nodes.length === 0) {
+    return { addedNodes, addedRigs, addedTmuxTargets };
+  }
+
+  const seenNodeIds = new Set(
+    (Array.isArray(existingNodes) ? existingNodes : [])
+      .map(n => n && n.canonicalSessionName)
+      .filter(Boolean)
+  );
+  const seenRigIds = new Set(
+    (Array.isArray(existingRigs) ? existingRigs : [])
+      .map(r => r && (r.id || r.rigId || r.name))
+      .filter(Boolean)
+  );
+  const openRigCwds = new Set(
+    (Array.isArray(existingNodes) ? existingNodes : [])
+      .map(n => n && n.cwd)
+      .filter(Boolean)
+  );
+  const uTargets = universal.tmuxTargets instanceof Map ? universal.tmuxTargets : new Map();
+
+  for (const un of universal.nodes) {
+    if (!un || !un.canonicalSessionName) continue;
+    if (seenNodeIds.has(un.canonicalSessionName)) continue;
+    if (un.readOnlyTranscript && un.cwd && openRigCwds.has(un.cwd)) continue;
+    const tmuxTarget = uTargets.get(un.canonicalSessionName) || '';
+    const inferredSession = typeof un.tmuxAttachCommand === 'string'
+      ? (un.tmuxAttachCommand.match(/-t\s+(\S+)/)?.[1] || '')
+      : '';
+    if (isOpenRigManagedTmuxPane({ sessionName: inferredSession, target: tmuxTarget }, existingNodes)) {
+      continue;
+    }
+    if (rigKey !== 'all' && un.rigId !== rigKey) continue;
+
+    seenNodeIds.add(un.canonicalSessionName);
+    addedNodes.push({
+      ...un,
+      discoverySource: 'universal-additive'
+    });
+    if (tmuxTarget && isValidTmuxTarget(tmuxTarget)) {
+      addedTmuxTargets.set(un.canonicalSessionName, tmuxTarget);
+    }
+  }
+
+  const addedRigSet = new Set(addedNodes.map(n => n.rigId).filter(Boolean));
+  for (const uRig of (Array.isArray(universal.availableRigs) ? universal.availableRigs : [])) {
+    const rId = uRig && (uRig.id || uRig.name);
+    if (!rId || !addedRigSet.has(rId) || seenRigIds.has(rId)) continue;
+    seenRigIds.add(rId);
+    addedRigs.push({
+      ...uRig,
+      discoverySource: 'universal-additive'
+    });
+  }
+
+  return { addedNodes, addedRigs, addedTmuxTargets };
 }
 
 /**
