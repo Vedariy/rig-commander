@@ -349,6 +349,11 @@
             </div>
           </span>
           <span class="gantt-toolbar-group">
+            <span class="gantt-search-wrap">
+              <input type="search" id="ganttSearchInput" class="gantt-search-input" placeholder="Слайс или агент..." autocomplete="off" spellcheck="false" oninput="setGanttSearch(this.value)" />
+              <button type="button" id="btnGanttSearchClear" class="gantt-search-clear" style="display:none;" onclick="setGanttSearch('')" aria-label="Clear filter">✕</button>
+            </span>
+            <button type="button" class="hud-segment-btn" id="btnGanttOnlyActive" onclick="toggleGanttOnlyActive()" data-i18n="gantt.onlyActive">⚡ Активные</button>
             <button type="button" class="hud-segment-btn active" id="btnGanttHideNoise" onclick="toggleGanttHideNoise()">Шум: СКРЫТ</button>
             <button type="button" class="hud-segment-btn" id="btnGanttBottlenecks" onclick="toggleGanttBottlenecks()" data-i18n="gantt.onlyBottlenecks">🔥 Узкие места</button>
             <span class="gantt-seg" id="ganttZoomGroup" role="group" aria-label="Zoom">
@@ -356,6 +361,7 @@
               <span id="ganttZoomLabel" style="padding:0 4px; color:#cbd5e1; font-size:10px;">1×</span>
               <button type="button" class="hud-segment-btn" onclick="adjustGanttZoom(1)" title="Zoom in">+</button>
             </span>
+            <button type="button" class="hud-segment-btn" id="btnGanttScrollNow" onclick="scrollGanttToNow()" data-i18n="gantt.scrollNow">→ NOW</button>
             <button type="button" class="hud-segment-btn" id="btnGanttClearFocus" onclick="setGanttFocus(null)" style="display:none; border-color:rgba(245,158,11,0.5); color:#fde68a;" data-i18n="gantt.clearFocus">✕ Сбросить фокус</button>
           </span>
         </div>
@@ -1924,6 +1930,8 @@
     let ganttGroupBy = 'agent'; // 'agent' | 'chain'
     let ganttHideNoise = true;
     let ganttOnlyBottlenecks = false;
+    let ganttOnlyActive = false;
+    let ganttSearchQuery = '';
     let ganttZoom = 1; // 1 | 2 | 4
     let ganttFocusChain = null;
     let ganttHoverChain = null;
@@ -2748,6 +2756,41 @@
       renderGantt();
     }
 
+    function toggleGanttOnlyActive() {
+      ganttOnlyActive = !ganttOnlyActive;
+      syncGanttControlsUi();
+      renderGantt();
+    }
+
+    function setGanttSearch(query) {
+      ganttSearchQuery = String(query || '');
+      syncGanttControlsUi();
+      renderGantt();
+    }
+
+    function scrollGanttToNow() {
+      const body = document.getElementById('ganttBody');
+      if (!body) return;
+      if (typeof body.scrollTo === 'function') {
+        body.scrollTo({ left: body.scrollWidth, behavior: 'smooth' });
+      } else {
+        body.scrollLeft = body.scrollWidth;
+      }
+    }
+
+    function openGanttSpanOnMap(seatId, slice) {
+      setCenterView('graph');
+      if (slice && slice !== 'all' && typeof setSliceFilter === 'function') {
+        setSliceFilter(slice);
+      }
+      if (seatId && AGENTS.some(a => a.id === seatId)) {
+        selectAgent(seatId);
+        if (typeof centerMobileCanvasOnSelectedNode === 'function') {
+          requestAnimationFrame(centerMobileCanvasOnSelectedNode);
+        }
+      }
+    }
+
     function adjustGanttZoom(delta) {
       const levels = [1, 2, 4];
       const idx = levels.indexOf(ganttZoom);
@@ -2766,13 +2809,14 @@
         deckLang, td, escapeHtml, shortSeat, getNodeDisplayTitle, agents: AGENTS,
         selectedAgentId, ganttMode, ganttGroupBy, ganttWindowH, ganttZoom,
         ganttFocusChain, ganttHoverChain, ganttSelectedSpanId, ganttHideNoise,
-        ganttOnlyBottlenecks, clientWidth, CMD_COPY_LABEL_HTML,
+        ganttOnlyBottlenecks, ganttOnlyActive, ganttSearchQuery,
+        clientWidth, CMD_COPY_LABEL_HTML,
         renderContextBadgesHtml, renderEvaluatorVerdictCardHtml
       };
     }
 
-    function syncGanttControlsUi(hiddenNoiseCount = 0) {
-      GanttView.syncGanttControlsUi(document, getGanttViewDeps(), hiddenNoiseCount);
+    function syncGanttControlsUi(hiddenNoiseCount = 0, hiddenCompletedCount = 0) {
+      GanttView.syncGanttControlsUi(document, getGanttViewDeps(), hiddenNoiseCount, hiddenCompletedCount);
     }
 
     function setGanttFocus(chain, skipRerender = false) {
@@ -2884,11 +2928,14 @@
       const model = normalizeGanttSpans(getGanttItems(), {
         nowMs: Date.now(), windowH: ganttWindowH, rigFilter: currentRigFilter,
         hideNoise: ganttHideNoise,
-        onlyBottlenecks: ganttMode === 'timeline' && ganttOnlyBottlenecks
+        onlyBottlenecks: ganttMode === 'timeline' && ganttOnlyBottlenecks,
+        onlyActive: ganttOnlyActive,
+        searchQuery: ganttSearchQuery,
+        sliceFilter: currentSliceFilter !== 'all' ? currentSliceFilter : ''
       });
       ganttSpanById = new Map(model.allWindowSpans.map(sp => [sp.id, sp]));
       if (ganttSelectedSpanId && !ganttSpanById.has(ganttSelectedSpanId)) ganttSelectedSpanId = null;
-      syncGanttControlsUi(model.kpis.hiddenNoiseCount);
+      syncGanttControlsUi(model.kpis.hiddenNoiseCount, model.kpis.hiddenCompletedCount);
       renderGanttKpiStrip(model.kpis);
       renderGanttSpanDetail();
       body.innerHTML = GanttView.renderGantt(model, getGanttViewDeps(body.clientWidth));

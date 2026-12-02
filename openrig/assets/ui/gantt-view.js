@@ -3,8 +3,9 @@ import { buildGanttLanes, buildHandoffSequenceModel, formatGanttDuration } from 
 
 export function syncGanttControlsUi(doc, {
   ganttWindowH, ganttMode, ganttGroupBy, ganttHideNoise,
-  ganttOnlyBottlenecks, ganttZoom, ganttFocusChain, td
-}, hiddenNoiseCount = 0) {
+  ganttOnlyBottlenecks, ganttOnlyActive = false, ganttSearchQuery = '',
+  ganttZoom, ganttFocusChain, td
+}, hiddenNoiseCount = 0, hiddenCompletedCount = 0) {
   doc.querySelectorAll('[data-gantt-window]').forEach(b => {
     b.classList.toggle('active', Number(b.getAttribute('data-gantt-window')) === ganttWindowH);
   });
@@ -28,10 +29,29 @@ export function syncGanttControlsUi(doc, {
     const baseLbl = ganttHideNoise ? td('gantt.noiseHidden') : td('gantt.noiseShown');
     bNoise.textContent = ganttHideNoise && hiddenNoiseCount > 0 ? `${baseLbl} (${hiddenNoiseCount})` : baseLbl;
   }
+  const bActive = doc.getElementById('btnGanttOnlyActive');
+  if (bActive) {
+    bActive.classList.toggle('active', Boolean(ganttOnlyActive));
+    const actLbl = td('gantt.onlyActive');
+    bActive.textContent = ganttOnlyActive && hiddenCompletedCount > 0 ? `${actLbl} (−${hiddenCompletedCount})` : actLbl;
+  }
   const bBot = doc.getElementById('btnGanttBottlenecks');
   if (bBot) {
     bBot.classList.toggle('active', ganttOnlyBottlenecks);
     bBot.style.display = ganttMode === 'timeline' ? '' : 'none';
+  }
+  const bNow = doc.getElementById('btnGanttScrollNow');
+  if (bNow) {
+    bNow.style.display = ganttMode === 'timeline' ? '' : 'none';
+  }
+  const searchIn = doc.getElementById('ganttSearchInput');
+  if (searchIn) {
+    searchIn.placeholder = td('gantt.searchPlaceholder');
+    if (searchIn.value !== String(ganttSearchQuery || '')) searchIn.value = String(ganttSearchQuery || '');
+  }
+  const searchClr = doc.getElementById('btnGanttSearchClear');
+  if (searchClr) {
+    searchClr.style.display = String(ganttSearchQuery || '').trim() ? '' : 'none';
   }
   const zLbl = doc.getElementById('ganttZoomLabel');
   if (zLbl) zLbl.textContent = `${ganttZoom}×`;
@@ -105,6 +125,7 @@ export function renderGanttSpanDetail(sp, {
         ${ganttMode !== 'sequence' ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-chain="${escapeHtml(sp.chain)}" onclick="openChainInSequence(this.getAttribute('data-chain'))">${escapeHtml(td('gantt.spanOpenFlow'))}</button>` : ''}
         <button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-chain="${escapeHtml(sp.chain)}" onclick="setGanttFocus(ganttFocusChain === this.getAttribute('data-chain') ? null : this.getAttribute('data-chain'))">${escapeHtml(isFocused ? td('gantt.spanClearChain') : td('gantt.spanFocusChain'))}</button>
         ${hasSeat ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-seat="${escapeHtml(sp.to)}" onclick="focusSeatDiagnosis(this.getAttribute('data-seat'))">${escapeHtml(td('gantt.spanFocusSeat'))}</button>` : ''}
+        ${hasSeat ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-seat="${escapeHtml(sp.to)}" data-slice="${escapeHtml(sp.slice || '')}" onclick="openGanttSpanOnMap(this.getAttribute('data-seat'), this.getAttribute('data-slice'))">${escapeHtml(td('gantt.spanShowOnMap'))}</button>` : ''}
         ${hasSeat ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px;" data-seat="${escapeHtml(sp.to)}" onclick="openTerminalModal(this.getAttribute('data-seat'))">${escapeHtml(td('gantt.spanScreen'))}</button>` : ''}
         <button type="button" class="action-pill" style="padding:2px 7px; font-size:10px; border-color:rgba(168,85,247,0.32); color:#d8b4fe;" data-slice="${escapeHtml(sp.slice || sp.chain)}" onclick="runAiEvaluation('slice', this.getAttribute('data-slice'), 'system2')">${escapeHtml(td('eval.ganttAnalyzeS2'))}</button>
         ${sp.id ? `<button type="button" class="action-pill" style="padding:2px 7px; font-size:10px; border-color:rgba(56,189,248,0.36); color:#7dd3fc;" data-qid="${escapeHtml(sp.id)}" title="${escapeHtml(td('ctx.openTip'))}" onclick="openQueueItemContext(this.getAttribute('data-qid'))">${escapeHtml(td('ctx.openBtn'))}</button>` : ''}
@@ -123,6 +144,10 @@ export function renderGanttKpiStrip(kpis, { deckLang, td, escapeHtml, shortSeat 
 
   const topBtn = kpis.topBottleneck
     ? `<button type="button" class="gantt-bottleneck-btn" onclick="jumpToGanttBottleneck()" title="${escapeHtml(`${shortSeat(kpis.topBottleneck.to)} • ${kpis.topBottleneck.slice}`)}">🔥 ${escapeHtml(td('gantt.kpiTopDelay'))} ${escapeHtml(shortSeat(kpis.topBottleneck.to))} (${dur(kpis.topBottleneck.waitMs)} · ${escapeHtml(kpis.topBottleneck.slice)})</button>`
+    : '';
+
+  const critBtn = (kpis.criticalPath && (!kpis.topBottleneck || kpis.criticalPath.chain !== kpis.topBottleneck.chain || kpis.criticalPath.spanCount > 1))
+    ? `<button type="button" class="gantt-critical-btn" data-chain="${escapeHtml(kpis.criticalPath.chain)}" onclick="setGanttFocus(this.getAttribute('data-chain'))" title="${escapeHtml(`${kpis.criticalPath.label} (${kpis.criticalPath.spanCount})`)}">🎯 ${escapeHtml(td('gantt.criticalPath'))} ${escapeHtml(kpis.criticalPath.label)} (${dur(kpis.criticalPath.totalMs)})</button>`
     : '';
 
   const bounceBadge = kpis.qaBounceCount > 0
@@ -148,6 +173,7 @@ export function renderGanttKpiStrip(kpis, { deckLang, td, escapeHtml, shortSeat 
         <span style="color:${workColor};">⚡ ${kpis.workPct}%</span>
       </span>
       ${topBtn}
+      ${critBtn}
       ${bounceBadge}
     </div>
     ${legendHtml}
@@ -289,9 +315,12 @@ export function renderGantt(model, deps) {
   const {
     deckLang, td, escapeHtml, shortSeat, getNodeDisplayTitle, agents: AGENTS = [],
     selectedAgentId, ganttMode, ganttGroupBy, ganttWindowH, ganttZoom,
-    ganttFocusChain, ganttSelectedSpanId, clientWidth
+    ganttFocusChain, ganttSelectedSpanId, ganttSearchQuery = '', ganttOnlyActive = false, clientWidth
   } = deps;
   if (model.allWindowSpans.length === 0) {
+    if (String(ganttSearchQuery || '').trim() || ganttOnlyActive) {
+      return `<div class="gantt-empty">${escapeHtml(td('gantt.noMatches'))}</div>`;
+    }
     const winTxt = ganttWindowH < 1 ? `${Math.round(ganttWindowH * 60)}м` : `${ganttWindowH}ч`;
     return `<div class="gantt-empty">${escapeHtml(td('gantt.empty', { h: winTxt }))}${model.kpis.hiddenNoiseCount > 0 ? ` (${escapeHtml(td('gantt.noiseHidden'))}: ${model.kpis.hiddenNoiseCount})` : ''}</div>`;
   }
@@ -354,7 +383,7 @@ export function renderGantt(model, deps) {
       const isSel = lane.key === selectedAgentId;
       const prefix = (ag && ag.icon) ? `${ag.icon} ` : '';
       const txt = prefix + (title.length > 20 ? title.slice(0, 19) + '…' : title);
-      laneRows += `<text x="8" y="${y + height / 2 + 3.5}" fill="${isSel ? '#00f0ff' : '#cbd5e1'}" font-size="11" font-weight="${isSel ? 800 : 600}" font-family="var(--font-mono)">${escapeHtml(txt)}<title>${escapeHtml(lane.key)}</title></text>`;
+      laneRows += `<text x="8" y="${y + height / 2 + 3.5}" fill="${isSel ? '#00f0ff' : '#cbd5e1'}" font-size="11" font-weight="${isSel ? 800 : 600}" font-family="var(--font-mono)" style="cursor:pointer;" data-seat="${escapeHtml(lane.key)}" onclick="if (typeof selectAgent === 'function') selectAgent(this.getAttribute('data-seat'))">${escapeHtml(txt)}<title>${escapeHtml(lane.key)}</title></text>`;
       if (lane.trackCount > 1) {
         laneRows += `<text x="${LABEL - 6}" y="${y + 13}" text-anchor="end" fill="#64748b" font-size="9" font-family="var(--font-mono)">×${lane.trackCount}</text>`;
       }
@@ -405,7 +434,7 @@ export function renderGantt(model, deps) {
 
       g += `<rect x="${xw0}" y="${barY - 2}" width="${Math.max(8, xk1 - xw0)}" height="${BAR + 4}" fill="transparent" />`;
       const isSel = ganttSelectedSpanId === sp.id;
-      chainsSvg += `<g class="g-chain ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(sp.id)}" data-span-state="${spanState}" data-chain="${escapeHtml(sp.chain)}" data-seat="${escapeHtml(sp.to)}" onmouseenter="ganttHover(this.getAttribute('data-chain'), this.getAttribute('data-span-id'), event)" onmousemove="ganttMoveTip(event)" onmouseleave="ganttHover(null, '')" onclick="ganttClick(this, event)">${g}</g>`;
+      chainsSvg += `<g class="g-chain ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(sp.id)}" data-span-state="${spanState}"${sp.isCriticalPath ? ' data-critical-path="1"' : ''} data-chain="${escapeHtml(sp.chain)}" data-seat="${escapeHtml(sp.to)}" onmouseenter="ganttHover(this.getAttribute('data-chain'), this.getAttribute('data-span-id'), event)" onmousemove="ganttMoveTip(event)" onmouseleave="ganttHover(null, '')" onclick="ganttClick(this, event)">${g}</g>`;
     }
   });
 

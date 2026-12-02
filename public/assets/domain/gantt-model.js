@@ -96,11 +96,16 @@ export function normalizeGanttSpans(rawItems = [], {
   windowH = 6,
   rigFilter = 'all',
   hideNoise = true,
-  onlyBottlenecks = false
+  onlyBottlenecks = false,
+  onlyActive = false,
+  searchQuery = '',
+  sliceFilter = ''
 } = {}) {
   const spanMs = Math.max(0.25, Number(windowH) || 6) * 3600 * 1000;
   const t0 = nowMs - spanMs;
   const rigOk = (id) => seatInRigScope(rigFilter, id);
+  const queryNorm = String(searchQuery || '').trim().toLowerCase();
+  const sliceNorm = String(sliceFilter || '').trim().toLowerCase();
 
   const inWindow = [];
   let hiddenNoiseCount = 0;
@@ -251,28 +256,81 @@ export function normalizeGanttSpans(rawItems = [], {
   const waitPct = combinedMs > 0 ? Math.round((totalWaitMs / combinedMs) * 100) : 0;
   const workPct = combinedMs > 0 ? Math.max(0, 100 - waitPct) : 0;
 
+  // Identify critical path chain (prioritize active chains, then highest total lead/wait duration)
+  let criticalPath = null;
+  const activeChainSet = new Set();
+  for (const [chainKey, list] of byChain.entries()) {
+    const hasOpen = list.some(sp => sp.isOpen);
+    const hasAnomaly = list.some(sp => sp.isLongWait || sp.isBounceBack);
+    if (hasOpen || hasAnomaly) activeChainSet.add(chainKey);
+    const cWait = list.reduce((s, x) => s + x.waitMs, 0);
+    const cWork = list.reduce((s, x) => s + x.workMs, 0);
+    const cTotal = cWait + cWork;
+    const label = (list.find(x => x.slice)?.slice) || list[0]?.label || chainKey;
+    const better = !criticalPath
+      || (hasOpen && !criticalPath.hasOpen)
+      || (hasOpen === criticalPath.hasOpen && cTotal > criticalPath.totalMs);
+    if (better && cTotal > 0) {
+      criticalPath = {
+        chain: chainKey,
+        label,
+        totalMs: cTotal,
+        waitMs: cWait,
+        workMs: cWork,
+        spanCount: list.length,
+        hasOpen
+      };
+    }
+  }
+  for (const sp of inWindow) {
+    sp.isCriticalPath = Boolean(criticalPath && sp.chain === criticalPath.chain);
+  }
+
+  let filtered = inWindow;
+  if (sliceNorm && sliceNorm !== 'all') {
+    filtered = filtered.filter(sp => {
+      const s = String(sp.slice || '').toLowerCase();
+      const c = String(sp.chain || '').toLowerCase();
+      return s === sliceNorm || c === sliceNorm || c === `slice:${sliceNorm}`;
+    });
+  }
+  if (queryNorm) {
+    filtered = filtered.filter(sp => {
+      const hay = `${sp.slice || ''} ${sp.chain || ''} ${sp.from || ''} ${sp.to || ''} ${sp.summary || ''} ${sp.id || ''} ${sp.gate || ''}`.toLowerCase();
+      return hay.includes(queryNorm);
+    });
+  }
+  let hiddenCompletedCount = 0;
+  if (onlyActive) {
+    const beforeActive = filtered.length;
+    filtered = filtered.filter(sp => activeChainSet.has(sp.chain));
+    hiddenCompletedCount = Math.max(0, beforeActive - filtered.length);
+  }
+
   const spans = onlyBottlenecks
-    ? inWindow.filter(sp => sp.isLongWait || sp.isBounceBack || sp.chainQaRounds > 2 || sp.isOpen)
-    : inWindow;
+    ? filtered.filter(sp => sp.isLongWait || sp.isBounceBack || sp.chainQaRounds > 2 || sp.isOpen)
+    : filtered;
 
   return {
     t0,
     nowMs,
     spanMs,
     spans,
-    allWindowSpans: inWindow,
+    allWindowSpans: filtered,
     kpis: {
       totalSpans: inWindow.length,
       visibleSpans: spans.length,
       chainCount: byChain.size,
       hiddenNoiseCount,
+      hiddenCompletedCount,
       totalWaitMs,
       totalWorkMs,
       waitPct,
       workPct,
       longWaitCount,
       qaBounceCount,
-      topBottleneck
+      topBottleneck,
+      criticalPath
     }
   };
 }

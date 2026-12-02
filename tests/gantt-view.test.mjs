@@ -218,3 +218,55 @@ test('Slice 7 Dark Cockpit Gantt calms completed spans/steps, uses cyan NOW line
   const nonEmptyKpi = renderGanttKpiStrip(m.kpis, d);
   assert.ok(nonEmptyKpi.includes('gantt-kpi-legend'));
 });
+
+test('Slice 11 Gantt 2.0 supports search/slice filter, active-only collapse, critical path highlight, clickable lanes, and map jump', () => {
+  const mFull = model();
+  assert.equal(mFull.kpis.criticalPath.chain, 'slice:alpha');
+  assert.equal(mFull.spans.find(s => s.id === 'q-1').isCriticalPath, true);
+  assert.equal(mFull.spans.find(s => s.id === 'q-side').isCriticalPath, false);
+
+  const mSearch = model(rows, { searchQuery: 'beta' });
+  assert.equal(mSearch.spans.length, 1);
+  assert.equal(mSearch.spans[0].id, 'q-side');
+
+  const mSlice = model(rows, { sliceFilter: 'alpha' });
+  assert.equal(mSlice.spans.length, 3);
+
+  const mActive = model(rows, { onlyActive: true });
+  assert.equal(mActive.spans.length, 3, 'completed-only slice:beta should be hidden when onlyActive is enabled');
+  assert.equal(mActive.kpis.hiddenCompletedCount, 1);
+
+  const d = deps('ru');
+  const kpiHtml = renderGanttKpiStrip(mFull.kpis, d);
+  assert.ok(kpiHtml.includes('class="gantt-critical-btn"'));
+  assert.ok(kpiHtml.includes('Крит. путь:'));
+
+  const tlHtml = renderGantt(mFull, d);
+  assert.ok(tlHtml.includes('data-critical-path="1"'));
+  assert.ok(tlHtml.includes("selectAgent(this.getAttribute('data-seat'))"));
+
+  const emptySearchHtml = renderGantt(model(rows, { searchQuery: 'nonexistent-xyz' }), { ...d, ganttSearchQuery: 'nonexistent-xyz' });
+  assert.ok(emptySearchHtml.includes(d.td('gantt.noMatches')));
+
+  const detailHtml = renderGanttSpanDetail(mFull.spans[0], d);
+  assert.ok(detailHtml.includes('openGanttSpanOnMap('));
+  assert.ok(detailHtml.includes('🗺️ На карту'));
+
+  const extraNodes = {
+    btnGanttOnlyActive: element(),
+    btnGanttScrollNow: element(),
+    ganttSearchInput: { ...element(), value: '', placeholder: '' },
+    btnGanttSearchClear: element()
+  };
+  syncGanttControlsUi(
+    { getElementById: id => extraNodes[id] || null, querySelectorAll: () => [] },
+    deps('en', { ganttOnlyActive: true, ganttSearchQuery: 'alpha', ganttMode: 'timeline' }),
+    0,
+    2
+  );
+  assert.equal(extraNodes.btnGanttOnlyActive.classList.contains('active'), true);
+  assert.equal(extraNodes.btnGanttOnlyActive.textContent, '⚡ Active only (−2)');
+  assert.equal(extraNodes.btnGanttScrollNow.style.display, '');
+  assert.equal(extraNodes.ganttSearchInput.value, 'alpha');
+  assert.equal(extraNodes.btnGanttSearchClear.style.display, '');
+});
