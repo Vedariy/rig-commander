@@ -269,9 +269,18 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const agent = Array.isArray(ctx.agents) ? ctx.agents.find(a => a && a.id === seatId) : null;
   const shortName = ctx.shortSeat ? ctx.shortSeat(seatId) : String(seatId || '').split('@')[0];
   const cwdText = agent && agent.cwd ? String(agent.cwd).trim() : '';
+  const openQueue = Array.isArray(ctx.liveOpenQueue) ? ctx.liveOpenQueue : [];
+  const blockingCount = new Set(
+    openQueue
+      .filter(q => q && (q.destinationSession === seatId || q.to === seatId) && q.sourceSession && q.sourceSession !== seatId)
+      .map(q => q.sourceSession)
+  ).size;
   const scopeLabel = td('insp.hitlScopeSingle');
+  const impactText = blockingCount > 0
+    ? `${td('insp.impactBlocking')} ${blockingCount}`
+    : td('insp.impactNone');
   const targetScopeHtml = options.length
-    ? `<div class="hitl-target-scope">tmux: <b>${escapeHtml(shortName)}</b>${cwdText ? ` · <span>${escapeHtml(cwdText)}</span>` : ''} · <span>${escapeHtml(scopeLabel)}</span></div>`
+    ? `<div class="hitl-target-scope">tmux: <b>${escapeHtml(shortName)}</b>${cwdText ? ` · <span>${escapeHtml(cwdText)}</span>` : ''} · <span class="hitl-impact-inline">${escapeHtml(impactText)}</span> · <span>${escapeHtml(scopeLabel)}</span></div>`
     : '';
   const banner = preview
     ? `<div class="hitl-command-preview" title="${escapeHtml(fullCommand)}"><strong>${escapeHtml(td('insp.hitlCmdLabel'))}</strong> <code>${escapeHtml(preview)}</code></div>`

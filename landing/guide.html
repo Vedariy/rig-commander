@@ -782,8 +782,8 @@
               <span data-lang-block="en">all mutating routes return 403 (recommended first run)</span>
             </span>
           </div>
-          <div class="cmd-row">
-            <code>npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs</code>
+          <div class="cmd-row" style="flex-wrap:wrap; row-gap:8px;">
+            <code style="flex:1 1 100%; white-space:normal; word-break:break-word;">npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs</code>
             <button type="button" class="copy-btn copy-btn-primary" data-copy="npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs"><span data-lang-block="ru">Копировать запуск</span><span data-lang-block="en">Copy read-only</span></button>
             <button type="button" class="copy-btn" data-copy="npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">+ --tmux-socket agents</span><span data-lang-block="en">+ --tmux-socket agents</span></button>
             <a href="#verify-sigstore" class="copy-btn" style="text-decoration:none;"><span data-lang-block="ru">🔐 Проверить подпись</span><span data-lang-block="en">🔐 Verify signature</span></a>
