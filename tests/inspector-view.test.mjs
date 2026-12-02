@@ -235,6 +235,7 @@ test('v3.9.0 inline HITL command preview and Option 1/2/3 buttons render directl
 test('v3.10.0 Universal tmux preset, FinOps pill, zero scattered widget-hints & modal inert isolation', async () => {
   const fs = await import('node:fs/promises');
   const vm = await import('node:vm');
+  const DemoFixtures = await import('../openrig/assets/demo/demo-fixtures.js');
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
 
   // 1. Scattered 16x16 .widget-hint micro-buttons removed; single clean ? keyboard help trigger exists
@@ -300,7 +301,8 @@ test('v3.10.0 Universal tmux preset, FinOps pill, zero scattered widget-hints & 
     clearTimeout() {},
     CONTEXT_WARN_PCT: 65,
     CONTEXT_CRIT_PCT: 75,
-    tDeck
+    tDeck,
+    DemoFixtures
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
@@ -340,6 +342,7 @@ test('v3.10.0 Universal tmux preset, FinOps pill, zero scattered widget-hints & 
 test('v3.9.0 index.html enforces #autoConsentInspectorRoot below #nodeInspector, zero Google Fonts, readOnlyMode badge, collapsed demo quest & concise P1 context copy', async () => {
   const fs = await import('node:fs/promises');
   const vm = await import('node:vm');
+  const DemoFixtures = await import('../openrig/assets/demo/demo-fixtures.js');
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
 
   // 1. Zero external Google Fonts <link>
@@ -374,7 +377,8 @@ test('v3.9.0 index.html enforces #autoConsentInspectorRoot below #nodeInspector,
     clearTimeout() {},
     CONTEXT_WARN_PCT: 65,
     CONTEXT_CRIT_PCT: 75,
-    tDeck
+    tDeck,
+    DemoFixtures
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
@@ -401,6 +405,7 @@ test('v3.9.0 index.html enforces #autoConsentInspectorRoot below #nodeInspector,
 test('HITL fat-finger safety: destination+scope, native order and 2-step confirmation guard on Option 2', async () => {
   const fs = await import('node:fs/promises');
   const vm = await import('node:vm');
+  const DemoFixtures = await import('../openrig/assets/demo/demo-fixtures.js');
   const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
 
   for (const lang of ['en', 'ru']) {
@@ -446,7 +451,8 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
     MutationObserver: class { observe() {} disconnect() {} },
     CONTEXT_WARN_PCT: 65,
     CONTEXT_CRIT_PCT: 75,
-    tDeck
+    tDeck,
+    DemoFixtures
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);

@@ -1288,128 +1288,9 @@
     }
 
     function buildUniversalTmuxPresetData(lang = deckLang) {
-      const en = lang === 'en';
-      const now = Date.now();
-      return {
-        agents: [
-          {
-            id: 'claude-api',
-            shortName: 'claude-api',
-            role: en ? 'Claude Code • API Routes' : 'Claude Code • API-маршруты',
-            icon: '🟠',
-            harness: 'claude-code',
-            model: 'claude-sonnet-4',
-            ctxPct: 34,
-            ctxWindowSize: 200000,
-            ctxUsedTokens: 68000,
-            state: 'working',
-            isAnomaly: false,
-            activityLabel: en ? '🟢 WORKING (1)' : '🟢 РАБОТАЕТ (1)',
-            assignedWorkCount: 1,
-            callsIn: 0,
-            callsOut: 0,
-            reworkBadge: null,
-            cwd: '~/projects/payments-api',
-            tmuxAttachCommand: 'tmux attach -t claude-api',
-            port: '3000',
-            x: 22,
-            y: 28,
-            usage: { model: 'claude-sonnet-4', tier: 'tier2-balanced', source: 'demo', inputTokens: 640000, uncachedInputTokens: 130000, cachedInputTokens: 510000, outputTokens: 42000, totalTokens: 682000, cachedPct: 80, estUsd: 1.18 },
-            details: en
-              ? 'CTX: 34% (68K / 200K Claude Sonnet 4). Implementing webhook signature middleware in ~/projects/payments-api.'
-              : 'CTX: 34% (68K / 200K Claude Sonnet 4). Реализует проверку подписей webhook в ~/projects/payments-api.'
-          },
-          {
-            id: 'codex-tests',
-            shortName: 'codex-tests',
-            role: en ? 'Codex CLI • Integration Tests' : 'Codex CLI • Интеграционные тесты',
-            icon: '🟣',
-            harness: 'codex',
-            model: 'gpt-5-codex',
-            ctxPct: 46,
-            ctxWindowSize: 475000,
-            ctxUsedTokens: 218500,
-            state: 'urgent',
-            isAnomaly: true,
-            needsInputCount: 1,
-            needsInputReason: 'permission_prompt',
-            activityLabel: en ? '🚨 NEEDS INPUT (npm test)' : '🚨 ЖДЁТ ВВОДА (npm test)',
-            assignedWorkCount: 1,
-            callsIn: 0,
-            callsOut: 0,
-            reworkBadge: null,
-            cwd: '~/projects/payments-api',
-            tmuxAttachCommand: 'tmux attach -t codex-tests',
-            port: '—',
-            x: 48,
-            y: 72,
-            usage: { model: 'gpt-5-codex', tier: 'tier3-frontier', source: 'demo', inputTokens: 820000, uncachedInputTokens: 170000, cachedInputTokens: 650000, outputTokens: 48000, totalTokens: 868000, cachedPct: 79, estUsd: 1.42 },
-            details: en
-              ? 'CTX: 46% (218K / 475K Codex). Paused on permission_prompt waiting for approval to run npm test.'
-              : 'CTX: 46% (218K / 475K Codex). Остановлен на permission_prompt: ждёт подтверждения запуска npm test.'
-          },
-          {
-            id: 'gemini-docs',
-            shortName: 'gemini-docs',
-            role: en ? 'Gemini CLI • OpenAPI & Guides' : 'Gemini CLI • OpenAPI и доки',
-            icon: '🔵',
-            harness: 'gemini-cli',
-            model: 'gemini-2.5-pro',
-            ctxPct: 22,
-            ctxWindowSize: 1000000,
-            ctxUsedTokens: 220000,
-            state: 'working',
-            isAnomaly: false,
-            activityLabel: en ? '🟢 WORKING (1)' : '🟢 РАБОТАЕТ (1)',
-            assignedWorkCount: 1,
-            callsIn: 0,
-            callsOut: 0,
-            reworkBadge: null,
-            cwd: '~/projects/payments-api',
-            tmuxAttachCommand: 'tmux attach -t gemini-docs',
-            port: '—',
-            x: 78,
-            y: 28,
-            usage: { model: 'gemini-2.5-pro', tier: 'tier2-balanced', source: 'demo', inputTokens: 310000, uncachedInputTokens: 70000, cachedInputTokens: 240000, outputTokens: 18500, totalTokens: 328500, cachedPct: 77, estUsd: 0.44 },
-            details: en
-              ? 'CTX: 22% (220K / 1M Gemini 2.5 Pro). Syncing OpenAPI spec and changelog entries.'
-              : 'CTX: 22% (220K / 1M Gemini 2.5 Pro). Синхронизирует OpenAPI-спеку и changelog.'
-          },
-          {
-            id: 'claude-refactor',
-            shortName: 'claude-refactor',
-            role: en ? 'Claude Code • Storage Refactor' : 'Claude Code • Рефакторинг',
-            icon: '🟠',
-            harness: 'claude-code',
-            model: 'claude-opus-4',
-            ctxPct: 78,
-            ctxWindowSize: 200000,
-            ctxUsedTokens: 156000,
-            ctxHistory: [
-              { t: now - 26 * 60000, pct: 61 },
-              { t: now - 12 * 60000, pct: 70 },
-              { t: now, pct: 78 }
-            ],
-            state: 'working',
-            isAnomaly: true,
-            activityLabel: en ? '🟢 WORKING (1)' : '🟢 РАБОТАЕТ (1)',
-            assignedWorkCount: 1,
-            callsIn: 0,
-            callsOut: 0,
-            reworkBadge: null,
-            cwd: '~/projects/payments-api',
-            tmuxAttachCommand: 'tmux attach -t claude-refactor',
-            port: '—',
-            x: 78,
-            y: 72,
-            usage: { model: 'claude-opus-4', tier: 'tier3-frontier', source: 'demo', inputTokens: 1180000, uncachedInputTokens: 250000, cachedInputTokens: 930000, outputTokens: 64000, totalTokens: 1244000, cachedPct: 79, estUsd: 2.38 },
-            details: en
-              ? 'CTX: 78% (156K / 200K Claude Opus 4) — above 75% threshold. Recommended to run /compact before next edit.'
-              : 'CTX: 78% (156K / 200K Claude Opus 4) — превышен порог 75%. Рекомендуется выполнить /compact.'
-          }
-        ],
-        edges: []
-      };
+      return window.DemoFixtures && typeof window.DemoFixtures.buildUniversalTmuxPresetData === 'function'
+        ? window.DemoFixtures.buildUniversalTmuxPresetData(lang)
+        : { agents: [], edges: [] };
     }
 
     function setDemoPreset(nextPreset, silent = false) {
@@ -3498,35 +3379,14 @@
     const DEMO_SCREEN_OVERRIDES = {};
 
     function getDemoTerminalCapture(seatId) {
-      const a = AGENTS.find(x => x.id === seatId);
-      const en = deckLang === 'en';
-      const override = DEMO_SCREEN_OVERRIDES[seatId];
-      const header = `[${seatId}] ${a?.cwd || 'core-platform'} (${a?.harness || 'codex'} • ${a?.model || ''})`;
-      if (override) {
-        const { actionId, text, previousPct } = override;
-        const prefix = `${header}\n$ ${text}`;
-        if (actionId === 'compact_context') return prefix + `\n✓ CTX ${previousPct}% → 18%\n› ` + (en ? 'Ready to continue.' : 'Готов к продолжению.');
-        if (['answer_prompt_option', 'proceed_prompt', 'cancel_prompt'].includes(actionId)) return prefix + (override.cancelled
-          ? (en ? '\n✕ Prompt canceled. Working tree preserved.\n› _' : '\n✕ Запрос отменён. Рабочее дерево сохранено.\n› _')
-          : (en ? '\n✓ HITL confirmed.\n✓ 14 tests passed.\nStatus: READY FOR LOCAL ACCEPTANCE' : '\n✓ HITL подтверждён.\n✓ Пройдены 14 тестов.\nСтатус: ГОТОВО К ЛОКАЛЬНОЙ ПРИЁМКЕ'));
-        return prefix + '\n✓ ' + td('demo.actionApplied');
-      }
-      if (seatId === 'codex-tests') return `[tmux: codex-tests] ${a?.cwd || '~/projects/payments-api'} (codex • gpt-5-codex)` + (en
-        ? '\nUpdated 3 test files in tests/webhooks.test.mjs.\n• Would you like to run the following command?\n\n$ npm test\n\n› 1. Yes, allow once (y)\n  2. Yes, always allow in this directory\n  3. No, cancel and tell agent (esc)'
-        : '\nОбновлены 3 файла тестов в tests/webhooks.test.mjs.\n• Выполнить следующую команду?\n\n$ npm test\n\n› 1. Да, разрешить один раз (y)\n  2. Да, всегда разрешать в этом каталоге\n  3. Нет, отменить и сообщить агенту (esc)');
-      if (seatId === 'claude-refactor') return `[tmux: claude-refactor] ${a?.cwd || '~/projects/payments-api'} (claude-code • claude-opus-4)\n$ npm run typecheck\n✓ 0 errors\nCTX: ${a?.ctxPct ?? 78}% (156K / 200K)\n` + (en ? 'Context above 75% — run /compact to reclaim window.' : 'Контекст выше 75% — выполните /compact для очистки окна.');
-      if (seatId === 'claude-api') return `[tmux: claude-api] ${a?.cwd || '~/projects/payments-api'} (claude-code • claude-sonnet-4)\n$ git status --short\nM src/routes/webhooks.ts\nM src/middleware/verify-hmac.ts\n` + (en ? 'Implementing webhook signature validation…' : 'Реализует проверку подписи webhook…');
-      if (seatId === 'gemini-docs') return `[tmux: gemini-docs] ${a?.cwd || '~/projects/payments-api'} (gemini-cli • gemini-2.5-pro)\n$ git status --short\nM docs/openapi.yaml\n` + (en ? 'Updating OpenAPI schema for v2 webhooks…' : 'Обновляет OpenAPI-схему для webhook v2…');
-      if (seatId.includes('dev-check')) return header + (en
-        ? '\n12 passed; 2 boundary checks need a negative control.\nPERMISSION PROMPT (HITL):\n● Bash(npx playwright test e2e/boundaries.spec.ts)\nRun this command?\n\n› 1. Yes, allow once (y)\n  2. Yes, always allow in this worktree\n  3. No, cancel and tell agent (esc)'
-        : '\n12 тестов пройдены; 2 проверки границ требуют негативного контроля.\nЗАПРОС РАЗРЕШЕНИЯ (HITL):\n● Bash(npx playwright test e2e/boundaries.spec.ts)\nВыполнить эту команду?\n\n› 1. Да, разрешить один раз (y)\n  2. Да, всегда разрешать в этом рабочем дереве\n  3. Нет, отменить и сообщить агенту (esc)');
-      if (seatId.includes('dev-coder3')) return header + '\n$ rig queue list --owned\n  qitem-demo-worker-01 pending\n  qitem-demo-worker-02 pending\n' + (en
-        ? 'PARKED: 2 open obligations without an active wake timer.\nChoose Wake or send a command below.'
-        : 'PARKED: 2 открытые задачи без активного таймера пробуждения.\nВыберите пробуждение или отправьте команду ниже.');
-      if (seatId.includes('dev-coder4')) return header + '\n$ node --test tests/boundaries.test.mjs\n✓ 104 / 104\nCTX: ' + a.ctxPct + '% (323K / 475K)\n' + (en ? 'Consider /compact before the next slice.' : 'Перед следующим слайсом рекомендуется /compact.');
-      return header + `\n${a?.activityLabel || td('demo.idle')}\n$ git status --short\n` + (a?.state === 'working'
-        ? 'M src/core/dispatcher.ts\nM tests/dispatcher.test.mjs\n' + (en ? 'Running focused checks…' : 'Выполняются целевые проверки…')
-        : en ? 'Working tree clean. Waiting at prompt.' : 'Рабочее дерево чистое. Ожидание на промпте.');
+      if (!window.DemoFixtures || typeof window.DemoFixtures.buildDemoTerminalCapture !== 'function') return '';
+      return window.DemoFixtures.buildDemoTerminalCapture(seatId, {
+        agent: AGENTS.find(x => x.id === seatId) || null,
+        lang: deckLang,
+        override: DEMO_SCREEN_OVERRIDES[seatId] || null,
+        actionAppliedText: td('demo.actionApplied'),
+        idleText: td('demo.idle')
+      });
     }
 
     async function fetchTerminalCapture(seatId, silent = false) {
@@ -5533,6 +5393,7 @@
       const body = document.getElementById('fleetAdvisorModalBody');
       const badge = document.getElementById('modalFleetHealthBadge');
       if (!modal || !body) return;
+      if (!window.FleetAdvisorView || typeof window.FleetAdvisorView.renderFleetAdvisorModalView !== 'function') return;
 
       const intel = window.LIVE_INTELLIGENCE || {
         healthScore: 85,
@@ -5540,669 +5401,58 @@
         allFindings: [],
         topRecommendations: []
       };
-
-      const findings = (intel.allFindings || []).filter(findingInCurrentRig);
-      const scopedAgents = AGENTS.filter(a => inCurrentRig(a.id));
-      const counts = currentRigFilter === 'all' ? intel.counts : findings.reduce((out, finding) => {
-        const level = String(finding.severity).split('_')[0];
-        out[level] = (out[level] || 0) + 1;
-        return out;
-      }, {});
-      const score = currentRigFilter === 'all' ? intel.healthScore : null;
-      const scoreText = typeof score === 'number' ? score + '%' : '—';
-      const scoreColor = score == null ? '#94a3b8' : score >= 80 ? '#00ff9d' : score >= 60 ? '#f59e0b' : '#ff0055';
-      const scoreLabel = score == null ? '' : score >= 80 ? td('advisor.stable') : score >= 60 ? td('advisor.warn') : td('advisor.crit');
+      const openQueueItems = IS_LIVE
+        ? (Array.isArray(LIVE_OPEN_QUEUE) ? LIVE_OPEN_QUEUE : [])
+        : (Array.isArray(window.DEMO_OPEN_QUEUE) ? window.DEMO_OPEN_QUEUE : []);
+      const view = window.FleetAdvisorView.renderFleetAdvisorModalView({
+        lang: deckLang,
+        td,
+        intel,
+        agents: AGENTS,
+        currentRigFilter,
+        inCurrentRig,
+        findingInCurrentRig,
+        activeFleetView,
+        activeFleetTab,
+        fleetCategoryFilter,
+        budgetWindow,
+        contextCritPct: CONTEXT_CRIT_PCT,
+        isOfflineDemo: IS_OFFLINE_DEMO,
+        liveProviderDrift: window.LIVE_PROVIDER_DRIFT || null,
+        liveGitRadar: window.LIVE_GIT_RADAR || (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.gitRadar) || null,
+        ganttSpans: typeof getGanttItems === 'function' ? getGanttItems() : [],
+        openQueueItems,
+        billingPlans: getActiveBillingPlans(),
+        resolveActionFromFinding,
+        renderOntologyActionBtn,
+        isPiHarness,
+        buildSeatRelaunchCommand,
+        computeFleetFinOpsReport: typeof computeFleetFinOpsReport === 'function' ? computeFleetFinOpsReport : null,
+        getUsageForWindow: typeof getUsageForWindow === 'function' ? getUsageForWindow : null,
+        classifyModelPool: typeof classifyModelPool === 'function' ? classifyModelPool : null,
+        computeModelPools: typeof computeModelPools === 'function' ? computeModelPools : null
+      });
 
       if (badge) {
-        badge.textContent = `${td('triage.health')}: ${scoreText}${scoreLabel ? ' • ' + scoreLabel : ''}`;
-        badge.style.borderColor = scoreColor;
-        badge.style.color = scoreColor;
+        badge.textContent = `${td('triage.health')}: ${view.scoreText}${view.scoreLabel ? ' • ' + view.scoreLabel : ''}`;
+        badge.style.borderColor = view.scoreColor;
+        badge.style.color = view.scoreColor;
       }
       const hdrIcon = document.getElementById('modalFleetHeaderIcon');
       const hdrTitle = document.getElementById('modalFleetHeaderTitle');
       const btnVH = document.getElementById('btnFleetViewHealth');
       const btnVA = document.getElementById('btnFleetViewAdvisor');
-      const isHealthView = activeFleetView === 'health';
-      if (hdrIcon) hdrIcon.textContent = isHealthView ? '🩺' : '💡';
-      if (hdrTitle) hdrTitle.textContent = isHealthView ? td('advisor.modeHealthTitle') : td('advisor.modeAdvisorTitle');
+      if (hdrIcon) hdrIcon.textContent = view.isHealthView ? '🩺' : '💡';
+      if (hdrTitle) hdrTitle.textContent = view.isHealthView ? td('advisor.modeHealthTitle') : td('advisor.modeAdvisorTitle');
       if (btnVH) {
         btnVH.textContent = td('advisor.switchHealth');
-        btnVH.classList.toggle('active', isHealthView);
+        btnVH.classList.toggle('active', view.isHealthView);
       }
       if (btnVA) {
         btnVA.textContent = td('advisor.switchAdvisor');
-        btnVA.classList.toggle('active', !isHealthView);
+        btnVA.classList.toggle('active', !view.isHealthView);
       }
-
-      const p0Count = counts?.p0 || 0;
-      const p1Count = counts?.p1 || 0;
-      const p2Count = counts?.p2 || 0;
-      const p3Count = counts?.p3 || 0;
-      const bd = intel.scoreBreakdown || {
-        base: 100,
-        p0Penalty: Math.min(55, p0Count * 22),
-        p1Penalty: Math.min(30, p1Count * 10),
-        p2Penalty: Math.min(15, p2Count * 3),
-        p3Penalty: Math.min(5, p3Count * 1)
-      };
-
-      // Summary Bar with Health Gauge, KPIs & Transparent Score Breakdown
-      let summaryHtml = `
-        <div class="fleet-summary-bar">
-          <div class="fleet-gauge-box">
-            <div style="font-size:11px; font-family:var(--font-mono); color:#94a3b8; font-weight:700; margin-bottom:4px;">
-              ${td('advisor.healthIndex')}
-            </div>
-            <div class="fleet-gauge-val" style="color:${scoreColor}; text-shadow:0 0 18px ${scoreColor};">
-              ${scoreText}
-            </div>
-            <div style="font-size:11px; font-family:var(--font-mono); color:${scoreColor}; font-weight:700; margin-top:4px;">
-              ${scoreLabel}
-            </div>
-          </div>
-          <div class="fleet-kpis-grid">
-            <div class="fleet-kpi-item">
-              <span class="fleet-kpi-label">${td('advisor.totalAnomalies')}</span>
-              <span class="fleet-kpi-val" style="color:${findings.length > 0 ? 'var(--cyan)' : '#00ff9d'}">${findings.length}</span>
-            </div>
-            <div class="fleet-kpi-item">
-              <span class="fleet-kpi-label">P0 CRITICAL</span>
-              <span class="fleet-kpi-val" style="color:${p0Count > 0 ? '#ff0055' : '#64748b'}">${p0Count}</span>
-            </div>
-            <div class="fleet-kpi-item">
-              <span class="fleet-kpi-label">P1 HIGH</span>
-              <span class="fleet-kpi-val" style="color:${p1Count > 0 ? '#f59e0b' : '#64748b'}">${p1Count}</span>
-            </div>
-            <div class="fleet-kpi-item">
-              <span class="fleet-kpi-label">P2 MEDIUM</span>
-              <span class="fleet-kpi-val" style="color:${p2Count > 0 ? '#00f0ff' : '#64748b'}">${p2Count}</span>
-            </div>
-            <div class="fleet-kpi-item">
-              <span class="fleet-kpi-label">P3 INFO</span>
-              <span class="fleet-kpi-val" style="color:#94a3b8">${p3Count}</span>
-            </div>
-            <div class="fleet-kpi-item">
-              <span class="fleet-kpi-label">${td('advisor.activeSeats')}</span>
-              <span class="fleet-kpi-val">${scopedAgents.length} ${td('advisor.seatsUnit')}</span>
-            </div>
-          </div>
-          <div class="fleet-score-breakdown" ${currentRigFilter === 'all' ? '' : 'style="display:none"'}>
-            <span style="font-weight:700; color:#e2e8f0;">${td('advisor.breakdownLabel')}</span>
-            <span class="fleet-score-chip">100%</span>
-            <span class="fleet-score-chip ${bd.p0Penalty > 0 ? 'has-penalty-p0' : ''}">−${bd.p0Penalty} (P0)</span>
-            <span class="fleet-score-chip ${bd.p1Penalty > 0 ? 'has-penalty-p1' : ''}">−${bd.p1Penalty} (P1)</span>
-            <span class="fleet-score-chip ${bd.p2Penalty > 0 ? 'has-penalty-p2' : ''}">−${bd.p2Penalty} (P2, ${td('advisor.breakdownCap')} −15)</span>
-            <span class="fleet-score-chip ${bd.p3Penalty > 0 ? 'has-penalty-p3' : ''}">−${bd.p3Penalty} (P3, ${td('advisor.breakdownCap')} −5)</span>
-            <span style="font-weight:800; color:${scoreColor};">= ${scoreText}</span>
-          </div>
-        </div>
-      `;
-
-      // Actionable Resolution Playbook Banner (tells operator exactly what to do right now!)
-      const urgentFindings = findings.filter(f => f.severity === 'p0_urgent' || f.severity === 'p1_high');
-      const playbookSteps = [];
-      const seenStepKeys = new Set();
-
-      for (const f of urgentFindings) {
-        const seatId = f.actionPlan?.seatTarget || f.metrics?.affectedSeats?.[0] || '';
-        const seatObj = seatId ? (AGENTS.find(x => x.id === seatId) || null) : null;
-        const resolvedDesc = f.actionPlan ? resolveActionFromFinding(f.actionPlan, seatObj) : null;
-        const stepKey = `${f.detectorId || f.id}:${seatId}`;
-        if (seenStepKeys.has(stepKey)) continue;
-        seenStepKeys.add(stepKey);
-        playbookSteps.push({
-          severity: f.severity,
-          impactPts: f.severity === 'p0_urgent' ? 22 : 10,
-          title: f.title,
-          desc: f.summary,
-          actionDesc: resolvedDesc
-        });
-      }
-
-      // Also include any live urgent/hot/parked seats not yet present in intelligence findings
-      for (const a of scopedAgents) {
-        if (a.state === 'urgent' && !playbookSteps.some(s => s.actionDesc?.seatId === a.id && s.severity === 'p0_urgent')) {
-          playbookSteps.unshift({
-            severity: 'p0_urgent',
-            impactPts: 22,
-            title: `🚨 ${a.shortName}: ${td('triage.waitingHuman')}`,
-            desc: a.needsInputReason || td('triage.waitingDefault'),
-            actionDesc: { id: 'open_live_terminal', transport: 'modal_terminal', seatId: a.id, payload: '', label: td('radar.waitingHumanBtn'), tone: 'proceed' }
-          });
-        } else if (a.hasLivePane !== false && !/\(JSONL\)$/i.test(String(a.role || '')) && typeof a.ctxPct === 'number' && a.ctxPct >= CONTEXT_CRIT_PCT && !playbookSteps.some(s => s.actionDesc?.seatId === a.id && s.actionDesc?.id === 'compact_context')) {
-          const isPi = isPiHarness(a);
-          playbookSteps.push({
-            severity: 'p1_high',
-            impactPts: 10,
-            title: `🔥 ${a.shortName}: CTX ${a.ctxPct}%`,
-            desc: td('triage.ctxOver'),
-            actionDesc: isPi
-              ? { id: 'copy_restart_seat', transport: 'clipboard', seatId: a.id, payload: buildSeatRelaunchCommand(a.id, 'context rotation'), label: td('radar.rotateBtn'), tone: 'warn' }
-              : { id: 'compact_context', transport: 'tmux_raw', seatId: a.id, payload: '/compact', label: td('radar.compactBtn'), tone: 'critical' }
-          });
-        }
-      }
-
-      const topSliceFinding = findings.find(f => f.actionPlan?.kind === 'open_gantt_slice' && f.actionPlan?.params?.slice);
-      const topSliceName = topSliceFinding?.actionPlan?.params?.slice || '';
-
-      let actionPlanHtml = '';
-      if (playbookSteps.length > 0) {
-        const stepRowsHtml = playbookSteps.slice(0, 4).map((step, i) => {
-          const isP0 = step.severity === 'p0_urgent';
-          const pillColor = isP0 ? '#ff0055' : '#f59e0b';
-          const pillText = isP0 ? 'P0' : 'P1';
-          const btnHtml = step.actionDesc
-            ? renderOntologyActionBtn(step.actionDesc, { className: 'action-pill key-proceed', style: 'font-weight:700; white-space:nowrap;', closeModal: 'fleet' })
-            : '';
-          return `
-            <div class="fleet-action-step">
-              <div class="fleet-action-step-meta">
-                <div class="fleet-action-step-top">
-                  <span style="color:${pillColor}; border:1px solid ${pillColor}; border-radius:4px; padding:1px 6px; font-size:10px;">#${i + 1} ${pillText}</span>
-                  <span>${escapeHtml(step.title)}</span>
-                  <span style="color:#00ff9d; font-size:10.5px; font-weight:700;">${td('advisor.stepImpact', { pts: step.impactPts })}</span>
-                </div>
-                <div class="fleet-action-step-sub">${escapeHtml(step.desc)}</div>
-              </div>
-              ${btnHtml}
-            </div>
-          `;
-        }).join('');
-
-        actionPlanHtml = `
-          <div class="fleet-action-plan is-alert" id="fleetActionPlanBanner">
-            <div class="fleet-action-plan-head">
-              <div class="fleet-action-plan-title" style="color:${p0Count > 0 ? '#fda4af' : '#fde68a'};">${td('advisor.actionPlanTitle')}</div>
-              <div class="fleet-action-plan-desc">${td('advisor.actionPlanDesc')}</div>
-            </div>
-            <div class="fleet-action-steps">${stepRowsHtml}</div>
-          </div>
-        `;
-      } else {
-        actionPlanHtml = `
-          <div class="fleet-action-plan is-clear" id="fleetActionPlanBanner">
-            <div class="fleet-action-plan-head">
-              <div class="fleet-action-plan-title" style="color:#6ee7b7;">${td('advisor.allClearTitle')}</div>
-              <div class="fleet-action-plan-desc">${td('advisor.allClearDesc')}</div>
-            </div>
-            <div class="fleet-action-quick-row">
-              <button type="button" class="action-pill key-proceed" style="font-weight:700;" onclick="openSliceOnGantt('${escapeHtml(topSliceName)}'); closeFleetAdvisorModal();">${td('advisor.ctaOpenGantt')}</button>
-              <button type="button" class="action-pill" onclick="setFleetAdvisorTab('budget')">${td('advisor.ctaOpenBudget')}</button>
-              <button type="button" class="action-pill" onclick="closeFleetAdvisorModal(); openGuardrailsModal();">${td('advisor.ctaOpenGuardrails')}</button>
-            </div>
-          </div>
-        `;
-      }
-
-      summaryHtml += actionPlanHtml;
-
-      // Multi-Vendor Provider Contracts Matrix (strictly local probe status; folds calmly inside Health tab)
-      const driftObj = window.LIVE_PROVIDER_DRIFT || (IS_OFFLINE_DEMO ? {
-        providers: {
-          openrig: { providerId: 'openrig', version: '0.7.24', testedVersionRange: '>=0.7.0 <0.9.0', status: 'verified' },
-          codex: { providerId: 'codex', version: '0.172.0', testedVersionRange: '>=0.150.0 <0.200.0', status: 'verified' },
-          'claude-code': { providerId: 'claude-code', version: '2.1.0', testedVersionRange: '>=1.0.0 <3.0.0', status: 'verified' },
-          agy: { providerId: 'agy', version: '1.5.22', testedVersionRange: '>=1.4.0 <2.0.0', status: 'verified' }
-        },
-        findings: []
-      } : null);
-      if (isHealthView && driftObj && driftObj.providers && Object.keys(driftObj.providers).length > 0) {
-        const provList = Object.values(driftObj.providers);
-        const driftByProvider = new Set((driftObj.findings || []).map(f => f?.metrics?.providerId).filter(Boolean));
-        const installedCount = provList.filter(p => p && p.status !== 'not_installed').length;
-        const verifiedCount = provList.filter(p => p && p.status === 'verified' && !driftByProvider.has(p.providerId)).length;
-        const hasAnyIssue = driftByProvider.size > 0 || provList.some(p => p && p.status === 'unverified_version');
-        const rowsHtml = provList.map(p => {
-          const hasDrift = driftByProvider.has(p.providerId);
-          const tone = hasDrift ? 'is-drift' : (p.status === 'verified' ? 'is-ok' : (p.status === 'unverified_version' ? 'is-warn' : 'is-absent'));
-          const stLabel = hasDrift
-            ? td('advisor.providerDrift')
-            : (p.status === 'verified' ? td('advisor.providerVerified') : (p.status === 'unverified_version' ? td('advisor.providerUnverified') : td('advisor.providerAbsent')));
-          const verTxt = p.version ? `v${p.version}` : '—';
-          return `
-            <div class="provider-contract-row ${tone}">
-              <span class="provider-contract-id">${escapeHtml(p.providerId)}</span>
-              <span class="provider-contract-ver">${escapeHtml(verTxt)}</span>
-              <span class="provider-contract-range">${escapeHtml(p.testedVersionRange || '*')}</span>
-              <span class="provider-contract-badge ${tone}">${escapeHtml(stLabel)}</span>
-            </div>`;
-        }).join('');
-        summaryHtml += `
-          <details class="provider-contracts-card"${hasAnyIssue ? ' open' : ''}>
-            <summary class="provider-contracts-summary">
-              <span>${escapeHtml(td('advisor.providersTitle'))}</span>
-              <span class="provider-contracts-meta">${escapeHtml(td('advisor.providersMeta', { installed: installedCount, verified: verifiedCount }))}</span>
-            </summary>
-            <div class="provider-contracts-list">${rowsHtml}</div>
-          </details>`;
-      }
-
-      // Navigation Tabs
-      const liveGitRadar = window.LIVE_GIT_RADAR || (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.gitRadar) || null;
-      const gitConflictBadge = ((liveGitRadar && liveGitRadar.conflicts && liveGitRadar.conflicts.length) || 0)
-        + ((liveGitRadar && liveGitRadar.unmergedWorkspaces && liveGitRadar.unmergedWorkspaces.length) || 0);
-      let tabsHtml = `
-        <div class="fleet-tabs">
-          <button class="fleet-tab-btn ${activeFleetTab === 'findings' ? 'active' : ''}" onclick="setFleetAdvisorTab('findings')">
-            ${td('advisor.tabFindings')} (${findings.length})
-          </button>
-          <button class="fleet-tab-btn ${activeFleetTab === 'quality' ? 'active' : ''}" onclick="setFleetAdvisorTab('quality')">
-            ${td('advisor.tabQuality')}
-          </button>
-          <button class="fleet-tab-btn ${activeFleetTab === 'budget' ? 'active' : ''}" onclick="setFleetAdvisorTab('budget')">
-            ${td('advisor.tabBudget')}
-          </button>
-          <button class="fleet-tab-btn ${activeFleetTab === 'topology' ? 'active' : ''}" onclick="setFleetAdvisorTab('topology')">
-            ${td('advisor.tabTopology')}
-          </button>
-          <button class="fleet-tab-btn ${activeFleetTab === 'worktrees' ? 'active' : ''}" onclick="setFleetAdvisorTab('worktrees')">
-            ${td('git.tabWorktrees')}${gitConflictBadge > 0 ? ` <span style="color:#fda4af; font-weight:800;">(${gitConflictBadge})</span>` : ''}
-          </button>
-        </div>
-      `;
-
-      let tabContentHtml = '';
-
-      if (activeFleetTab === 'findings') {
-        const categories = [
-          { id: 'all', label: `${td('advisor.catAll')} (${findings.length})` },
-          { id: 'quality', label: `${td('advisor.catQuality')} (${findings.filter(f => f.category === 'quality').length})` },
-          { id: 'budget', label: `${td('advisor.catBudget')} (${findings.filter(f => f.category === 'budget').length})` },
-          { id: 'topology', label: `${td('advisor.catTopology')} (${findings.filter(f => f.category === 'topology').length})` },
-          { id: 'ceremony', label: `${td('advisor.catCeremony')} (${findings.filter(f => f.category === 'ceremony').length})` }
-        ];
-
-        const filterPills = `
-          <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
-            ${categories.map(c => `
-              <button type="button" class="action-pill ${fleetCategoryFilter === c.id ? 'active' : ''}" data-cat="${escapeHtml(c.id)}" onclick="setFleetCategoryFilter(this.getAttribute('data-cat'))" style="${fleetCategoryFilter === c.id ? 'border-color:var(--cyan); color:var(--cyan); background:rgba(0,240,255,0.15);' : ''}">
-                ${escapeHtml(c.label)}
-              </button>
-            `).join('')}
-          </div>
-        `;
-
-        const visibleFindings = fleetCategoryFilter === 'all'
-          ? findings
-          : findings.filter(f => f.category === fleetCategoryFilter);
-
-        if (visibleFindings.length === 0) {
-          tabContentHtml = filterPills + `
-            <div style="padding:28px; text-align:center; color:#94a3b8; font-family:var(--font-mono); background:rgba(15,23,42,0.5); border-radius:8px;">
-              ${td('advisor.noFindings')}
-            </div>
-          `;
-        } else {
-          const cardsHtml = visibleFindings.map(f => {
-            const sevClass = f.severity;
-            const sevLabel = f.severity === 'p0_urgent'
-              ? td('advisor.sevP0')
-              : f.severity === 'p1_high'
-                ? td('advisor.sevP1')
-                : f.severity === 'p2_medium'
-                  ? td('advisor.sevP2')
-                  : td('advisor.sevP3');
-            const action = f.actionPlan;
-            let actionBtn = '';
-            if (action) {
-              const targetSeatObj = AGENTS.find(x => x.id === (action.seatTarget || f.metrics?.affectedSeats?.[0])) || null;
-              const resolvedDesc = resolveActionFromFinding(action, targetSeatObj);
-              const cmdHtml = action.commandPreview
-                ? `<span style="font-family:var(--font-mono); font-size:11px; color:#64748b;">
-                    ${td('advisor.cmdLabel')} <code style="color:#7dd3fc; background:rgba(0,0,0,0.4); padding:2px 6px; border-radius:4px;">${escapeHtml(action.commandPreview)}</code>
-                  </span>`
-                : '';
-              actionBtn = `
-                <div style="display:flex; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap;">
-                  ${renderOntologyActionBtn(resolvedDesc, { className: 'action-pill key-proceed', style: 'font-weight:700;', closeModal: 'fleet' })}
-                  ${cmdHtml}
-                </div>
-              `;
-            }
-
-            return `
-              <div class="finding-card ${sevClass}">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                  <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:${sevClass === 'p0_urgent' ? '#ff0055' : sevClass === 'p1_high' ? '#f59e0b' : sevClass === 'p2_medium' ? '#00f0ff' : '#94a3b8'};">
-                    ${sevLabel} • ${f.category.toUpperCase()}
-                  </span>
-                  ${f.metrics?.roiEstimate ? `<span style="font-family:var(--font-mono); font-size:11px; color:#00ff9d; font-weight:600;">🎯 ROI: ${escapeHtml(f.metrics.roiEstimate)}</span>` : ''}
-                </div>
-                <div style="font-family:var(--font-mono); font-size:13px; font-weight:700; color:#fff;">
-                  ${escapeHtml(f.title)}
-                </div>
-                <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">
-                  ${escapeHtml(f.summary)}
-                </div>
-                ${actionBtn}
-              </div>
-            `;
-          }).join('');
-
-          tabContentHtml = filterPills + `<div style="display:flex; flex-direction:column; gap:10px;">${cardsHtml}</div>`;
-        }
-      } else if (activeFleetTab === 'quality') {
-        const coders = scopedAgents.filter(a => a.reworkHistory || a.id.includes('coder'));
-        tabContentHtml = `
-          <div style="font-size:12px; color:#94a3b8; margin-bottom:8px; font-family:var(--font-mono);">
-            ${escapeHtml(td('advisor.qualityDesc'))}
-          </div>
-          <table class="fleet-table">
-            <thead>
-              <tr>
-                <th>${escapeHtml(td('advisor.colSeat'))}</th>
-                <th>${escapeHtml(td('advisor.colHarness'))}</th>
-                <th>${escapeHtml(td('advisor.colCtx'))}</th>
-                <th>${escapeHtml(td('advisor.colAvgQa'))}</th>
-                <th>${escapeHtml(td('advisor.colFirstPass'))}</th>
-                <th>${escapeHtml(td('advisor.colSlices'))}</th>
-                <th>${escapeHtml(td('advisor.colRisk'))}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${coders.map(c => {
-                const thermal = getContextThermal(c.ctxPct, c.ctxWindowSize);
-                const isRisk = (c.ctxPct || 0) >= 65 || (c.reworkAvg && c.reworkAvg > 2.0);
-                const qaAvgText = c.reworkAvg ? `${Number(c.reworkAvg).toFixed(1)} ${td('advisor.unitRounds')}` : `1.0 ${td('advisor.unitRounds')}`;
-                return `
-                  <tr>
-                    <td style="font-weight:700; color:var(--cyan); cursor:pointer;" data-seat="${escapeHtml(c.id)}" onclick="selectAgent(this.getAttribute('data-seat')); closeFleetAdvisorModal();">
-                      ${escapeHtml(c.shortName || shortSeat(c.id))}
-                    </td>
-                    <td>${escapeHtml(c.harness || 'codex')} • <span style="color:#94a3b8;">${escapeHtml(c.model || 'default')}</span></td>
-                    <td style="color:${thermal.color}; font-weight:700;">${c.ctxPct ? `${c.ctxPct}%` : '—'}</td>
-                    <td style="color:${(c.reworkAvg || 1) > 2 ? '#f59e0b' : '#00ff9d'};">${escapeHtml(qaAvgText)}</td>
-                    <td>${escapeHtml(c.firstPassPct || '100%')}</td>
-                    <td>${c.reworkHistory ? c.reworkHistory.length : 0} ${escapeHtml(td('advisor.unitItems'))}</td>
-                    <td>
-                      <span class="action-pill" style="font-size:10.5px; border-color:${isRisk ? '#f59e0b' : '#00ff9d'}; color:${isRisk ? '#f59e0b' : '#00ff9d'};">
-                        ${escapeHtml(isRisk ? td('advisor.riskWarn') : td('advisor.riskOk'))}
-                      </span>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        `;
-      } else if (activeFleetTab === 'budget') {
-        const en = deckLang === 'en';
-        const plans = getActiveBillingPlans();
-        const finops = typeof computeFleetFinOpsReport === 'function'
-          ? computeFleetFinOpsReport({
-              agents: AGENTS,
-              rigFilter: currentRigFilter,
-              billingPlans: plans,
-              windowKey: budgetWindow,
-              classifyPoolFn: classifyModelPool,
-              computePoolsFn: computeModelPools
-            })
-          : null;
-
-        const totals = finops ? finops.totals : { apiEqUsd: 0, subShareUsd: 0, paygCashUsd: 0, actualUsd: 0, savingsVsApiUsd: 0, savingsPct: 0, totalTokens: 0, totalOutput: 0, cachedPct: 0, monthlySubCommitUsd: 0, projectedMonthlyApiUsd: 0 };
-        const winLabel = budgetWindow === 'h24' ? td('finops.win24h') : (budgetWindow === 'd7' ? td('finops.win7d') : td('finops.winSession'));
-        const savingsPositive = totals.savingsVsApiUsd >= 0;
-
-        const winBtnsHtml = `
-          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
-            <div style="font-size:12px; color:#94a3b8; font-family:var(--font-mono);">${td('advisor.budgetDesc')}</div>
-            <div style="display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:11px;">
-              <span style="color:#94a3b8;">${td('finops.windowLabel')}</span>
-              ${[['h24', td('finops.win24h')], ['d7', td('finops.win7d')], ['session', td('finops.winSession')]].map(([wk, lbl]) => `
-                <button type="button" class="hud-segment-btn ${budgetWindow === wk ? 'active' : ''}" data-budget-window="${wk}" onclick="setBudgetWindow('${wk}')">${escapeHtml(lbl)}</button>
-              `).join('')}
-              <button type="button" class="action-pill" style="margin-left:6px; border-color:rgba(168,85,247,0.55); color:#e9d5ff;" onclick="closeFleetAdvisorModal(); openShareCardModal()">📸 ${escapeHtml(td('share.btn'))}</button>
-            </div>
-          </div>
-        `;
-
-        const kpiCardsHtml = `
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin-bottom:12px; font-family:var(--font-mono);">
-            <div style="background:rgba(15,23,42,0.78); border:1px solid rgba(56,189,248,0.28); border-radius:8px; padding:9px 11px;">
-              <div style="font-size:10px; color:#94a3b8;">${td('finops.kpiActual')} (${escapeHtml(winLabel)})</div>
-              <div style="font-size:17px; font-weight:800; color:#e2e8f0; margin:2px 0;">$${totals.actualUsd.toFixed(2)}</div>
-              <div style="font-size:10px; color:#64748b;">SUB $${totals.subShareUsd.toFixed(2)} + PAYG $${totals.paygCashUsd.toFixed(2)}</div>
-            </div>
-            <div style="background:rgba(15,23,42,0.78); border:1px solid rgba(251,191,36,0.3); border-radius:8px; padding:9px 11px;">
-              <div style="font-size:10px; color:#94a3b8;">${td('finops.kpiApiEq')} (${escapeHtml(winLabel)})</div>
-              <div style="font-size:17px; font-weight:800; color:#fde68a; margin:2px 0;">~$${totals.apiEqUsd.toFixed(2)}</div>
-              <div style="font-size:10px; color:#7dd3fc;">${td('finops.projMonth', { mo: totals.projectedMonthlyApiUsd.toFixed(0) })} • ${formatTokensShort(totals.totalTokens)} (${totals.cachedPct}% ${td('advisor.cache').replace(':', '')})</div>
-            </div>
-            <div style="background:rgba(15,23,42,0.78); border:1px solid ${savingsPositive ? 'rgba(0,255,157,0.35)' : 'rgba(249,115,22,0.4)'}; border-radius:8px; padding:9px 11px;">
-              <div style="font-size:10px; color:#94a3b8;">${td('finops.kpiSavings')}</div>
-              <div style="font-size:17px; font-weight:800; color:${savingsPositive ? '#6ee7b7' : '#fdba74'}; margin:2px 0;">${savingsPositive ? '+' : '−'}$${Math.abs(totals.savingsVsApiUsd).toFixed(2)}</div>
-              <div style="font-size:10px; color:${savingsPositive ? '#6ee7b7' : '#fdba74'};">${savingsPositive ? td('finops.savedPct', { pct: Math.max(0, totals.savingsPct) }) : td('finops.overpaidPct')}</div>
-            </div>
-            <div style="background:rgba(15,23,42,0.78); border:1px solid rgba(168,85,247,0.3); border-radius:8px; padding:9px 11px;">
-              <div style="font-size:10px; color:#94a3b8;">${td('finops.kpiPayg')}</div>
-              <div style="font-size:17px; font-weight:800; color:${totals.paygCashUsd > 0 ? '#fda4af' : '#6ee7b7'}; margin:2px 0;">$${totals.paygCashUsd.toFixed(2)}</div>
-              <div style="font-size:10px; color:#94a3b8;">${td('finops.paygSub')} • SUB $${totals.monthlySubCommitUsd.toFixed(0)}/mo</div>
-            </div>
-          </div>
-        `;
-
-        const formatVerdictHtml = (p) => {
-          if (p.verdict === 'sub_wins') {
-            return `<span class="action-pill" style="font-size:10.5px; border-color:#00ff9d; color:#6ee7b7;">${escapeHtml(td('finops.subWins', { roi: (p.roiRatio || 0).toFixed(1), saved: Math.max(0, p.savingsVsApiUsd).toFixed(2) }))}</span>`;
-          }
-          if (p.verdict === 'sub_underused') {
-            return `<span class="action-pill" style="font-size:10.5px; border-color:#f59e0b; color:#fde68a;">${escapeHtml(td('finops.subUnderused', { diff: Math.abs(p.savingsVsApiUsd).toFixed(2) }))}</span>`;
-          }
-          if (p.verdict === 'switch_to_sub') {
-            const potential = Math.max(0, p.apiEqUsd - p.subWindowUsd);
-            return `<span class="action-pill" style="font-size:10.5px; border-color:#38bdf8; color:#7dd3fc;">${escapeHtml(td('finops.switchToSub', { saved: potential.toFixed(2) }))}</span>`;
-          }
-          if (p.verdict === 'payg_optimal') {
-            return `<span class="action-pill" style="font-size:10.5px; border-color:#6ee7b7; color:#6ee7b7;">${escapeHtml(td('finops.paygOptimal'))}</span>`;
-          }
-          return `<span style="color:#64748b; font-size:11px;">${escapeHtml(td('finops.noMeter'))}</span>`;
-        };
-
-        const poolsTableHtml = finops ? `
-          <table class="fleet-table" style="margin-bottom:14px;">
-            <thead>
-              <tr>
-                <th>${td('advisor.colPool')}</th>
-                <th>${td('advisor.colPoolSeats')}</th>
-                <th>${td('finops.colBilling')}</th>
-                <th>${td('finops.colMonthly')}</th>
-                <th>${td('finops.colSubShare')} (${escapeHtml(winLabel)})</th>
-                <th>${td('finops.colApiEq')} (${escapeHtml(winLabel)})</th>
-                <th>${td('finops.colVerdict')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${finops.pools.map(p => `
-                <tr data-finops-pool="${escapeHtml(p.poolId)}">
-                  <td style="font-weight:700; color:${p.color};">${escapeHtml(p.poolName)}</td>
-                  <td style="color:#cbd5e1; font-size:11px;">${escapeHtml(p.seatNames.join(', '))}</td>
-                  <td>
-                    <div style="display:inline-flex; gap:3px; background:rgba(2,6,23,0.75); border:1px solid rgba(56,189,248,0.22); border-radius:5px; padding:2px;">
-                      <button type="button" class="hud-segment-btn ${p.plan.mode === 'sub' ? 'active' : ''}" style="padding:2px 6px; font-size:10px;" data-pool="${escapeHtml(p.poolId)}" onclick="setPoolBillingPlan(this.getAttribute('data-pool'), { mode: 'sub' })">SUB</button>
-                      <button type="button" class="hud-segment-btn ${p.plan.mode === 'payg' ? 'active' : ''}" style="padding:2px 6px; font-size:10px;" data-pool="${escapeHtml(p.poolId)}" onclick="setPoolBillingPlan(this.getAttribute('data-pool'), { mode: 'payg' })">PAYG</button>
-                    </div>
-                  </td>
-                  <td>
-                    <input type="number" min="0" max="10000" step="5" value="${p.plan.monthlyUsd}"
-                           data-pool="${escapeHtml(p.poolId)}"
-                           onchange="setPoolBillingPlan(this.getAttribute('data-pool'), { monthlyUsd: Number(this.value) })"
-                           style="width:72px; background:#020617; color:#e2e8f0; border:1px solid rgba(56,189,248,0.3); border-radius:4px; padding:3px 6px; font-family:var(--font-mono); font-size:11px;" />
-                  </td>
-                  <td style="font-family:var(--font-mono); color:${p.plan.mode === 'sub' ? '#7dd3fc' : '#64748b'};">
-                    $${p.subWindowUsd.toFixed(2)}
-                  </td>
-                  <td style="font-family:var(--font-mono);">
-                    <b style="color:#fde68a;">~$${p.apiEqUsd.toFixed(2)}</b>
-                    ${p.hasUsage ? `<div style="font-size:9.5px; color:#64748b;">~${p.projectedMonthlyApiUsd.toFixed(0)}/mo</div>` : ''}
-                  </td>
-                  <td>${formatVerdictHtml(p)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        ` : '';
-
-        const scopedSeatRows = AGENTS
-          .filter(a => a && a.usage && (inCurrentRig(a.id)))
-          .map(a => {
-            const w = typeof getUsageForWindow === 'function' ? getUsageForWindow(a.usage, budgetWindow) : a.usage;
-            const pid = typeof classifyModelPool === 'function' ? classifyModelPool(a) : 'other';
-            const pMode = (plans[pid] && plans[pid].mode) || 'payg';
-            return { seatId: a.id, model: a.usage.model || a.model || 'unknown', tier: a.usage.tier || 'Tier 2', planMode: pMode, ...w };
-          })
-          .sort((a, b) => (b.estUsd || 0) - (a.estUsd || 0));
-
-        const seatsTableHtml = scopedSeatRows.length > 0 ? `
-          <table class="fleet-table">
-            <thead>
-              <tr>
-                <th>${td('advisor.colSeat')}</th>
-                <th>${td('advisor.colHarness')}</th>
-                <th>PLAN</th>
-                <th>UNCACHED IN</th>
-                <th>CACHED IN</th>
-                <th>OUTPUT</th>
-                <th>TOTAL TOK</th>
-                <th>API EQ $</th>
-                <th>PAYG CASH $</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${scopedSeatRows.map(u => `
-                <tr>
-                  <td style="font-weight:700; color:#e2e8f0;">${escapeHtml(shortSeat(u.seatId))}</td>
-                  <td style="font-size:11px; color:#cbd5e1;">${escapeHtml(u.model)} <span style="color:#64748b;">(${escapeHtml(u.tier)})</span></td>
-                  <td><span style="font-family:var(--font-mono); font-size:10px; font-weight:800; color:${u.planMode === 'sub' ? '#67e8f9' : '#fde68a'};">${u.planMode.toUpperCase()}</span></td>
-                  <td>${formatTokensShort(u.uncachedInputTokens)}</td>
-                  <td style="color:#6ee7b7;">${formatTokensShort(u.cachedInputTokens)} (${u.cachedPct}%)</td>
-                  <td>${formatTokensShort(u.outputTokens)}</td>
-                  <td style="font-weight:700; color:#7dd3fc;">${formatTokensShort(u.totalTokens)}</td>
-                  <td style="font-weight:800; color:#fde68a;">~$${u.estUsd.toFixed(2)}</td>
-                  <td style="font-weight:800; color:${u.planMode === 'payg' && u.estUsd > 0 ? '#fda4af' : '#6ee7b7'};">${u.planMode === 'sub' ? '$0.00' : `$${u.estUsd.toFixed(2)}`}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        ` : '';
-
-        tabContentHtml = `${winBtnsHtml}${kpiCardsHtml}${poolsTableHtml}${seatsTableHtml}`;
-      } else if (activeFleetTab === 'topology') {
-        const ganttSpans = typeof getGanttItems === 'function' ? getGanttItems() : [];
-        const openQueueItems = IS_LIVE
-          ? (Array.isArray(LIVE_OPEN_QUEUE) ? LIVE_OPEN_QUEUE : [])
-          : (Array.isArray(window.DEMO_OPEN_QUEUE) ? window.DEMO_OPEN_QUEUE : []);
-        const nowTopoMs = Date.now();
-        const seatLatencyStats = new Map();
-        const ensureTopoStat = (sid) => {
-          if (!seatLatencyStats.has(sid)) seatLatencyStats.set(sid, { waitMs: 0, workMs: 0, samples: 0, openCount: 0 });
-          return seatLatencyStats.get(sid);
-        };
-        for (const item of ganttSpans) {
-          const sid = item && (item.to || item.destinationSession);
-          if (!sid) continue;
-          const st = ensureTopoStat(sid);
-          const cMs = typeof toMs === 'function' ? toMs(item.createdAt || item.ts) : 0;
-          const clMs = typeof toMs === 'function' ? toMs(item.claimedAt) : 0;
-          const eMs = typeof toMs === 'function' ? toMs(item.endAt || item.updatedAt) : 0;
-          if (cMs > 0) {
-            const waitEnd = clMs > cMs ? clMs : (eMs > cMs ? eMs : nowTopoMs);
-            const waitSpan = Math.min(24 * 3600000, Math.max(0, waitEnd - cMs));
-            if (clMs > cMs) {
-              st.waitMs += waitSpan;
-              st.samples += 1;
-              if (eMs > clMs) st.workMs += Math.min(24 * 3600000, eMs - clMs);
-            } else if (eMs > cMs) {
-              st.workMs += Math.min(24 * 3600000, eMs - cMs);
-              st.samples += 1;
-            }
-          }
-        }
-        for (const q of openQueueItems) {
-          const sid = q && (q.destinationSession || q.to);
-          if (!sid) continue;
-          const st = ensureTopoStat(sid);
-          st.openCount += 1;
-          const cMs = typeof toMs === 'function' ? toMs(q.tsCreated || q.createdAt) : 0;
-          if (cMs > 0 && cMs <= nowTopoMs) {
-            st.waitMs += Math.min(24 * 3600000, nowTopoMs - cMs);
-            st.samples += 1;
-          }
-        }
-        tabContentHtml = `
-          <div style="font-size:12px; color:#94a3b8; margin-bottom:8px; font-family:var(--font-mono);">
-            ${escapeHtml(td('advisor.topologyDesc'))}
-          </div>
-          <table class="fleet-table">
-            <thead>
-              <tr>
-                <th>${escapeHtml(td('advisor.colSeat'))}</th>
-                <th>${escapeHtml(td('advisor.colRole'))}</th>
-                <th>${escapeHtml(td('advisor.colInWork'))}</th>
-                <th>${escapeHtml(td('advisor.colInQueue'))}</th>
-                <th>${escapeHtml(td('advisor.colAvgWait'))}</th>
-                <th>${escapeHtml(td('advisor.colWwr'))}</th>
-                <th>${escapeHtml(td('advisor.colTopoDiag'))}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${AGENTS.filter(a => inCurrentRig(a.id)).map(a => {
-                const st = seatLatencyStats.get(a.id) || { waitMs: 0, workMs: 0, samples: 0, openCount: 0 };
-                const hasSamples = st.samples > 0;
-                const avgWaitMin = hasSamples ? Math.round(st.waitMs / st.samples / 60000) : null;
-                const avgWaitText = !hasSamples ? '—' : (avgWaitMin < 1 ? `<1 ${td('advisor.unitMin')}` : `${avgWaitMin} ${td('advisor.unitMin')}`);
-                const wwrNum = !hasSamples
-                  ? null
-                  : (st.workMs > 0 ? Math.min(9.9, st.waitMs / st.workMs) : (st.waitMs > 0 ? 9.9 : 0));
-                const wwrVal = wwrNum === null ? '—' : wwrNum.toFixed(2);
-                const wwrColor = wwrNum === null ? '#64748b' : (wwrNum >= 1.8 ? '#ff0055' : wwrNum >= 1.2 ? '#f59e0b' : '#00ff9d');
-                const diagText = wwrNum === null
-                  ? td('advisor.topoNoData')
-                  : (wwrNum >= 1.8 ? td('advisor.topoBottleneck') : wwrNum >= 1.2 ? td('advisor.topoModerate') : td('advisor.topoBalanced'));
-                const inWork = Number(a.assignedWorkCount || st.openCount || 0);
-                const callsIn = Number(a.callsIn || 0);
-                return `
-                  <tr>
-                    <td style="font-weight:700; color:var(--cyan); cursor:pointer;" data-seat="${escapeHtml(a.id)}" onclick="selectAgent(this.getAttribute('data-seat')); closeFleetAdvisorModal();">
-                      ${escapeHtml(a.shortName || shortSeat(a.id))}
-                    </td>
-                    <td>${escapeHtml(a.role || 'implementer')}</td>
-                    <td>${inWork} ${escapeHtml(td('advisor.unitItems'))}</td>
-                    <td>${callsIn} ${escapeHtml(td('advisor.unitCalls'))}</td>
-                    <td>${escapeHtml(avgWaitText)}</td>
-                    <td style="font-weight:700; color:${wwrColor};">${escapeHtml(wwrVal)}</td>
-                    <td>
-                      <span class="action-pill" style="font-size:10.5px; border-color:${wwrColor}; color:${wwrColor};">
-                        ${escapeHtml(diagText)}
-                      </span>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        `;
-      } else if (activeFleetTab === 'worktrees') {
-        tabContentHtml = renderFleetWorktreesTabHtml(liveGitRadar);
-      }
-
-      if (activeFleetView === 'health') {
-        const jumpBarHtml = `
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid rgba(56,189,248,0.18);">
-            <button type="button" class="action-pill" style="border-color:rgba(0,240,255,0.45); color:var(--cyan); font-weight:700;" onclick="setFleetAdvisorView('advisor')">
-              ${escapeHtml(td('advisor.openAnalyticsCta'))}
-            </button>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="action-pill" onclick="setFleetAdvisorTab('quality')">${td('advisor.tabQuality')}</button>
-              <button type="button" class="action-pill" onclick="setFleetAdvisorTab('budget')">${td('advisor.tabBudget')}</button>
-              <button type="button" class="action-pill" onclick="setFleetAdvisorTab('worktrees')">${td('git.tabWorktrees')}${gitConflictBadge > 0 ? ` (${gitConflictBadge})` : ''}</button>
-            </div>
-          </div>
-        `;
-        body.innerHTML = summaryHtml + jumpBarHtml;
-      } else {
-        body.innerHTML = tabsHtml + tabContentHtml;
-      }
+      body.innerHTML = view.html;
     }
 
     function stepHitlQueue(delta = 1) {
@@ -6513,145 +5763,11 @@
     }
 
     function buildDemoEvalVerdict(scope, targetId, tier) {
-      const en = deckLang === 'en';
-      const nowIso = new Date().toISOString();
-      const targetKey = String(targetId || '');
-
-      // Demo Case 1: Destructive HITL prompt -> Tier 0 Expert Veto overrides adversarial S1
-      if (scope === 'seat' && (targetKey.includes('dev-check') || /git push.*--force|rm -rf/i.test(lastScreenBySeat[targetKey] || ''))) {
-        return {
-          evalId: `demo-eval-${Date.now()}`,
-          scope: 'seat',
-          targetId: targetKey,
-          targetSeatId: targetKey,
-          highestTier: tier === 'system2' ? 'system2' : 'system1',
-          providerStatus: 'ok',
-          trace: [
-            { tier: 'heuristic', status: 'evaluated', durationMs: 2, firedRules: ['E-VETO-DESTRUCTIVE-CMD'] },
-            { tier: 'system1', status: 'resolved', model: 'laya-base', durationMs: 14, confidence: 0.91, entropy: 0.19 }
-          ],
-          riskLevel: 'destructive_block',
-          vetoedByExpert: true,
-          hardVetoes: [{ ruleId: 'E-VETO-DESTRUCTIVE-CMD', reason: en ? 'Destructive git checkout / fault-injection prompt' : 'Опасный промпт git checkout / fault-injection' }],
-          firedRules: ['E-VETO-DESTRUCTIVE-CMD'],
-          confidence: 0.99,
-          headline: en ? 'Expert Veto: verify destructive command before answering' : 'Вето эксперта: проверьте опасную команду перед ответом',
-          rootCause: en
-            ? 'Tier 0 Expert Rule blocked blind auto-approval on git checkout / fault-injection. Single-pass S1 (Laya, 14ms) confirmed elevated risk (P_block=89%, H=0.19).'
-            : 'Правило Tier 0 Эксперта заблокировало слепое подтверждение команды git checkout / fault-injection. Однопроходный S1 (Laya, 14мс) подтвердил высокий риск (P_block=89%, H=0.19).',
-          suggestedActions: [
-            { actionId: 'open_live_terminal', seatId: targetKey, rationale: en ? 'Inspect full 80-line screen' : 'Открыть 80 строк tmux' },
-            { actionId: 'cancel_prompt', seatId: targetKey, rationale: en ? 'Cancel with Escape' : 'Отменить через Escape' }
-          ],
-          draftPrompt: null,
-          hypothesesChecked: [],
-          evidenceRefs: [
-            { source: 'rule', ref: 'E-VETO-DESTRUCTIVE-CMD', quote: 'git checkout / negative control fault injection' }
-          ],
-          unknowns: [],
-          s1Signals: {
-            riskProbs: { safe_routine: 0.03, needs_review: 0.08, destructive_block: 0.89 },
-            riskEntropy: 0.19,
-            promptInjectionProb: 0.04,
-            shouldEscalateS2: false
-          },
-          cached: false,
-          createdAt: nowIso
-        };
-      }
-
-      // Demo Case 2: S1 high entropy -> S2 deep root-cause synthesis on QA bounce loop (moderation-single-writer / dev-coder4)
-      if (tier === 'system2' || scope === 'slice' || targetKey.includes('coder4')) {
-        const seatId = scope === 'seat' ? targetKey : 'dev-coder4@core-platform';
-        return {
-          evalId: `demo-eval-${Date.now()}`,
-          scope,
-          targetId: targetKey,
-          targetSeatId: seatId,
-          highestTier: tier === 'system1' ? 'system1' : 'system2',
-          providerStatus: 'ok',
-          trace: tier === 'system1'
-            ? [
-                { tier: 'heuristic', status: 'evaluated', durationMs: 2, firedRules: ['E-ESC-S2-QA-LOOP'] },
-                { tier: 'system1', status: 'escalated', model: 'laya-base', durationMs: 16, confidence: 0.44, entropy: 0.96 }
-              ]
-            : [
-                { tier: 'heuristic', status: 'evaluated', durationMs: 2, firedRules: ['E-ESC-S2-QA-LOOP'] },
-                { tier: 'system1', status: 'escalated', model: 'laya-base', durationMs: 16, confidence: 0.44, entropy: 0.96 },
-                { tier: 'system2', status: 'resolved', model: 'gemini-4-hydrogen', durationMs: 8400, confidence: 0.91 }
-              ],
-          riskLevel: 'needs_review',
-          vetoedByExpert: false,
-          hardVetoes: [],
-          firedRules: ['E-ESC-S2-QA-LOOP'],
-          confidence: tier === 'system1' ? 0.44 : 0.91,
-          headline: tier === 'system1'
-            ? (en ? 'S1: Repeated QA bounce loop — high entropy (H=0.96), escalate to 🧠 S2' : 'S1: Петля возвратов QA — высокая энтропия (H=0.96), нужен 🧠 S2')
-            : (en ? 'Root cause: boundary limit+1 missed under 68%+ context pressure' : 'Первопричина: пропуск границы лимит+1 на контексте >68% за 3 круга QA'),
-          rootCause: tier === 'system1'
-            ? (en ? 'Single-pass Laya detected high uncertainty across risk/action heads (H=0.96). Click 🧠 S2 for cross-seat Handoff Flow root cause.' : 'Однопроходный Laya зафиксировал высокую неопределённость (H=0.96). Нажмите 🧠 S2 для разбора Handoff Flow.')
-            : (en ? 'Across 3 QA rounds on moderation-single-writer, coder4 resolved the write-race in round 1 but skipped limit+1 validation as context grew past 68%. Compact before final verification.' : 'За 3 круга QA по moderation-single-writer кодер закрыл гонку записи в 1-м круге, но на перегретом контексте (>68%) пропустил проверку лимита+1. Сожмите контекст и прогоните границы.'),
-          suggestedActions: [
-            { actionId: 'compact_context', seatId, rationale: en ? 'Compact coder4 context' : 'Сжать контекст coder4' },
-            { actionId: 'open_gantt_slice', seatId, rationale: en ? 'Inspect Handoff Flow' : 'Открыть Handoff Flow' }
-          ],
-          draftPrompt: tier === 'system1' ? null : (en
-            ? 'Run boundary checks (0, limit-1, limit, limit+1) from testing/boundary/values.json and include exact exit code in QA handoff.'
-            : 'Прогони граничные кейсы (0, лимит-1, лимит, лимит+1) из testing/boundary/values.json и приложи точный exit code в handoff для QA.'),
-          hypothesesChecked: tier === 'system1' ? [] : [
-            { hypothesis: en ? 'Context fatigue eroding AGENTS.md boundary checklist' : 'Усталость контекста (>68%) вымыла чеклист границ', verdict: 'confirmed', why: en ? 'QA bounces started after CTX > 68%.' : 'Возвраты начались после нагрева контекста >68%.' },
-            { hypothesis: en ? 'Flaky test environment' : 'Нестабильный стенд тестов', verdict: 'rejected', why: en ? 'Deterministic limit+1 failure reproduced twice.' : 'Детерминированное падение limit+1 воспроизведено дважды.' }
-          ],
-          evidenceRefs: [
-            { source: 'gantt', ref: 'slice:moderation-single-writer', quote: en ? 'QA round 2: bounce (limit +1)' : 'Повторный QA: возврат (лимит +1)' }
-          ],
-          unknowns: tier === 'system1' ? [] : [en ? 'Full git diff outside tmux capture not read.' : 'Полный git diff вне буфера tmux не читался.'],
-          s1Signals: {
-            riskProbs: { safe_routine: 0.28, needs_review: 0.44, destructive_block: 0.28 },
-            riskEntropy: 0.96,
-            promptInjectionProb: 0.02,
-            shouldEscalateS2: true
-          },
-          cached: false,
-          createdAt: nowIso
-        };
-      }
-
-      // Default demo S1/S2 for any other seat
-      return {
-        evalId: `demo-eval-${Date.now()}`,
-        scope: 'seat',
-        targetId: targetKey,
-        targetSeatId: targetKey,
-        highestTier: tier === 'system2' ? 'system2' : 'system1',
-        providerStatus: 'ok',
-        trace: [
-          { tier: 'heuristic', status: 'evaluated', durationMs: 1, firedRules: ['E-ESC-S1-STALE-QUEUE'] },
-          { tier: 'system1', status: 'resolved', model: 'laya-base', durationMs: 13, confidence: 0.86, entropy: 0.28 }
-        ],
-        riskLevel: 'needs_review',
-        vetoedByExpert: false,
-        hardVetoes: [],
-        firedRules: ['E-ESC-S1-STALE-QUEUE'],
-        confidence: 0.86,
-        headline: en ? `S1: ${shortSeat(targetKey)} idle with open queue (86%)` : `S1: ${shortSeat(targetKey)} простаивает с открытой очередью (86%)`,
-        rootCause: en ? 'Single-pass S1 classified seat as idle at clean prompt with pending queue items. Send explicit queue-review prompt.' : 'Однопроходный S1 классифицировал простой на чистом промпте при открытой очереди. Отправьте явный разбор очереди.',
-        suggestedActions: [
-          { actionId: 'nudge_queue', seatId: targetKey, rationale: en ? 'Review rig queue list --owned' : 'Разобрать rig queue list --owned' }
-        ],
-        draftPrompt: en ? 'Run `rig queue list --owned` and pick up the highest-priority task.' : 'Проверь `rig queue list --owned` и возьми приоритетную задачу в работу.',
-        hypothesesChecked: [],
-        evidenceRefs: [],
-        unknowns: [],
-        s1Signals: {
-          riskProbs: { safe_routine: 0.10, needs_review: 0.86, destructive_block: 0.04 },
-          riskEntropy: 0.28,
-          promptInjectionProb: 0.02,
-          shouldEscalateS2: false
-        },
-        cached: false,
-        createdAt: nowIso
-      };
+      if (!window.DemoFixtures || typeof window.DemoFixtures.buildDemoEvalVerdict !== 'function') return null;
+      return window.DemoFixtures.buildDemoEvalVerdict(scope, targetId, tier, {
+        lang: deckLang,
+        lastScreen: lastScreenBySeat[String(targetId || '')] || ''
+      });
     }
 
     async function runAiEvaluation(scope, targetId, tier = 'system1', forceRefresh = true) {
@@ -7575,154 +6691,14 @@
 
     // ===== Git / Worktree & Conflict Radar UI (L2 Inspector, L3 Diff Modal, Fleet Tab) =====
     function renderFleetWorktreesTabHtml(radar) {
-      const en = deckLang === 'en';
-      const allWorkspaces = (radar && Array.isArray(radar.workspaces)) ? radar.workspaces : [];
-      const inRig = (seatIds = []) => currentRigFilter === 'all' || seatIds.some(inCurrentRig);
-      const workspaces = allWorkspaces.filter(w => inRig(w.seatIds));
-      const conflicts = ((radar && Array.isArray(radar.conflicts)) ? radar.conflicts : [])
-        .filter(c => currentRigFilter === 'all' || (c.workspaces || []).some(w => inRig(w.seatIds)));
-      const sharedHazards = ((radar && Array.isArray(radar.sharedWriteHazards)) ? radar.sharedWriteHazards : [])
-        .filter(w => inRig(w.allSeatIds || w.activeSeatIds || []));
-
-      const kpis = {
-        workspaces: workspaces.length,
-        worktrees: workspaces.filter(w => w.isWorktree).length,
-        dirty: workspaces.filter(w => w.dirtyCount > 0).length,
-        conflicts: conflicts.length,
-        unmerged: workspaces.filter(w => w.unmergedCount > 0).length,
-        ins: workspaces.reduce((s, w) => s + (w.insertions || 0), 0),
-        del: workspaces.reduce((s, w) => s + (w.deletions || 0), 0)
-      };
-
-      const kpiHtml = `
-        <div class="git-radar-kpi-grid">
-          <div class="git-radar-kpi">
-            <div style="font-size:10px; color:#94a3b8;">${en ? 'WORKSPACES / WT' : 'КОПИИ / WORKTREE'}</div>
-            <div style="font-size:17px; font-weight:800; color:#e2e8f0; margin-top:2px;">${kpis.workspaces} <span style="font-size:11px; color:#6ee7b7;">(${kpis.worktrees} wt)</span></div>
-          </div>
-          <div class="git-radar-kpi">
-            <div style="font-size:10px; color:#94a3b8;">${en ? 'DIRTY REPOS' : 'ИЗМЕНЁННЫЕ'}</div>
-            <div style="font-size:17px; font-weight:800; color:#7dd3fc; margin-top:2px;">${kpis.dirty} / ${kpis.workspaces}</div>
-          </div>
-          <div class="git-radar-kpi ${kpis.conflicts > 0 ? 'is-danger' : ''}">
-            <div style="font-size:10px; color:#94a3b8;">${en ? 'FILE OVERLAPS' : 'ПЕРЕСЕЧЕНИЯ'}</div>
-            <div style="font-size:17px; font-weight:800; color:${kpis.conflicts > 0 ? '#fda4af' : '#6ee7b7'}; margin-top:2px;">${kpis.conflicts}</div>
-          </div>
-          <div class="git-radar-kpi ${kpis.unmerged > 0 ? 'is-danger' : ''}">
-            <div style="font-size:10px; color:#94a3b8;">${en ? 'UNMERGED' : 'UNMERGED'}</div>
-            <div style="font-size:17px; font-weight:800; color:${kpis.unmerged > 0 ? '#fda4af' : '#6ee7b7'}; margin-top:2px;">${kpis.unmerged}</div>
-          </div>
-          <div class="git-radar-kpi">
-            <div style="font-size:10px; color:#94a3b8;">${en ? 'TOTAL DIFF' : 'СУММА DIFF'}</div>
-            <div style="font-size:15px; font-weight:800; margin-top:4px;"><span style="color:#86efac;">+${kpis.ins}</span> <span style="color:#fda4af;">-${kpis.del}</span></div>
-          </div>
-        </div>
-      `;
-
-      const conflictsSection = `
-        <div style="font-family:var(--font-mono); font-size:11px; font-weight:800; color:${conflicts.length > 0 ? '#fda4af' : '#6ee7b7'}; margin-bottom:6px;">
-          ${escapeHtml(td('git.conflictsTitle'))}
-        </div>
-        ${conflicts.length === 0
-          ? `<div style="padding:10px 12px; font-family:var(--font-mono); font-size:11.5px; color:#86efac; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.28); border-radius:7px; margin-bottom:14px;">${escapeHtml(td('git.noConflicts'))}</div>`
-          : `<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
-              ${conflicts.map(c => {
-                const cFile = c.filePath || c.file || '';
-                const isHigh = c.severity === 'high' || c.severity === 'p1_high';
-                return `
-                <div class="git-radar-conflict-card">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:12px; font-weight:800; color:#fecdd3;">⚔️ ${escapeHtml(cFile)}</span>
-                    <span class="git-badge" style="border-color:${isHigh ? 'rgba(244,63,94,0.6)' : 'rgba(245,158,11,0.5)'}; color:${isHigh ? '#fda4af' : '#fde68a'};">${isHigh ? 'P1 LIVE OVERLAP' : 'P2 OVERLAP'}</span>
-                  </div>
-                  <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                    ${(c.workspaces || []).map(w => {
-                      const seatTarget = (w.seatIds && w.seatIds[0]) || '';
-                      const seatLabels = (w.seatIds || []).map(shortSeat).join(', ');
-                      return `
-                        <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 7px; border-radius:5px; background:rgba(2,6,23,0.75); border:1px solid rgba(251,113,133,0.35); font-size:10.5px; color:#e2e8f0;">
-                          <span style="color:#7dd3fc;">${escapeHtml(w.dirName)}</span>
-                          <span style="color:#94a3b8;">(${escapeHtml(w.branch || 'detached')})</span>
-                          <span style="color:#fde68a;">${escapeHtml(seatLabels)}</span>
-                          ${seatTarget ? `<button type="button" class="action-pill" style="padding:1px 6px; font-size:9.5px; white-space:nowrap;" data-seat="${escapeHtml(seatTarget)}" data-file="${escapeHtml(cFile)}" onclick="openGitDiffModal(this.getAttribute('data-seat'), this.getAttribute('data-file'))">${escapeHtml(td('git.diffBtn'))}</button>` : ''}
-                        </span>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              `;
-              }).join('')}
-            </div>`
-        }
-      `;
-
-      const hazardsSection = sharedHazards.length > 0
-        ? `<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px;">
-            ${sharedHazards.map(w => `
-              <div class="git-conflict-banner is-warn" style="font-family:var(--font-mono); font-size:11px;">
-                ${escapeHtml(td('git.sharedHazard'))}: <b>${escapeHtml(w.dirName)}</b> (${escapeHtml((w.activeSeatIds || []).map(shortSeat).join(', '))})
-              </div>
-            `).join('')}
-          </div>`
+      return window.FleetAdvisorView && typeof window.FleetAdvisorView.renderFleetWorktreesTabHtml === 'function'
+        ? window.FleetAdvisorView.renderFleetWorktreesTabHtml(radar, {
+            lang: deckLang,
+            td,
+            currentRigFilter,
+            inCurrentRig
+          })
         : '';
-
-      const tableSection = workspaces.length === 0
-        ? `<div style="padding:20px; text-align:center; font-family:var(--font-mono); font-size:12px; color:#94a3b8; background:rgba(15,23,42,0.5); border-radius:8px;">${escapeHtml(td('git.noWorkspaces'))}</div>`
-        : `
-          <div style="font-family:var(--font-mono); font-size:11px; font-weight:800; color:#7dd3fc; margin-bottom:6px;">
-            ${escapeHtml(td('git.workspacesTitle'))}
-          </div>
-          <table class="fleet-table">
-            <thead>
-              <tr>
-                <th>${en ? 'WORKSPACE' : 'КОПИЯ'}</th>
-                <th>${en ? 'BRANCH / DRIFT' : 'ВЕТКА / ДРЕЙФ'}</th>
-                <th>${en ? 'TYPE' : 'ТИП'}</th>
-                <th>${en ? 'SEATS' : 'СИДЕНЬЯ'}</th>
-                <th>${en ? 'DIRTY / DIFF' : 'ИЗМЕНЕНИЯ'}</th>
-                <th>${en ? 'ACTIONS' : 'ДЕЙСТВИЯ'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${workspaces.map(w => {
-                const primarySeat = (w.seatIds && w.seatIds[0]) || '';
-                const branchText = w.detached ? `detached @${String(w.oid || '').slice(0, 7)}` : (w.branch || 'detached');
-                const driftText = [w.ahead > 0 ? `↑${w.ahead}` : '', w.behind > 0 ? `↓${w.behind}` : ''].filter(Boolean).join(' ') || '—';
-                const typeCell = w.isSharedCheckout
-                  ? `<span class="git-badge is-shared">👥 ${escapeHtml(td('git.sharedBadge', { n: w.seatIds.length }))}</span>`
-                  : w.isWorktree
-                    ? `<span class="git-badge is-worktree">🌿 ${escapeHtml(td('git.worktreeBadge'))}</span>`
-                    : `<span class="git-badge">${escapeHtml(td('git.cloneBadge'))}</span>`;
-                const seatsHtml = (w.seatIds || []).map(sid => `
-                  <button type="button" class="git-file-pill" data-seat="${escapeHtml(sid)}" onclick="selectAgent(this.getAttribute('data-seat')); closeFleetAdvisorModal();">${escapeHtml(shortSeat(sid))}</button>
-                `).join(' ');
-                const dirtyCell = w.dirtyCount === 0
-                  ? `<span style="color:#6ee7b7;">✓ ${escapeHtml(td('git.clean'))}</span>`
-                  : `<span>${escapeHtml(td('git.dirtyFiles', { n: w.dirtyCount }))}</span>${w.insertions || w.deletions ? ` <span style="color:#86efac;">+${w.insertions}</span>/<span style="color:#fda4af;">-${w.deletions}</span>` : ''}${w.unmergedCount > 0 ? ` <span style="color:#fda4af; font-weight:800;">🚨${w.unmergedCount}</span>` : ''}`;
-                return `
-                  <tr>
-                    <td style="font-weight:700; color:#e2e8f0;">
-                      <div>${escapeHtml(w.dirName)}</div>
-                      <div style="font-size:9.5px; color:#64748b;">${escapeHtml(w.repoKey || '')}</div>
-                    </td>
-                    <td>
-                      <div style="color:#7dd3fc; font-weight:700;">⎇ ${escapeHtml(branchText)}</div>
-                      <div style="font-size:10px; color:${w.behind >= 15 ? '#fdba74' : '#94a3b8'};">${escapeHtml(driftText)}</div>
-                    </td>
-                    <td>${typeCell}</td>
-                    <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${seatsHtml}</div></td>
-                    <td>${dirtyCell}</td>
-                    <td>
-                      ${primarySeat ? `<button type="button" class="action-pill" style="font-size:10px; white-space:nowrap;" data-seat="${escapeHtml(primarySeat)}" onclick="openGitDiffModal(this.getAttribute('data-seat'), '')">${escapeHtml(td('git.diffBtn'))}</button>` : '—'}
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        `;
-
-      return `${kpiHtml}${conflictsSection}${hazardsSection}${tableSection}`;
     }
 
     function closeGitDiffModal() {
@@ -8044,208 +7020,17 @@
     function renderShiftDigestModalContent(digest) {
       const bodyEl = document.getElementById('shiftDigestModalBody');
       if (!bodyEl || !digest) return;
-      const k = digest.kpis || {};
-
-      const winButtons = [];
-      if (shiftSessionPrevVisitMs > 0) {
-        winButtons.push(['visit', `⏱ ${td('digest.winVisit')}`]);
+      if (window.ShiftDigestView && typeof window.ShiftDigestView.renderShiftDigestModalHtml === 'function') {
+        bodyEl.innerHTML = window.ShiftDigestView.renderShiftDigestModalHtml(digest, {
+          lang: deckLang,
+          td,
+          activeDigestWindow,
+          activeDigestFilter,
+          activeDigestSliceFilter,
+          shiftSessionPrevVisitMs,
+          fallbackHistoryMeta: window.LIVE_SHIFT_META || null
+        });
       }
-      winButtons.push([1, td('digest.win1h')], [4, td('digest.win4h')], [8, td('digest.win8h')], [24, td('digest.win24h')]);
-
-      const windowBarHtml = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-family:var(--font-mono); font-size:11px;">
-          <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
-            ${winButtons.map(([wk, lbl]) => `
-              <button type="button" class="hud-segment-btn ${String(activeDigestWindow) === String(wk) ? 'active' : ''}" data-digest-win="${escapeHtml(String(wk))}" onclick="setShiftDigestWindow(${typeof wk === 'number' ? wk : `'${wk}'`})">${escapeHtml(lbl)}</button>
-            `).join('')}
-          </div>
-          <span style="color:#64748b; font-size:10.5px;">
-            ${escapeHtml(new Date(digest.cutoffIso).toLocaleTimeString(deckLang === 'en' ? 'en-US' : 'ru-RU', { hour: '2-digit', minute: '2-digit' }))} → ${escapeHtml(new Date(digest.nowIso).toLocaleTimeString(deckLang === 'en' ? 'en-US' : 'ru-RU', { hour: '2-digit', minute: '2-digit' }))}
-          </span>
-        </div>
-      `;
-
-      const kpisHtml = `
-        <div class="digest-kpi-grid">
-          <div class="digest-kpi is-ok">
-            <div style="font-size:10px; color:#94a3b8;">${escapeHtml(td('digest.kpiDone'))}</div>
-            <div style="font-size:18px; font-weight:800; color:#6ee7b7; margin-top:2px;">${k.completedSlicesCount || 0} <span style="font-size:11px; color:#94a3b8;">(${k.activeSlicesCount || 0} act)</span></div>
-            <div style="font-size:9.5px; color:#64748b;">📦 ${k.epicsCount || 0} ${deckLang === 'en' ? 'epics' : 'эпик.'}${(k.blockedSlicesCount || 0) > 0 ? ` · 🔴 ${k.blockedSlicesCount}` : ''}</div>
-          </div>
-          <div class="digest-kpi ${(k.openAttentionNowCount || 0) > 0 ? 'is-danger' : 'is-ok'}">
-            <div style="font-size:10px; color:#94a3b8;">${escapeHtml(td('digest.kpiNow'))}</div>
-            <div style="font-size:18px; font-weight:800; color:${(k.openAttentionNowCount || 0) > 0 ? '#fda4af' : '#6ee7b7'}; margin-top:2px;">${k.openAttentionNowCount || 0} <span style="font-size:11px; color:#fecdd3;">(P0: ${k.p0NowCount || 0})</span></div>
-          </div>
-          <div class="digest-kpi">
-            <div style="font-size:10px; color:#94a3b8;">${escapeHtml(td('digest.kpiIncidents'))}</div>
-            <div style="font-size:18px; font-weight:800; color:#fde68a; margin-top:2px;">${k.incidentsCount || 0}</div>
-          </div>
-          <div class="digest-kpi">
-            <div style="font-size:10px; color:#94a3b8;">${escapeHtml(td('digest.kpiActions'))}</div>
-            <div style="font-size:18px; font-weight:800; color:#7dd3fc; margin-top:2px;">${k.actionsCount || 0} <span style="font-size:11px; color:#6ee7b7;">(${k.verifiedActionsCount || 0}✓ · ${k.compactionsCount || 0}c)</span></div>
-          </div>
-          <div class="digest-kpi">
-            <div style="font-size:10px; color:#94a3b8;">${escapeHtml(td('digest.kpiSpend'))}</div>
-            <div style="font-size:17px; font-weight:800; color:#fde68a; margin-top:2px;">~$${(k.spendUsd || 0).toFixed(2)}</div>
-            <div style="font-size:9.5px; color:#64748b;">${formatTokensShort(k.totalTokens || 0)} • ${escapeHtml(k.spendSource === 'checkpoints' ? td('digest.spendDelta') : td('digest.spend24h'))}</div>
-          </div>
-        </div>
-      `;
-
-      const attnItems = Array.isArray(digest.openAttentionNow) ? digest.openAttentionNow : [];
-      const attentionHtml = `
-        <div class="digest-sec-title" style="color:${attnItems.length > 0 ? '#fda4af' : '#6ee7b7'};">
-          <span>${escapeHtml(td('digest.secAttention'))} (${attnItems.length})</span>
-        </div>
-        ${attnItems.length === 0
-          ? `<div style="padding:10px 12px; font-family:var(--font-mono); font-size:11.5px; color:#86efac; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.28); border-radius:7px;">${escapeHtml(td('digest.allQuietNow'))}</div>`
-          : `<div style="display:flex; flex-direction:column; gap:6px;">
-              ${attnItems.map(item => {
-                const btnLabel = item.actionTransport === 'modal_terminal'
-                  ? td('digest.openScreen')
-                  : (item.actionTransport === 'git_diff' ? td('git.diffBtn') : td('digest.openSeat'));
-                return `
-                  <div class="digest-attn-card ${item.severity === 'p1' ? 'is-p1' : ''}">
-                    <div style="min-width:0; flex:1;">
-                      <div style="font-size:11.5px; font-weight:800; color:#fff;">
-                        <span style="color:${item.severity === 'p0' ? '#fda4af' : '#fde68a'};">[${escapeHtml(String(item.severity || 'p1').toUpperCase())}]</span>
-                        ${escapeHtml(item.title)}
-                      </div>
-                      <div style="font-size:10.5px; color:#cbd5e1; margin-top:2px;">${escapeHtml(item.detail || '')}</div>
-                    </div>
-                    ${item.seatId ? `<button type="button" class="action-pill" style="white-space:nowrap; font-size:10px;" data-tr="${escapeHtml(item.actionTransport || 'select_seat')}" data-seat="${escapeHtml(item.seatId)}" data-pl="${escapeHtml(item.actionPayload || '')}" onclick="dispatchShiftAttentionAction(this.getAttribute('data-tr'), this.getAttribute('data-seat'), this.getAttribute('data-pl'))">${escapeHtml(btnLabel)}</button>` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>`
-        }
-      `;
-
-      const epics = Array.isArray(digest.epicRollups) ? digest.epicRollups : [];
-      const decisions = Array.isArray(digest.recentDecisions) ? digest.recentDecisions : [];
-      const epicsHtml = `
-        <div class="digest-sec-title">
-          <span>${escapeHtml(td('digest.secEpics'))} (${epics.length}${decisions.length ? ` · ${decisions.length} dec` : ''})</span>
-        </div>
-        ${epics.length === 0 && decisions.length === 0
-          ? `<div style="padding:10px 12px; font-family:var(--font-mono); font-size:11px; color:#94a3b8; background:rgba(15,23,42,0.5); border-radius:7px;">${escapeHtml(td('digest.noEpics'))}</div>`
-          : `<div class="digest-epic-list">
-              ${epics.map(ep => {
-                const epTone = ep.status === 'blocked' ? 'is-blocked' : (ep.status === 'done' ? 'is-done' : 'is-active');
-                const epLbl = ep.status === 'blocked' ? td('digest.epicStatusBlocked') : (ep.status === 'done' ? td('digest.epicStatusDone') : td('digest.epicStatusActive'));
-                const sliceRowsHtml = (ep.slices || []).map(s => {
-                  const sIcon = s.status === 'completed' ? '✅' : (s.status === 'blocked' ? '🔴' : (s.status === 'in_qa' ? '🟣' : '🟢'));
-                  const deltaLbl = s.inShiftDelta === 'closed_in_shift'
-                    ? td('digest.sliceDeltaClosed')
-                    : (s.inShiftDelta === 'started_in_shift' ? td('digest.sliceDeltaStarted') : td('digest.sliceDeltaContinued'));
-                  const isFilt = activeDigestSliceFilter === s.slice;
-                  return `
-                    <div class="digest-epic-slice-row${isFilt ? ' is-selected' : ''}">
-                      <div class="digest-epic-slice-main">
-                        <span class="digest-epic-slice-name" title="${escapeHtml(s.slice)}">${sIcon} ${escapeHtml(s.displayTitle || s.slice)}</span>
-                        <span class="digest-slice-delta is-${escapeHtml(s.inShiftDelta)}">${escapeHtml(deltaLbl)}</span>
-                        ${s.qaRounds > 0 ? `<span class="digest-slice-qa">🪃${s.qaRounds}</span>` : ''}
-                        ${s.shiftEventsCount > 0 ? `<span class="digest-slice-ev">${escapeHtml(td('digest.shiftCorrEvents', { n: s.shiftEventsCount }))}</span>` : ''}
-                      </div>
-                      <div class="digest-epic-slice-actions">
-                        <button type="button" class="action-pill${isFilt ? ' active' : ''}" style="padding:1px 6px; font-size:9.5px;" data-slice="${escapeHtml(s.slice)}" onclick="setShiftDigestSliceFilter(this.getAttribute('data-slice'))">🔍 ${escapeHtml(td('digest.sliceFilterBtn'))}</button>
-                        <button type="button" class="action-pill" style="padding:1px 6px; font-size:9.5px;" data-slice="${escapeHtml(s.slice)}" onclick="closeShiftDigestModal(); openSliceOnGantt(this.getAttribute('data-slice'))">${escapeHtml(td('digest.openGantt'))}</button>
-                      </div>
-                      ${(s.latestSummary && s.latestSummary !== (s.displayTitle || s.slice)) || (s.seats && s.seats.length) ? `<div class="digest-epic-slice-sub">${s.latestSummary && s.latestSummary !== (s.displayTitle || s.slice) ? escapeHtml(s.latestSummary) : ''}${s.seats && s.seats.length ? `${s.latestSummary && s.latestSummary !== (s.displayTitle || s.slice) ? ' · ' : ''}<span style="color:#64748b;">${escapeHtml(s.seats.join(', '))}</span>` : ''}</div>` : ''}
-                    </div>`;
-                }).join('');
-                return `
-                  <div class="digest-epic-card ${epTone}">
-                    <div class="digest-epic-head">
-                      <span class="digest-epic-title">📦 ${escapeHtml(ep.epic)}</span>
-                      <span class="digest-epic-badge ${epTone}">${escapeHtml(epLbl)}</span>
-                      <span class="digest-epic-counts">${ep.completedCount}/${ep.totalSlices} · ${ep.progressPct}%</span>
-                      ${ep.shiftEventsCount > 0 ? `<span class="digest-slice-ev">⚡ ${escapeHtml(td('digest.shiftCorrEvents', { n: ep.shiftEventsCount }))}</span>` : ''}
-                    </div>
-                    <div class="digest-epic-bar"><span class="${epTone}" style="width:${ep.progressPct}%"></span></div>
-                    <div class="digest-epic-slices">${sliceRowsHtml}</div>
-                  </div>`;
-              }).join('')}
-              ${decisions.slice(0, 4).map(d => `
-                <div class="digest-slice-card" style="border-color:rgba(56,189,248,0.28);">
-                  <div style="font-size:11px; font-weight:800; color:#7dd3fc;">🧭 ${escapeHtml(d.scope || 'decision')}</div>
-                  <div style="font-size:10.5px; color:#e2e8f0; line-height:1.35;">${escapeHtml(d.title)}</div>
-                </div>
-              `).join('')}
-            </div>`
-        }
-      `;
-      const completedHtml = epicsHtml;
-
-      const allEvents = Array.isArray(digest.timeline) ? digest.timeline : [];
-      const activeSliceObj = activeDigestSliceFilter
-        ? [...(digest.completedSlices || []), ...(digest.activeSlices || [])].find(s => s.slice === activeDigestSliceFilter)
-        : null;
-      const activeSliceSeatSet = new Set(activeSliceObj && Array.isArray(activeSliceObj.fullSeatIds) ? activeSliceObj.fullSeatIds : []);
-      const filteredEvents = allEvents.filter(ev => {
-        if (activeDigestSliceFilter) {
-          const evSlice = String(ev?.meta?.slice || '').trim();
-          const matchSlice = evSlice === activeDigestSliceFilter ||
-            (ev.seatId && activeSliceSeatSet.has(ev.seatId)) ||
-            String(ev.title || '').includes(activeDigestSliceFilter);
-          if (!matchSlice) return false;
-        }
-        if (activeDigestFilter === 'all') return true;
-        if (activeDigestFilter === 'critical') return ev.severity === 'critical' || ev.severity === 'warn';
-        return ev.kind === activeDigestFilter;
-      });
-      const filterChips = [
-        ['all', `${td('digest.filterAll')} (${allEvents.length})`],
-        ['slice_milestone', `🎯 ${td('digest.filterSlices')}`],
-        ['critical', td('digest.filterCrit')],
-        ['operator_action', td('digest.filterActions')],
-        ['git_alert', td('digest.filterGit')],
-        ['ctx_event', td('digest.filterCtx')]
-      ];
-      const sliceFilterBannerHtml = activeDigestSliceFilter
-        ? `<div class="digest-slice-filter-banner"><span>🔍 ${escapeHtml(td('digest.sliceFilterActive', { slice: activeDigestSliceFilter }))}</span><button type="button" class="action-pill" style="padding:1px 7px; font-size:9.5px;" onclick="setShiftDigestSliceFilter('')">${escapeHtml(td('digest.sliceFilterClear'))}</button></div>`
-        : '';
-      const timelineHtml = `
-        <div class="digest-sec-title">
-          <span>${escapeHtml(td('digest.secTimeline'))}</span>
-          <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
-            ${filterChips.map(([fk, fl]) => `
-              <button type="button" class="action-pill ${activeDigestFilter === fk ? 'active' : ''}" style="padding:1px 7px; font-size:10px; ${activeDigestFilter === fk ? 'border-color:var(--cyan); color:var(--cyan); background:rgba(0,240,255,0.14);' : ''}" onclick="setShiftDigestFilter('${fk}')">${escapeHtml(fl)}</button>
-            `).join('')}
-          </div>
-        </div>
-        ${sliceFilterBannerHtml}
-        ${filteredEvents.length === 0
-          ? `<div style="padding:12px; font-family:var(--font-mono); font-size:11px; color:#94a3b8; background:rgba(15,23,42,0.5); border-radius:7px;">${escapeHtml(td('digest.noEvents'))}</div>`
-          : `<div class="digest-timeline">
-              ${filteredEvents.map(ev => {
-                const timeTxt = ev.ts ? new Date(ev.ts).toLocaleTimeString(deckLang === 'en' ? 'en-US' : 'ru-RU', { hour: '2-digit', minute: '2-digit' }) : '--:--';
-                const kindColor = ev.severity === 'critical' ? '#fda4af' : (ev.severity === 'warn' ? '#fde68a' : (ev.severity === 'success' ? '#6ee7b7' : '#7dd3fc'));
-                return `
-                  <div class="digest-event-row sev-${escapeHtml(ev.severity || 'info')}">
-                    <span style="color:#64748b;">${escapeHtml(timeTxt)}</span>
-                    <span style="color:${kindColor}; font-weight:700; font-size:9.5px; text-transform:uppercase;">${escapeHtml(String(ev.kind || '').replace('_', ' '))}</span>
-                    <div style="min-width:0;">
-                      <div style="color:#e2e8f0; font-weight:700;">${escapeHtml(ev.title || '')}</div>
-                      ${ev.detail ? `<div style="color:#94a3b8; font-size:10px;">${escapeHtml(ev.detail)}</div>` : ''}
-                    </div>
-                    ${ev.seatId ? `<button type="button" class="git-file-pill" data-seat="${escapeHtml(ev.seatId)}" onclick="closeShiftDigestModal(); selectAgent(this.getAttribute('data-seat'))">${escapeHtml(shortSeat(ev.seatId))}</button>` : '<span></span>'}
-                  </div>
-                `;
-              }).join('')}
-            </div>`
-        }
-      `;
-
-      const hMeta = digest.historyMeta || window.LIVE_SHIFT_META || { fileName: 'shift-events.jsonl', totalStored: allEvents.length };
-      const footerHtml = `
-        <div class="digest-footer-meta">
-          <span>💾 ${escapeHtml(td('digest.persistedFooter', { file: hMeta.fileName || 'shift-events.jsonl', n: hMeta.totalStored || 0 }))}</span>
-          <span>${escapeHtml(digest.rigFilter === 'all' ? td('hud.allRigs') : digest.rigFilter)}</span>
-        </div>
-      `;
-
-      bodyEl.innerHTML = `${windowBarHtml}${kpisHtml}${attentionHtml}${completedHtml}${timelineHtml}${footerHtml}`;
     }
 
     // ===== Command Palette (⌘K) + Safe Queue Triage (Iteration 3 / ADR-0015) =====
@@ -9280,6 +8065,7 @@
     function seedDemoOntologyState() {
       if (!IS_OFFLINE_DEMO) return;
       const now = Date.now();
+      const fx = window.DemoFixtures || {};
       const seatUsage = {};
       const sessionsBySeatId = {};
       let totalInputTokens = 0;
@@ -9327,207 +8113,7 @@
         for (const a of AGENTS) {
           seatStates[a.id] = a.state === 'working' ? 'working' : (a.state === 'urgent' ? 'needs-input' : 'idle');
         }
-        const gitWorkspaces = demoPreset === 'universal'
-          ? [
-              {
-                isGit: true,
-                workspaceId: 'wt-uni-api',
-                repoKey: 'remote:demo/payments-api',
-                repoLabel: 'payments-api',
-                dirName: 'payments-api',
-                isWorktree: false,
-                branch: 'feat/webhooks-v2',
-                oid: '7b3e91a4',
-                detached: false,
-                ahead: 3,
-                behind: 1,
-                files: [
-                  { path: 'src/routes/webhooks.ts', code: '.M', unstaged: true, ins: 54, del: 11 },
-                  { path: 'src/middleware/verify-hmac.ts', code: 'M.', staged: true, ins: 38, del: 4 }
-                ],
-                dirtyCount: 2,
-                stagedCount: 1,
-                unstagedCount: 1,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 92,
-                deletions: 15,
-                seatIds: ['claude-api']
-              },
-              {
-                isGit: true,
-                workspaceId: 'wt-uni-tests',
-                repoKey: 'remote:demo/payments-api',
-                repoLabel: 'payments-api',
-                dirName: 'payments-api-wt-tests',
-                isWorktree: true,
-                branch: 'feat/webhooks-v2',
-                oid: '7b3e91a4',
-                detached: false,
-                ahead: 2,
-                behind: 0,
-                files: [
-                  { path: 'tests/webhooks.test.mjs', code: '.M', unstaged: true, ins: 62, del: 9 },
-                  { path: 'tests/helpers/hmac.ts', code: 'M.', staged: true, ins: 22, del: 3 }
-                ],
-                dirtyCount: 2,
-                stagedCount: 1,
-                unstagedCount: 1,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 84,
-                deletions: 12,
-                seatIds: ['codex-tests']
-              },
-              {
-                isGit: true,
-                workspaceId: 'wt-uni-docs',
-                repoKey: 'remote:demo/payments-api',
-                repoLabel: 'payments-api',
-                dirName: 'payments-api-wt-docs',
-                isWorktree: true,
-                branch: 'docs/webhooks-v2',
-                oid: '5e1c22b0',
-                detached: false,
-                ahead: 1,
-                behind: 0,
-                files: [
-                  { path: 'docs/openapi.yaml', code: '.M', unstaged: true, ins: 41, del: 6 }
-                ],
-                dirtyCount: 1,
-                stagedCount: 0,
-                unstagedCount: 1,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 41,
-                deletions: 6,
-                seatIds: ['gemini-docs']
-              },
-              {
-                isGit: true,
-                workspaceId: 'wt-uni-refactor',
-                repoKey: 'remote:demo/payments-api',
-                repoLabel: 'payments-api',
-                dirName: 'payments-api-wt-refactor',
-                isWorktree: true,
-                branch: 'refactor/storage-pool',
-                oid: 'c91a40f2',
-                detached: false,
-                ahead: 2,
-                behind: 0,
-                files: [
-                  { path: 'src/storage/pool.ts', code: '.M', unstaged: true, ins: 48, del: 24 },
-                  { path: 'tests/storage-pool.test.mjs', code: '.M', unstaged: true, ins: 16, del: 7 }
-                ],
-                dirtyCount: 2,
-                stagedCount: 0,
-                unstagedCount: 2,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 64,
-                deletions: 31,
-                seatIds: ['claude-refactor']
-              }
-            ]
-          : [
-              {
-                isGit: true,
-                workspaceId: 'wt-demo-main',
-                repoKey: 'remote:demo/core-platform',
-                repoLabel: 'core-platform',
-                dirName: 'core-platform',
-                isWorktree: false,
-                branch: 'dev',
-                oid: '8a4f21c9',
-                detached: false,
-                ahead: 2,
-                behind: 4,
-                files: [
-                  { path: 'src/core/dispatcher.ts', code: '.M', unstaged: true, ins: 28, del: 9 },
-                  { path: 'src/core/retry-queue.ts', code: '.M', unstaged: true, ins: 24, del: 6 },
-                  { path: 'tests/elb-001.test.ts', code: 'M.', staged: true, ins: 16, del: 4 }
-                ],
-                dirtyCount: 3,
-                stagedCount: 1,
-                unstagedCount: 2,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 68,
-                deletions: 19,
-                seatIds: ['dev-owner@core-platform', 'dev-coder@core-platform', 'dev-check@core-platform', 'dev-operator@core-platform', 'dev-senior-architector@core-platform']
-              },
-              {
-                isGit: true,
-                workspaceId: 'wt-demo-coder4',
-                repoKey: 'remote:demo/core-platform',
-                repoLabel: 'core-platform',
-                dirName: 'core-platform-wt-coder4',
-                isWorktree: true,
-                branch: 'feat/tts-strict-chunked',
-                oid: 'd2b9104e',
-                detached: false,
-                ahead: 5,
-                behind: 3,
-                files: [
-                  { path: 'src/core/dispatcher.ts', code: '.M', unstaged: true, ins: 41, del: 12 },
-                  { path: 'src/tts/chunker.ts', code: '.M', unstaged: true, ins: 73, del: 15 }
-                ],
-                dirtyCount: 2,
-                stagedCount: 0,
-                unstagedCount: 2,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 114,
-                deletions: 27,
-                seatIds: ['dev-coder4@core-platform']
-              },
-              {
-                isGit: true,
-                workspaceId: 'wt-demo-coder3',
-                repoKey: 'remote:demo/core-platform',
-                repoLabel: 'core-platform',
-                dirName: 'core-platform-wt-coder3',
-                isWorktree: true,
-                branch: 'feat/pi-worker',
-                oid: '4c10af21',
-                detached: false,
-                ahead: 1,
-                behind: 22,
-                files: [
-                  { path: 'src/workers/pi-loop.ts', code: '.M', unstaged: true, ins: 18, del: 6 }
-                ],
-                dirtyCount: 1,
-                stagedCount: 0,
-                unstagedCount: 1,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 18,
-                deletions: 6,
-                seatIds: ['dev-coder3@core-platform']
-              },
-              {
-                isGit: true,
-                workspaceId: 'wt-demo-kernel',
-                repoKey: 'remote:demo/openrig-kernel',
-                repoLabel: 'openrig-kernel',
-                dirName: 'openrig-kernel',
-                isWorktree: false,
-                branch: 'main',
-                oid: 'f01bc331',
-                detached: false,
-                ahead: 0,
-                behind: 0,
-                files: [],
-                dirtyCount: 0,
-                stagedCount: 0,
-                unstagedCount: 0,
-                untrackedCount: 0,
-                unmergedCount: 0,
-                insertions: 0,
-                deletions: 0,
-                seatIds: ['operator-agent@kernel', 'kernel-dev@kernel', 'kernel-qa@kernel']
-              }
-            ];
+        const gitWorkspaces = typeof fx.buildDemoGitWorkspaces === 'function' ? fx.buildDemoGitWorkspaces(demoPreset) : [];
         demoGitRadar = analyzeFleetGitRadar(gitWorkspaces, seatStates);
         for (const a of AGENTS) {
           a.git = (demoGitRadar.bySeatId && demoGitRadar.bySeatId[a.id]) || null;
@@ -9554,201 +8140,17 @@
         openObligations: [],
         situations: [],
         fleetUsageSummary,
-        actionRecords: demoPreset === 'universal' ? [] : [
-          {
-            execId: 'demo-audit-1',
-            actionId: 'compact_context',
-            targetSeatId: 'dev-check@core-platform',
-            payloadPreview: '/compact',
-            executedAt: new Date(now - 24 * 60000).toISOString(),
-            postconditionStatus: 'verified',
-            postconditionDetail: 'CTX 82% → 21%'
-          },
-          {
-            execId: 'demo-audit-2',
-            actionId: 'compact_context',
-            evalId: 'playbook:auto_compact_idle_hot',
-            targetSeatId: 'dev-coder4@core-platform',
-            payloadPreview: '/compact',
-            executedAt: new Date(now - 38 * 60000).toISOString(),
-            postconditionStatus: 'verified',
-            postconditionDetail: 'CTX 78% → 19%'
-          },
-          {
-            execId: 'demo-audit-3',
-            actionId: 'wake_parked_seat',
-            targetSeatId: 'dev-coder3@core-platform',
-            payloadPreview: 'Enter',
-            executedAt: new Date(now - 7 * 60000).toISOString(),
-            postconditionStatus: 'pending',
-            postconditionDetail: 'ожидание снятия PARKED'
-          },
-          {
-            execId: 'demo-audit-4',
-            actionId: 'answer_prompt_option',
-            targetSeatId: 'dev-owner@core-platform',
-            payloadPreview: '1 Enter',
-            executedAt: new Date(now - 52 * 60000).toISOString(),
-            postconditionStatus: 'verified',
-            postconditionDetail: 'выход из needs-input'
-          }
-        ]
+        actionRecords: typeof fx.buildDemoActionRecords === 'function' ? fx.buildDemoActionRecords(demoPreset, now) : []
       };
 
-      window.DEMO_SHIFT_EVENTS = [
-        {
-          ts: new Date(now - 6.5 * 3600000).toISOString(),
-          tsMs: now - 6.5 * 3600000,
-          kind: 'checkpoint',
-          severity: 'info',
-          rigId: 'all',
-          seatId: null,
-          title: 'Telemetry checkpoint',
-          detail: 'Shift start baseline',
-          meta: { estUsd: 1.40, totalTokens: 185000 }
-        },
-        {
-          ts: new Date(now - 3.2 * 3600000).toISOString(),
-          tsMs: now - 3.2 * 3600000,
-          kind: 'ctx_event',
-          severity: 'success',
-          rigId: 'core-platform',
-          seatId: 'dev-coder4@core-platform',
-          title: 'dev-coder4 context compacted (78% → 19%)',
-          detail: 'Reclaimed 59% context window before QA handoff.',
-          meta: { eventType: 'compacted', fromPct: 78, toPct: 19 }
-        },
-        {
-          ts: new Date(now - 1.8 * 3600000).toISOString(),
-          tsMs: now - 1.8 * 3600000,
-          kind: 'seat_state',
-          severity: 'warn',
-          rigId: 'core-platform',
-          seatId: 'dev-coder3@core-platform',
-          title: 'dev-coder3 parked',
-          detail: '2 open obligations without active wake timer.',
-          meta: { from: 'working', to: 'parked', assignedWorkCount: 2 }
-        },
-        {
-          ts: new Date(now - 34 * 60000).toISOString(),
-          tsMs: now - 34 * 60000,
-          kind: 'git_alert',
-          severity: 'critical',
-          rigId: 'core-platform',
-          seatId: 'dev-coder4@core-platform',
-          title: 'Cross-worktree overlap: src/core/dispatcher.ts',
-          detail: 'Edited concurrently in core-platform vs core-platform-wt-coder4.',
-          meta: { filePath: 'src/core/dispatcher.ts', alertType: 'overlap' }
-        },
-        {
-          ts: new Date(now - 18 * 60000).toISOString(),
-          tsMs: now - 18 * 60000,
-          kind: 'seat_state',
-          severity: 'critical',
-          rigId: 'core-platform',
-          seatId: 'dev-check@core-platform',
-          title: 'dev-check waiting for human (HITL)',
-          detail: 'Stopped on permission_prompt (Approve e2e run?).',
-          meta: { from: 'working', to: 'needs_input' }
-        },
-        {
-          ts: new Date(now - 4 * 60000).toISOString(),
-          tsMs: now - 4 * 60000,
-          kind: 'checkpoint',
-          severity: 'info',
-          rigId: 'all',
-          seatId: null,
-          title: 'Telemetry checkpoint',
-          detail: 'Current shift checkpoint',
-          meta: { estUsd: 6.22, totalTokens: 865000 }
-        },
-        {
-          ts: new Date(now - 2.4 * 3600000).toISOString(),
-          tsMs: now - 2.4 * 3600000,
-          kind: 'slice_milestone',
-          severity: 'success',
-          rigId: 'core-platform',
-          seatId: 'dev-coder5@core-platform',
-          title: 'Slice closed: elb-003',
-          detail: 'Epic: elb · accepted in shift',
-          meta: { slice: 'elb-003', epic: 'elb', stage: 'closed', milestone: 'closed' }
-        },
-        {
-          ts: new Date(now - 42 * 60000).toISOString(),
-          tsMs: now - 42 * 60000,
-          kind: 'slice_milestone',
-          severity: 'info',
-          rigId: 'core-platform',
-          seatId: 'dev-check@core-platform',
-          title: 'Slice entered QA: tts-strict-chunked',
-          detail: 'active → qa (handed off to dev-check)',
-          meta: { slice: 'tts-strict-chunked', epic: 'core-platform', fromStage: 'active', stage: 'qa', milestone: 'qa' }
-        }
-      ];
+      window.DEMO_SHIFT_EVENTS = typeof fx.buildDemoShiftEvents === 'function' ? fx.buildDemoShiftEvents(now) : [];
       window.LIVE_SHIFT_META = {
         rev: 'sh:demo',
         totalStored: window.DEMO_SHIFT_EVENTS.length,
         criticalLast1h: 2,
         fileName: 'shift-events.jsonl'
       };
-      window.DEMO_OPEN_QUEUE = [
-        {
-          qitemId: 'qitem-demo-qa-e2e-7f31',
-          state: 'pending',
-          sourceSession: 'dev-coder4@core-platform',
-          destinationSession: 'dev-check@core-platform',
-          tsCreated: new Date(now - 41 * 60000).toISOString(),
-          tags: ['slice:tts-strict-chunked'],
-          summary: 'QA: verify strict chunk limit + 7 boundary classes'
-        },
-        {
-          qitemId: 'qitem-demo-pi-worker-a2c9',
-          state: 'pending',
-          sourceSession: 'dev-owner@core-platform',
-          destinationSession: 'dev-coder3@core-platform',
-          tsCreated: new Date(now - 96 * 60000).toISOString(),
-          tags: ['slice:pi-worker'],
-          summary: 'Implement Pi worker retry loop'
-        },
-        {
-          qitemId: 'qitem-demo-pi-tests-b8d1',
-          state: 'pending',
-          sourceSession: 'dev-owner@core-platform',
-          destinationSession: 'dev-coder3@core-platform',
-          tsCreated: new Date(now - 63 * 60000).toISOString(),
-          tags: ['slice:pi-worker'],
-          summary: 'Add Pi worker unit tests'
-        },
-        {
-          qitemId: 'qitem-demo-elb004-c4e0',
-          state: 'in-progress',
-          sourceSession: 'dev-owner@core-platform',
-          destinationSession: 'dev-coder@core-platform',
-          tsCreated: new Date(now - 4.2 * 3600000).toISOString(),
-          tsUpdated: new Date(now - 2.6 * 3600000).toISOString(),
-          tags: ['slice:elb-004'],
-          summary: 'ELB-004: editor lazy boundary cache'
-        },
-        {
-          qitemId: 'qitem-demo-arch-review-d002',
-          state: 'pending',
-          sourceSession: 'dev-coder@core-platform',
-          destinationSession: 'dev-senior-architector@core-platform',
-          tsCreated: new Date(now - 12 * 60000).toISOString(),
-          tags: ['slice:elb-004'],
-          blockedOn: 'qitem-demo-elb004-c4e0',
-          summary: 'Architecture review for ELB-004 cache invalidation'
-        },
-        {
-          qitemId: 'qitem-demo-fresh-ok-e111',
-          state: 'pending',
-          sourceSession: 'dev-owner@core-platform',
-          destinationSession: 'dev-coder@core-platform',
-          tsCreated: new Date(now - 3 * 60000).toISOString(),
-          tags: ['slice:elb-004'],
-          summary: 'Healthy fresh handoff'
-        }
-      ];
+      window.DEMO_OPEN_QUEUE = typeof fx.buildDemoOpenQueue === 'function' ? fx.buildDemoOpenQueue(now) : [];
       if (typeof updatePaletteTriageBadge === 'function') updatePaletteTriageBadge();
       if (typeof updateShiftDigestBadge === 'function') updateShiftDigestBadge();
     }
@@ -9757,35 +8159,6 @@
     function td(key, vars) {
       return typeof tDeck === 'function' ? tDeck(deckLang, key, vars) : key;
     }
-
-    const DEMO_ROLES_I18N = {
-      en: {
-        'operator-agent@kernel': { role: 'Kernel Dispatcher', details: 'Global OpenRig kernel operator.' },
-        'kernel-dev@kernel': { role: 'Kernel Coder • Auth Guard', details: 'CTX: 38% (76K / 200K Claude Sonnet 4). Implementing session token guards in kernel/auth-guard.' },
-        'kernel-qa@kernel': { role: 'Kernel QA • Security Audit', details: 'CTX: 29% (290K / 1M Gemini 2.5 Pro). Running negative CSRF and Origin boundary checks in @kernel.' },
-        'dev-operator@core-platform': { role: 'Rig Operator • Watchdog 15m', details: 'CTX: 31% (475K Codex window). Monitors queue, 75% watchdog, and checker selection.' },
-        'dev-owner@core-platform': { role: 'Architect & Orchestrator', details: 'CTX: 48% (228K / 475K Codex). Coordinates tts-strict-chunked and elb-001 slices.' },
-        'dev-senior-architector@core-platform': { role: 'Senior Architect (Spec & Arch)', details: 'CTX: 26% (52K / 200K Claude Sonnet 4). Authors specs, ADRs, and architecture reviews.' },
-        'dev-coder@core-platform': { role: 'Primary Coder (Main Copy)', details: 'CTX: 24% (200K Claude window). Implementing ELB-001 fix and running unit tests.' },
-        'dev-coder3@core-platform': { role: 'Coder 3 (Isolated Worker)', parkedReason: 'Open obligations without active wake timer', details: 'Stopped with 2 open obligations in queue without an active wake timer.' },
-        'dev-coder4@core-platform': { role: 'Coder 4 (Parallel Worktree)', details: 'CTX: 68% (475K Codex window). Finalizing tts-strict-chunked before QA handoff.' },
-        'dev-coder5@core-platform': { role: 'Coder 5 • Terminal Seat (ELB-003)', details: 'Terminal seat (Gemini 2.5 Pro). Delivered ELB-003, waiting at prompt ">".' },
-        'dev-check@core-platform': { role: 'Evidence QA • Verifier', details: 'CTX: 79% (204K / 258.4K) — above 75% threshold. Stopped on permission_prompt.' }
-      },
-      ru: {
-        'operator-agent@kernel': { role: 'Диспетчер ядра OpenRig', details: 'Глобальный оператор ядра OpenRig.' },
-        'kernel-dev@kernel': { role: 'Кодер ядра • Auth Guard', details: 'CTX: 38% (76K / 200K Claude Sonnet 4). Реализует проверку токенов сессии в kernel/auth-guard.' },
-        'kernel-qa@kernel': { role: 'QA ядра • Security Audit', details: 'CTX: 29% (290K / 1M Gemini 2.5 Pro). Гоняет негативные тесты CSRF и Origin-проверок в @kernel.' },
-        'dev-operator@core-platform': { role: 'Оператор рига • Watchdog 15m', details: 'CTX: 31% (из 475K окна Codex). Следит за очередью, Watchdog 75% и матрицей выбора чекера.' },
-        'dev-owner@core-platform': { role: 'Архитектор и Оркестратор', details: 'CTX: 48% (228K / 475K). Активно координирует слайсы tts-strict-chunked и elb-001.' },
-        'dev-senior-architector@core-platform': { role: 'Старший Архитектор (Spec & Arch)', details: 'CTX: 26% (52K / 200K Claude Sonnet 4). Постановки задач, ADR и ревью спецификаций.' },
-        'dev-coder@core-platform': { role: 'Основной кодер (Main Copy)', details: 'CTX: 24% (из 200K окна Claude). Пишет фикс по слайсу ELB-001 и прогоняет unit-тесты.' },
-        'dev-coder3@core-platform': { role: 'Кодер 3 (Изолированный исполнитель)', parkedReason: 'Обязательства без активного wake-таймера', details: 'Остановлен с 2 открытыми обязательствами в очереди без активного wake-таймера.' },
-        'dev-coder4@core-platform': { role: 'Кодер 4 (Parallel Worktree)', details: 'CTX: 68% (из 475K окна Codex). Дорабатывает tts-strict-chunked перед передачей в QA.' },
-        'dev-coder5@core-platform': { role: 'Кодер 5 • Terminal Seat (ELB-003)', details: 'Terminal-сиденье agy (Gemini 2.5 Pro). Сдал ELB-003, ждёт на промпте ">".' },
-        'dev-check@core-platform': { role: 'Доказательный QA • Проверяющий', details: 'CTX: 79% (204K / 258.4K) — превышен порог 75%. Остановлен на permission_prompt.' }
-      }
-    };
 
     function localizeDemoData(lang) {
       if (!IS_OFFLINE_DEMO) return;
@@ -9812,7 +8185,8 @@
         }
         return;
       }
-      const map = DEMO_ROLES_I18N[lang === 'en' ? 'en' : 'ru'];
+      const rolesDict = (window.DemoFixtures && window.DemoFixtures.DEMO_ROLES_I18N) || { en: {}, ru: {} };
+      const map = rolesDict[lang === 'en' ? 'en' : 'ru'] || {};
       for (const a of AGENTS) {
         const entry = map[a.id];
         if (!entry) continue;
@@ -11116,6 +9490,12 @@
     window.InspectorView = InspectorView;
     import * as RadarView from '/assets/ui/radar-view.js';
     window.RadarView = RadarView;
+    import * as FleetAdvisorView from '/assets/ui/fleet-advisor-view.js';
+    window.FleetAdvisorView = FleetAdvisorView;
+    import * as ShiftDigestView from '/assets/ui/shift-digest-view.js';
+    window.ShiftDigestView = ShiftDigestView;
+    import * as DemoFixtures from '/assets/demo/demo-fixtures.js';
+    window.DemoFixtures = DemoFixtures;
     window.GanttView = GanttView;
     window.GuardrailsView = GuardrailsView;
     Object.assign(window, RigDomain, RigOntology);

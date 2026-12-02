@@ -6,6 +6,7 @@ import * as RigDomain from '../openrig/assets/domain/index.js';
 import * as RigOntology from '../openrig/assets/ontology/index.js';
 import * as RadarView from '../openrig/assets/ui/radar-view.js';
 import * as InspectorView from '../openrig/assets/ui/inspector-view.js';
+import * as DemoFixtures from '../openrig/assets/demo/demo-fixtures.js';
 import { buildUnifiedDecisionStream, filterDecisionStreamBySource } from '../openrig/assets/domain/decision-stream.js';
 import { renderDecisionStreamHtml } from '../openrig/assets/ui/radar-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
@@ -248,6 +249,7 @@ test('Slice 9 /demo Unified Decision Stream fuses OPERATOR, AUTO playbook, and D
     clearTimeout() {},
     RadarView,
     InspectorView,
+    DemoFixtures,
     ...RigDomain,
     ...RigOntology
   };

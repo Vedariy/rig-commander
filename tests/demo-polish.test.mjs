@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 import { loadDeckPrefs, saveDeckPrefs, sanitizeBillingPlans, PREFS_STORAGE_KEY } from '../openrig/assets/domain/index.js';
 import * as GanttView from '../openrig/assets/ui/gantt-view.js';
+import * as DemoFixtures from '../openrig/assets/demo/demo-fixtures.js';
 import { buildSeatRelaunchCommand } from '../openrig/assets/ontology/actions.js';
 const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -14,7 +15,7 @@ function fixture(pathname = '/demo', stored = null) {
  const context={ ...rigScope, console, location:{pathname,search:'',protocol:'http:',port:'7440',hostname:'127.0.0.1'}, navigator:{language:'en'},
   localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},sessionStorage:{getItem:()=>null},
   document:{addEventListener(){},getElementById(){return null;},querySelector(){return null;},querySelectorAll(){return[];},body:{classList:{toggle(){},contains(){return false;}}}},
-  addEventListener(){},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},tDeck,loadDeckPrefs,saveDeckPrefs,sanitizeBillingPlans,PREFS_STORAGE_KEY,GanttView,
+  addEventListener(){},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},tDeck,loadDeckPrefs,saveDeckPrefs,sanitizeBillingPlans,PREFS_STORAGE_KEY,GanttView,DemoFixtures,
   fetch:async(...args)=>{calls.push(args);return {ok:true};} };
  context.window=context;vm.createContext(context);vm.runInContext(script,context);
  return {context,calls,run:code=>vm.runInContext(code,context)};
