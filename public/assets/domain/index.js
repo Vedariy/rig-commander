@@ -267,6 +267,11 @@ export {
   planRadarBatchActions,
   executeBatchActionPlan
 } from './batch-actions.js';
+export {
+  buildHitlQueue,
+  getAdjacentHitlSeat,
+  formatHitlWaitAge
+} from './hitl-queue.js';
 
 
 

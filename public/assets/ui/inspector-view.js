@@ -3,6 +3,7 @@ import { seatInRigScope } from '../domain/rig-scope.js';
 /** Inspector, queue scorecards and context lineage. The deck supplies current state on each render. */
 import { getHitlPromptPresentation, detectLiveHitlPrompt, classifyTerminalScreen } from '../domain/prompt-parser.js';
 import { buildSeatScopeKey, buildSeatSendKey } from '../domain/action-guard.js';
+import { buildHitlQueue, formatHitlWaitAge } from '../domain/hitl-queue.js';
 import { buildThermalCurveSvgHtml, computeBurn, formatTokensShort, getContextThermal } from '../domain/thermal.js';
 import {
   extractSeatRig,
@@ -269,12 +270,40 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const agent = Array.isArray(ctx.agents) ? ctx.agents.find(a => a && a.id === seatId) : null;
   const shortName = ctx.shortSeat ? ctx.shortSeat(seatId) : String(seatId || '').split('@')[0];
   const cwdText = agent && agent.cwd ? String(agent.cwd).trim() : '';
-  const openQueue = Array.isArray(ctx.liveOpenQueue) ? ctx.liveOpenQueue : [];
-  const blockingCount = new Set(
-    openQueue
-      .filter(q => q && (q.destinationSession === seatId || q.to === seatId) && q.sourceSession && q.sourceSession !== seatId)
-      .map(q => q.sourceSession)
-  ).size;
+  const openQueue = Array.isArray(ctx.openQueue) ? ctx.openQueue : (Array.isArray(ctx.liveOpenQueue) ? ctx.liveOpenQueue : []);
+  const hitlQueue = buildHitlQueue(ctx.agents || [], { openQueue, rigFilter: ctx.currentRigFilter || 'all' });
+  const queueIdx = hitlQueue.indexById.has(seatId) ? hitlQueue.indexById.get(seatId) : -1;
+  const curQueueItem = queueIdx >= 0 ? hitlQueue.items[queueIdx] : null;
+  const blockingCount = curQueueItem
+    ? curQueueItem.blockingCount
+    : new Set(
+        openQueue
+          .filter(q => q && (q.destinationSession === seatId || q.to === seatId) && q.sourceSession && q.sourceSession !== seatId)
+          .map(q => q.sourceSession)
+      ).size;
+  const queueStepperHtml = hitlQueue.total >= 2 && options.length
+    ? (() => {
+        const displayIdx = queueIdx >= 0 ? queueIdx + 1 : 1;
+        const ageChip = curQueueItem && curQueueItem.waitAgeMs > 0
+          ? `<span class="hitl-queue-age">⏳ ${escapeHtml(formatHitlWaitAge(curQueueItem.waitAgeMs, ctx.deckLang || 'en'))}</span>`
+          : '';
+        const otherChips = hitlQueue.items
+          .filter(it => it.seatId !== seatId)
+          .slice(0, 3)
+          .map(it => `<button type="button" class="hitl-queue-seat-chip" data-seat="${escapeHtml(it.seatId)}" onclick="if (typeof selectAgent === 'function') selectAgent(this.getAttribute('data-seat'))">${escapeHtml(it.shortName)}${it.blockingCount > 0 ? ` · ${it.blockingCount}` : ''}</button>`)
+          .join('');
+        return `
+          <div class="hitl-queue-stepper" role="region" aria-label="HITL Queue">
+            <span class="hitl-queue-badge">🔴 ${escapeHtml(td('insp.hitlQueueCounter', { idx: displayIdx, total: hitlQueue.total }))}</span>
+            ${ageChip}
+            <div class="hitl-queue-peers">${otherChips}</div>
+            <div class="hitl-queue-nav">
+              <button type="button" class="hitl-queue-nav-btn" title="${escapeHtml(td('insp.hitlQueuePrev'))}" aria-label="${escapeHtml(td('insp.hitlQueuePrev'))}" onclick="if (typeof stepHitlQueue === 'function') stepHitlQueue(-1)">◀</button>
+              <button type="button" class="hitl-queue-nav-btn" title="${escapeHtml(td('insp.hitlQueueNext'))}" aria-label="${escapeHtml(td('insp.hitlQueueNext'))}" onclick="if (typeof stepHitlQueue === 'function') stepHitlQueue(1)">▶</button>
+            </div>
+          </div>`;
+      })()
+    : '';
   const scopeLabel = td('insp.hitlScopeSingle');
   const impactText = blockingCount > 0
     ? `${td('insp.impactBlocking')} ${blockingCount}`
@@ -356,6 +385,7 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     : '';
   return `
     <div class="ctrl-prompt-options" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; padding-bottom:6px; border-bottom:1px dashed rgba(56,189,248,0.25); margin-bottom:4px;">
+      ${queueStepperHtml}
       ${targetScopeHtml}
       ${banner}
       ${termContextHtml}
@@ -1325,10 +1355,13 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
       elCtxCompact.setAttribute('data-cache-key', inlineCompactHtml);
     }
 
+    const verdictRendered = isHitlPriority && verdictHtmlNow
+      ? `<details class="insp-hitl-verdict-fold"><summary>${escapeHtml(td('insp.hitlVerdictFold'))}</summary>${verdictHtmlNow}</details>`
+      : verdictHtmlNow;
     const elVerdict = document.getElementById('inspExecutiveVerdict');
-    if (elVerdict && elVerdict.getAttribute('data-cache-key') !== verdictHtmlNow) {
-      elVerdict.innerHTML = verdictHtmlNow;
-      elVerdict.setAttribute('data-cache-key', verdictHtmlNow);
+    if (elVerdict && elVerdict.getAttribute('data-cache-key') !== verdictRendered) {
+      elVerdict.innerHTML = verdictRendered;
+      elVerdict.setAttribute('data-cache-key', verdictRendered);
     }
 
     const elCatchup = document.getElementById('inspCatchUpSlot');
@@ -1464,7 +1497,7 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
         </div>
 
         <!-- SA Level 1.2: Executive Synthesis Verdict (Fact + Team Impact + Decision) -->
-        <div id="inspExecutiveVerdict" data-cache-key="${escapeHtml(verdictHtmlNow)}">${verdictHtmlNow}</div>
+        <div id="inspExecutiveVerdict" data-cache-key="${escapeHtml(isHitlPriority && verdictHtmlNow ? `<details class="insp-hitl-verdict-fold"><summary>${escapeHtml(td('insp.hitlVerdictFold'))}</summary>${verdictHtmlNow}</details>` : verdictHtmlNow)}">${isHitlPriority && verdictHtmlNow ? `<details class="insp-hitl-verdict-fold"><summary>${escapeHtml(td('insp.hitlVerdictFold'))}</summary>${verdictHtmlNow}</details>` : verdictHtmlNow}</div>
 
         <!-- SA Level 1.5: Actionable Seat Diagnosis (Fleet storms separated out) -->
         <div id="inspSeatDiagnosis" data-cache-key="${escapeHtml(diagHtmlNow)}">${diagHtmlNow}</div>

@@ -6149,8 +6149,21 @@
       }
     }
 
+    function stepHitlQueue(delta = 1) {
+      if (typeof buildHitlQueue !== 'function' || typeof getAdjacentHitlSeat !== 'function') return;
+      const queue = buildHitlQueue(AGENTS, { openQueue: LIVE_OPEN_QUEUE, rigFilter: currentRigFilter });
+      const nextSeat = getAdjacentHitlSeat(queue, selectedAgentId, delta);
+      if (nextSeat) {
+        focusSeatDiagnosis(nextSeat);
+      }
+    }
+
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') { const quietPop = document.querySelector('#quietClustersPill details.quiet-clusters-popover[open]'); if (quietPop) quietPop.open = false; closeReservoirsPopover(); closeKeyboardHelpPopover(); closeTerminalModal(); closeEdgeXray(); closeContextLineageModal(); closeGitDiffModal(); closeShiftDigestModal(); closeCommandPalette(); closeFleetAdvisorModal(); closeGuardrailsModal(); closeShareCardModal(); closeMobileQrModal(); closeUpdateModal(); closeSaTour(); syncModalBackgroundInert(); }
+      if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) {
+        e.preventDefault();
+        stepHitlQueue(e.code === 'BracketRight' ? 1 : -1);
+      }
     });
 
     // Global ⌘K / Ctrl+K opens the Command Palette (works even while focus is inside inputs)
