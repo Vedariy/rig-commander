@@ -44,6 +44,7 @@ import { stripAnsiAndRedact } from './lib/ai-evaluator/redactor.mjs';
 import { FleetResilienceService } from './lib/resilience/index.mjs';
 import { OpenRigResilienceProvider } from './lib/resilience/openrig-provider.mjs';
 import { UniversalTmuxResilienceProvider } from './lib/resilience/universal-tmux-provider.mjs';
+import { SyncFolderVaultAdapter } from './lib/resilience/sync-folder-vault.mjs';
 import { registerResilienceRoutes } from './lib/routes/resilience.mjs';
 import { registerTelemetryRoutes } from './lib/routes/telemetry.mjs';
 import { registerGuardrailRoutes } from './lib/routes/guardrails.mjs';
@@ -3012,8 +3013,19 @@ const universalTmuxProvider = new UniversalTmuxResilienceProvider({
   tmuxSessionFilter: TMUX_SESSION_FILTER
 });
 
+const configuredVaultPassphrase = String(process.env.RIGCOMMANDER_VAULT_PASSPHRASE || '');
+const configuredVaultDir = String(process.env.RIGCOMMANDER_VAULT_DIR || '').trim();
+const configuredStateVault = configuredVaultPassphrase.trim().length >= 8
+  ? new SyncFolderVaultAdapter({
+      baseDir: configuredVaultDir || resolvedStateDir,
+      passphrase: configuredVaultPassphrase,
+      allowPlaintextMigration: process.env.RIGCOMMANDER_VAULT_ALLOW_MIGRATION === '1'
+    })
+  : undefined;
+
 const resilience = new FleetResilienceService({
   stateDir: resolvedStateDir,
+  ...(configuredStateVault ? { vault: configuredStateVault } : {}),
   openrigHome: process.env.OPENRIG_HOME || undefined,
   rigBin: RIG_BIN,
   readOnly: READ_ONLY_MODE,

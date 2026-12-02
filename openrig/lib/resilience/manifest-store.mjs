@@ -21,7 +21,9 @@ function scrub(value, depth = 0) {
 const bounded = (value, fallback, max) => Number.isInteger(value) && value > 0 ? Math.min(value, max) : fallback;
 const idOf = rig => typeof rig === 'string' ? rig : rig?.rigId || rig?.rigName || rig?.name || rig?.id;
 const validEnvelope = envelope => isStateBundleEnvelope(envelope) && envelope.contentSha256 === hash(envelope.payload);
-const corruptRead = error => error instanceof SyntaxError || /vault file.*(size|large)|Vault file too large/.test(error.message);
+const corruptRead = error => error instanceof SyntaxError ||
+  error?.name === 'StateCryptoError' ||
+  /vault file.*(size|large)|Vault file too large/.test(error.message);
 
 /** Single process serializes read-modify-write per partition, including separate store instances.
  * One writer process per host partition; cross-process locking belongs to the owning service.
@@ -48,7 +50,10 @@ export class FleetManifestStore {
       this.lamportClock = Math.max(this.lamportClock, envelope.lamportClock);
       return envelope;
     } catch (error) {
-      if (corruptRead(error)) { this.lastWarning = 'corrupt_manifest'; return null; }
+      if (corruptRead(error)) {
+        this.lastWarning = error?.name === 'StateCryptoError' ? (error.code || 'vault_decryption_failed') : 'corrupt_manifest';
+        return null;
+      }
       throw error;
     }
   }
