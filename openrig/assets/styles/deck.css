@@ -10155,6 +10155,136 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
 .provider-contract-badge.is-drift { color: #fde68a; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.42); }
 .provider-contract-badge.is-absent { color: #64748b; background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(148, 163, 184, 0.18); }
 
+/* Slice 18: Shift Handover 2.0 — Epics & Slices correlated with Shifts */
+.digest-epic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.digest-epic-card {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-left: 3px solid #38bdf8;
+  border-radius: 8px;
+  background: rgba(10, 18, 34, 0.78);
+  padding: 8px 10px;
+}
+.digest-epic-card.is-done { border-left-color: #10b981; }
+.digest-epic-card.is-blocked { border-left-color: #f43f5e; }
+.digest-epic-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.digest-epic-title {
+  color: #f8fafc;
+  font-weight: 800;
+}
+.digest-epic-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.digest-epic-badge.is-done { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.36); }
+.digest-epic-badge.is-active { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.36); }
+.digest-epic-badge.is-blocked { color: #fda4af; background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.42); }
+.digest-epic-counts {
+  color: #94a3b8;
+  font-size: 10px;
+  margin-left: auto;
+}
+.digest-epic-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+  margin: 6px 0 7px;
+}
+.digest-epic-bar > span {
+  display: block;
+  height: 100%;
+  background: #38bdf8;
+  border-radius: 999px;
+}
+.digest-epic-bar > span.is-done { background: #10b981; }
+.digest-epic-bar > span.is-blocked { background: #f43f5e; }
+.digest-epic-slices {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.digest-epic-slice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  font-family: var(--font-mono);
+}
+.digest-epic-slice-row.is-selected {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(14, 165, 233, 0.10);
+}
+.digest-epic-slice-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.digest-epic-slice-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+.digest-slice-delta {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.85);
+  color: #94a3b8;
+}
+.digest-slice-delta.is-closed_in_shift { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); }
+.digest-slice-delta.is-started_in_shift { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); }
+.digest-slice-qa { color: #fb923c; font-size: 10px; font-weight: 700; }
+.digest-slice-ev { color: #cbd5e1; font-size: 9.5px; background: rgba(30, 41, 59, 0.72); padding: 1px 5px; border-radius: 4px; }
+.digest-epic-slice-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.digest-epic-slice-sub {
+  grid-column: 1 / -1;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+.digest-slice-filter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  background: rgba(14, 165, 233, 0.10);
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
 .triage-tools > summary {
   position: relative;
   border-color: rgba(148, 163, 184, 0.28);

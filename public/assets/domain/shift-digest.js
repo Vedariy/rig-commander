@@ -32,6 +32,91 @@ function rigFromSeat(seatId) {
   return at > 0 ? s.slice(at + 1) : '';
 }
 
+function isQaSeat(seatId) {
+  return /(?:check|qa|verif|audit)/i.test(String(seatId || ''));
+}
+
+function cleanSliceName(raw) {
+  const name = String(raw || '').replace(/^slice:/i, '').trim();
+  if (!name || name === 'noise' || name === 'general' || /^q:qitem-recovery-/i.test(name) || /stuck-sweep|change-detector|opgate/i.test(name)) {
+    return '';
+  }
+  return name;
+}
+
+const TECHNICAL_EPIC_PREFIXES = new Set(['q', 'qitem', 'q:qitem', 'slice', 'task', 'item', 'chain', 'job', 'work', 'run', 'auto']);
+
+function extractEpicTokens(sliceName) {
+  const raw = String(sliceName || '').trim().toLowerCase();
+  if (!raw || /^q:qitem[-_]/i.test(raw) || /^qitem[-_]/i.test(raw)) return [];
+  const tokens = raw.split(/[-_/]+/).filter(Boolean);
+  if (tokens.length === 0 || TECHNICAL_EPIC_PREFIXES.has(tokens[0]) || /^\d+$/.test(tokens[0])) {
+    return [];
+  }
+  return tokens;
+}
+
+/**
+ * Pure 2-pass Epic grouping for slices:
+ * 1. Explicit `epic` / `mission` metadata wins.
+ * 2. Pass A: Shared 2-token prefix (e.g. `trex-pay-*` across >=2 slices).
+ * 3. Pass B: Among remaining slices only, shared 1-token prefix (`ux-*`, `elb-*` across >=2 slices).
+ * 4. Fallback: `project` / `rigId` so singletons & raw `q:qitem-*` IDs never create noisy groups.
+ */
+export function inferEpicGroups(sliceEntries = []) {
+  const list = Array.isArray(sliceEntries) ? sliceEntries : [];
+  const resolved = new Array(list.length).fill(null);
+  const p2Counts = new Map();
+
+  // Pass 0: Explicit epic / mission & count 2-token prefixes
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (!s) continue;
+    const explicit = String(s.explicitEpic || '').trim();
+    if (explicit && !/^(default|none|general)$/i.test(explicit)) {
+      resolved[i] = explicit;
+      continue;
+    }
+    const tokens = extractEpicTokens(s.slice);
+    if (tokens.length >= 3 && !/^\d+$/.test(tokens[1])) {
+      const p2 = `${tokens[0]}-${tokens[1]}`;
+      p2Counts.set(p2, (p2Counts.get(p2) || 0) + 1);
+    }
+  }
+
+  // Pass A: Assign shared 2-token prefixes, then count 1-token prefixes ONLY on remaining items
+  const p1Counts = new Map();
+  for (let i = 0; i < list.length; i++) {
+    if (resolved[i]) continue;
+    const s = list[i];
+    if (!s) continue;
+    const tokens = extractEpicTokens(s.slice);
+    if (tokens.length >= 3 && !/^\d+$/.test(tokens[1])) {
+      const p2 = `${tokens[0]}-${tokens[1]}`;
+      if ((p2Counts.get(p2) || 0) >= 2) {
+        resolved[i] = p2;
+        continue;
+      }
+    }
+    if (tokens.length >= 2) {
+      const p1 = tokens[0];
+      p1Counts.set(p1, (p1Counts.get(p1) || 0) + 1);
+    }
+  }
+
+  // Pass B: Shared 1-token prefix or project/rigId fallback
+  return list.map((s, i) => {
+    if (resolved[i]) return { ...s, epic: resolved[i] };
+    const tokens = extractEpicTokens(s && s.slice);
+    if (tokens.length >= 2) {
+      const p1 = tokens[0];
+      if ((p1Counts.get(p1) || 0) >= 2) return { ...s, epic: p1 };
+    }
+    const fallback = String((s && (s.project || s.rigId)) || (tokens[0] || 'general')).trim();
+    return { ...s, epic: fallback || 'general' };
+  });
+}
+
 function matchesRigFilter(rigFilter, rigId, seatId) {
   if (!rigFilter || rigFilter === 'all') return true;
   return rigInScope(rigFilter, rigId) || seatInRigScope(rigFilter, seatId);
@@ -302,6 +387,77 @@ export function diffTelemetrySnapshots(prevState, payload, nowMs = Date.now()) {
     }
   }
 
+  // 3.5. Slice & Epic milestone transitions (persisted in shift-events.jsonl across shifts!)
+  const nextSlices = {};
+  for (const q of activeQueue) {
+    if (!q || typeof q !== 'object') continue;
+    const rawSlice = q.slice || (Array.isArray(q.tags) ? (q.tags.find(t => String(t).startsWith('slice:')) || '') : '');
+    const sliceName = cleanSliceName(rawSlice);
+    if (!sliceName) continue;
+    const st = String(q.state || 'pending').toLowerCase();
+    const dst = String(q.destinationSession || q.to || '').trim();
+    const src = String(q.sourceSession || q.from || '').trim();
+    const rigId = q.rigId || rigFromSeat(dst) || rigFromSeat(src) || 'all';
+    const epic = String(q.epic || q.mission || '').trim();
+    const stage = st === 'blocked' ? 'blocked' : (isQaSeat(dst) ? 'qa' : 'active');
+    const prevRec = nextSlices[sliceName];
+    const rank = { blocked: 3, qa: 2, active: 1 };
+    if (!prevRec || (rank[stage] || 0) >= (rank[prevRec.stage] || 0)) {
+      nextSlices[sliceName] = { slice: sliceName, stage, state: st, epic, rigId, seatId: dst || src || null };
+    }
+  }
+  if (prevState && prevState.slices) {
+    const prevSlices = prevState.slices;
+    for (const [sliceName, cur] of Object.entries(nextSlices)) {
+      const prev = prevSlices[sliceName];
+      if (!prev) {
+        events.push({
+          ts: tsIso,
+          tsMs: nowMs,
+          kind: 'slice_milestone',
+          severity: cur.stage === 'blocked' ? 'warn' : 'info',
+          rigId: cur.rigId,
+          seatId: cur.seatId,
+          key: `slice:${sliceName}:started`,
+          title: `Slice started: ${sliceName}`,
+          detail: cur.epic ? `Epic: ${cur.epic} · stage=${cur.stage}` : `Stage: ${cur.stage}`,
+          meta: { slice: sliceName, epic: cur.epic || '', stage: cur.stage, milestone: 'started' }
+        });
+      } else if (prev.stage !== cur.stage) {
+        events.push({
+          ts: tsIso,
+          tsMs: nowMs,
+          kind: 'slice_milestone',
+          severity: cur.stage === 'blocked' ? 'warn' : 'info',
+          rigId: cur.rigId,
+          seatId: cur.seatId,
+          key: `slice:${sliceName}:${cur.stage}`,
+          title: cur.stage === 'blocked'
+            ? `Slice blocked: ${sliceName}`
+            : (cur.stage === 'qa' ? `Slice entered QA: ${sliceName}` : `Slice resumed: ${sliceName}`),
+          detail: `${prev.stage} → ${cur.stage}${cur.epic ? ` (epic: ${cur.epic})` : ''}`,
+          meta: { slice: sliceName, epic: cur.epic || '', fromStage: prev.stage, stage: cur.stage, milestone: cur.stage }
+        });
+      }
+    }
+    for (const [sliceName, old] of Object.entries(prevSlices)) {
+      if (!nextSlices[sliceName]) {
+        events.push({
+          ts: tsIso,
+          tsMs: nowMs,
+          kind: 'slice_milestone',
+          severity: 'success',
+          rigId: old.rigId,
+          seatId: old.seatId,
+          key: `slice:${sliceName}:closed`,
+          title: `Slice closed: ${sliceName}`,
+          detail: old.epic ? `Epic: ${old.epic} · left active queue` : 'Completed / left active queue.',
+          meta: { slice: sliceName, epic: old.epic || '', fromStage: old.stage, stage: 'closed', milestone: 'closed' }
+        });
+      }
+    }
+  }
+
   // 4. Periodic telemetry checkpoint (for spend/token/health deltas across windows)
   const seatValues = Object.values(nextSeats);
   const workingCount = seatValues.filter(s => s.normState === 'working').length;
@@ -348,6 +504,7 @@ export function diffTelemetrySnapshots(prevState, payload, nowMs = Date.now()) {
     events,
     nextState: {
       seats: nextSeats,
+      slices: nextSlices,
       gitConflicts: nextConflictKeys,
       gitUnmerged: nextUnmergedKeys,
       lastCheckpointMs,
@@ -395,62 +552,200 @@ export function buildShiftDigest({
   const checkpoints = windowEvents.filter(e => e.kind === 'checkpoint').sort((a, b) => toMs(a.tsMs || a.ts) - toMs(b.tsMs || b.ts));
   const nonCheckpointEvents = windowEvents.filter(e => e.kind !== 'checkpoint');
 
-  // 2. Completed & active slices from OpenRig ganttItems inside the window
+  // 2. Completed, active & blocked slices from OpenRig ganttItems + activeQueue inside the shift window
   const sliceMap = new Map();
-  for (const raw of (Array.isArray(ganttItems) ? ganttItems : [])) {
-    if (!raw) continue;
+  const touchSlice = (raw, fromActiveQueue = false) => {
+    if (!raw) return;
     const seatA = raw.from || raw.sourceSession || '';
     const seatB = raw.to || raw.destinationSession || '';
-    if (rigFilter !== 'all' && !matchesRigFilter(rigFilter, raw.rigId, seatA) && !matchesRigFilter(rigFilter, raw.rigId, seatB)) {
-      continue;
+    const rigId = raw.rigId || rigFromSeat(seatB) || rigFromSeat(seatA) || '';
+    if (rigFilter !== 'all' && !matchesRigFilter(rigFilter, rigId, seatA) && !matchesRigFilter(rigFilter, rigId, seatB)) {
+      return;
     }
-    const endT = toMs(raw.endAt || raw.tsUpdated || raw.claimedAt || raw.createdAt);
-    if (endT < cutoffMs) continue;
+    const createdT = toMs(raw.createdAt || raw.ts);
+    const endT = toMs(raw.endAt || raw.tsUpdated || raw.updatedAt || raw.claimedAt || raw.createdAt || raw.ts);
+    if (!fromActiveQueue && endT > 0 && endT < cutoffMs) return;
     const state = String(raw.state || '').toLowerCase();
-    const sliceName = String(raw.slice || raw.chain || 'general').replace(/^slice:/, '').trim();
-    if (!sliceName || sliceName === 'noise' || /^q:qitem-recovery-/i.test(sliceName) || /stuck-sweep|change-detector|opgate/i.test(sliceName)) continue;
+    const rawSliceTag = raw.slice || (Array.isArray(raw.tags) ? (raw.tags.find(t => String(t).startsWith('slice:')) || '') : '') || raw.chain || '';
+    const sliceName = cleanSliceName(rawSliceTag);
+    if (!sliceName) return;
 
     if (!sliceMap.has(sliceName)) {
       sliceMap.set(sliceName, {
         slice: sliceName,
+        explicitEpic: String(raw.epic || raw.mission || '').trim(),
+        project: String(raw.project || '').trim(),
+        rigId: rigId || 'local',
         doneCount: 0,
         activeCount: 0,
+        blockedCount: 0,
+        openBlockedCount: 0,
+        openActiveCount: 0,
+        qaRounds: 0,
+        inQaNow: false,
+        seenItemIds: new Set(),
         seats: new Set(),
+        fullSeatIds: new Set(),
+        firstAtMs: Infinity,
         latestAtMs: 0,
+        latestState: '',
         latestSummary: ''
       });
     }
     const entry = sliceMap.get(sliceName);
-    if (state === 'done' || state === 'closed' || state === 'accepted' || state === 'completed') {
-      entry.doneCount += 1;
-    } else if (state === 'in-progress' || state === 'pending' || state === 'claimed' || state === 'open') {
-      entry.activeCount += 1;
+    if (!entry.explicitEpic && (raw.epic || raw.mission)) entry.explicitEpic = String(raw.epic || raw.mission).trim();
+    if (!entry.project && raw.project) entry.project = String(raw.project).trim();
+    if ((!entry.rigId || entry.rigId === 'local') && rigId) entry.rigId = rigId;
+
+    const itemId = String(raw.qitemId || raw.id || '').trim();
+    const duplicateAcrossSources = Boolean(itemId && entry.seenItemIds.has(itemId));
+    if (itemId) entry.seenItemIds.add(itemId);
+
+    if (fromActiveQueue) {
+      if (state === 'blocked') entry.openBlockedCount += 1;
+      else entry.openActiveCount += 1;
+      if (isQaSeat(seatB)) entry.inQaNow = true;
     }
-    if (seatA) entry.seats.add(shortSeatLabel(seatA));
-    if (seatB) entry.seats.add(shortSeatLabel(seatB));
+
+    if (!duplicateAcrossSources) {
+      if (state === 'done' || state === 'closed' || state === 'accepted' || state === 'completed') {
+        entry.doneCount += 1;
+      } else if (state === 'blocked') {
+        entry.blockedCount += 1;
+      } else if (state === 'in-progress' || state === 'pending' || state === 'claimed' || state === 'open' || state === 'handed-off' || fromActiveQueue) {
+        entry.activeCount += 1;
+        if (isQaSeat(seatB)) entry.inQaNow = true;
+      }
+    }
+    if (isQaSeat(seatB) && !fromActiveQueue) {
+      entry.qaRounds += 1;
+    }
+    if (seatA) { entry.seats.add(shortSeatLabel(seatA)); entry.fullSeatIds.add(seatA); }
+    if (seatB) { entry.seats.add(shortSeatLabel(seatB)); entry.fullSeatIds.add(seatB); }
+    if (createdT > 0 && createdT < entry.firstAtMs) entry.firstAtMs = createdT;
     if (endT >= entry.latestAtMs) {
       entry.latestAtMs = endT;
+      if (state) entry.latestState = state;
       if (raw.summary) entry.latestSummary = String(raw.summary).slice(0, 140);
     }
-  }
+  };
 
+  for (const raw of (Array.isArray(ganttItems) ? ganttItems : [])) touchSlice(raw, false);
+  for (const raw of (Array.isArray(activeQueue) ? activeQueue : [])) touchSlice(raw, true);
+
+  const groupedSlices = inferEpicGroups([...sliceMap.values()]);
   const completedSlices = [];
   const activeSlices = [];
-  for (const entry of sliceMap.values()) {
+  const blockedSlices = [];
+  const allSliceObjs = [];
+
+  for (const entry of groupedSlices) {
+    const isBlockedNow = entry.openBlockedCount > 0 || (entry.openActiveCount === 0 && entry.blockedCount > 0 && entry.doneCount === 0);
+    const isActiveNow = entry.openActiveCount > 0 || (entry.activeCount > 0 && entry.latestState !== 'done' && entry.latestState !== 'closed' && entry.latestState !== 'accepted' && entry.latestState !== 'completed');
+    const status = isBlockedNow
+      ? 'blocked'
+      : (isActiveNow
+          ? (entry.inQaNow ? 'in_qa' : 'active')
+          : 'completed');
+    const startedInShift = Number.isFinite(entry.firstAtMs) && entry.firstAtMs >= cutoffMs;
+    const inShiftDelta = status === 'completed'
+      ? 'closed_in_shift'
+      : (startedInShift ? 'started_in_shift' : 'continued_in_shift');
+
+    // Correlate shift events touching this slice (explicit meta.slice OR participating seatId)
+    let shiftEventsCount = 0;
+    for (const ev of nonCheckpointEvents) {
+      const evSlice = String(ev?.meta?.slice || '').trim();
+      if (evSlice && evSlice === entry.slice) {
+        shiftEventsCount += 1;
+      } else if (ev.seatId && entry.fullSeatIds.has(ev.seatId)) {
+        shiftEventsCount += 1;
+      }
+    }
+
+    const isRawQitem = /^q:qitem[-_]/i.test(entry.slice);
+    const displayTitle = isRawQitem && entry.latestSummary
+      ? entry.latestSummary.slice(0, 68)
+      : entry.slice;
+
     const obj = {
       slice: entry.slice,
+      displayTitle,
+      epic: entry.epic,
+      rigId: entry.rigId,
+      status,
+      inShiftDelta,
       doneCount: entry.doneCount,
       activeCount: entry.activeCount,
+      blockedCount: entry.openBlockedCount || (isBlockedNow ? entry.blockedCount : 0),
+      qaRounds: entry.qaRounds,
+      shiftEventsCount,
       seats: Array.from(entry.seats).slice(0, 5),
+      fullSeatIds: Array.from(entry.fullSeatIds).slice(0, 8),
+      firstAt: Number.isFinite(entry.firstAtMs) && entry.firstAtMs > 0 ? new Date(entry.firstAtMs).toISOString() : null,
       latestAt: entry.latestAtMs ? new Date(entry.latestAtMs).toISOString() : null,
       latestSummary: entry.latestSummary
     };
-    if (entry.doneCount > 0 && entry.activeCount === 0) completedSlices.push(obj);
-    else if (entry.activeCount > 0) activeSlices.push(obj);
-    else if (entry.doneCount > 0) completedSlices.push(obj);
+    allSliceObjs.push(obj);
+    if (status === 'completed') completedSlices.push(obj);
+    else if (status === 'blocked') { blockedSlices.push(obj); activeSlices.push(obj); }
+    else activeSlices.push(obj);
   }
   completedSlices.sort((a, b) => toMs(b.latestAt) - toMs(a.latestAt));
-  activeSlices.sort((a, b) => toMs(b.latestAt) - toMs(a.latestAt));
+  activeSlices.sort((a, b) => (b.blockedCount - a.blockedCount) || (toMs(b.latestAt) - toMs(a.latestAt)));
+
+  // Roll up slices into shift-correlated Epics
+  const epicMap = new Map();
+  for (const s of allSliceObjs) {
+    if (!epicMap.has(s.epic)) {
+      epicMap.set(s.epic, {
+        epic: s.epic,
+        rigIds: new Set(),
+        totalSlices: 0,
+        completedCount: 0,
+        activeCount: 0,
+        blockedCount: 0,
+        qaRounds: 0,
+        handoffsCount: 0,
+        shiftEventsCount: 0,
+        slices: []
+      });
+    }
+    const ep = epicMap.get(s.epic);
+    if (s.rigId) ep.rigIds.add(s.rigId);
+    ep.totalSlices += 1;
+    if (s.status === 'completed') ep.completedCount += 1;
+    else if (s.status === 'blocked') ep.blockedCount += 1;
+    else ep.activeCount += 1;
+    ep.qaRounds += s.qaRounds;
+    ep.handoffsCount += s.doneCount + s.activeCount + s.blockedCount;
+    ep.shiftEventsCount += s.shiftEventsCount;
+    ep.slices.push(s);
+  }
+  const statusOrder = { blocked: 0, in_qa: 1, active: 2, completed: 3 };
+  const epicRollups = [...epicMap.values()].map(ep => {
+    ep.slices.sort((a, b) => (statusOrder[a.status] - statusOrder[b.status]) || (toMs(b.latestAt) - toMs(a.latestAt)));
+    const status = ep.blockedCount > 0 ? 'blocked' : (ep.activeCount > 0 ? 'active' : 'done');
+    const progressPct = ep.totalSlices > 0 ? Math.round((ep.completedCount / ep.totalSlices) * 100) : 0;
+    return {
+      epic: ep.epic,
+      rigIds: Array.from(ep.rigIds),
+      totalSlices: ep.totalSlices,
+      completedCount: ep.completedCount,
+      activeCount: ep.activeCount,
+      blockedCount: ep.blockedCount,
+      qaRounds: ep.qaRounds,
+      handoffsCount: ep.handoffsCount,
+      shiftEventsCount: ep.shiftEventsCount,
+      progressPct,
+      status,
+      slices: ep.slices
+    };
+  }).sort((a, b) => {
+    const rank = { blocked: 0, active: 1, done: 2 };
+    if (rank[a.status] !== rank[b.status]) return rank[a.status] - rank[b.status];
+    return (b.totalSlices - a.totalSlices) || (b.shiftEventsCount - a.shiftEventsCount) || a.epic.localeCompare(b.epic);
+  });
 
   // 3. Decisions inside the window
   const recentDecisions = (Array.isArray(decisions) ? decisions : [])
@@ -634,6 +929,8 @@ export function buildShiftDigest({
     kpis: {
       completedSlicesCount: completedSlices.length,
       activeSlicesCount: activeSlices.length,
+      blockedSlicesCount: blockedSlices.length,
+      epicsCount: epicRollups.length,
       openAttentionNowCount: openAttentionNow.length,
       p0NowCount: openAttentionNow.filter(x => x.severity === 'p0').length,
       incidentsCount,
@@ -648,8 +945,10 @@ export function buildShiftDigest({
       openQueueCount: (Array.isArray(activeQueue) ? activeQueue : []).filter(q => matchesRigFilter(rigFilter, q.rigId, q.destinationSession || q.to) || seatInRigScope(rigFilter, q.sourceSession || q.from)).length
     },
     openAttentionNow,
+    epicRollups: epicRollups.slice(0, 12),
     completedSlices: completedSlices.slice(0, 12),
     activeSlices: activeSlices.slice(0, 12),
+    blockedSlices: blockedSlices.slice(0, 12),
     recentDecisions,
     timeline,
     historyMeta: historyMeta || null
@@ -686,7 +985,26 @@ export function formatShiftDigestMarkdown(digest, lang = 'en') {
     lines.push('');
   }
 
-  if (Array.isArray(digest.completedSlices) && digest.completedSlices.length > 0) {
+  if (Array.isArray(digest.epicRollups) && digest.epicRollups.length > 0) {
+    lines.push(ru ? '## 🎯 Эпики и слайсы за смену' : '## 🎯 Epics & Slices in Shift');
+    for (const ep of digest.epicRollups) {
+      const epStatus = ep.status === 'blocked'
+        ? (ru ? 'БЛОКЕР' : 'BLOCKED')
+        : (ep.status === 'done' ? (ru ? 'ЗАКРЫТ' : 'DONE') : (ru ? 'В РАБОТЕ' : 'ACTIVE'));
+      lines.push(`### ${ep.epic} — ${epStatus} (${ep.completedCount}/${ep.totalSlices} ${ru ? 'слайсов' : 'slices'} · ${ep.progressPct}%${ep.shiftEventsCount ? ` · ${ep.shiftEventsCount} ${ru ? 'соб. смены' : 'shift events'}` : ''})`);
+      for (const s of ep.slices) {
+        const icon = s.status === 'completed' ? '✅' : (s.status === 'blocked' ? '🔴' : (s.status === 'in_qa' ? '🟣' : '🟢'));
+        const deltaTxt = s.inShiftDelta === 'closed_in_shift'
+          ? (ru ? 'закрыт в смене' : 'closed in shift')
+          : (s.inShiftDelta === 'started_in_shift' ? (ru ? 'начат в смене' : 'started in shift') : (ru ? 'продолжается' : 'continued'));
+        const qaTxt = s.qaRounds > 0 ? ` · QA×${s.qaRounds}` : '';
+        const label = s.displayTitle || s.slice;
+        const showSummary = s.latestSummary && s.latestSummary !== label;
+        lines.push(`- ${icon} **${label}** (${deltaTxt}${qaTxt}${s.seats && s.seats.length ? ` · ${s.seats.join(', ')}` : ''})${showSummary ? `: ${s.latestSummary}` : ''}`);
+      }
+      lines.push('');
+    }
+  } else if (Array.isArray(digest.completedSlices) && digest.completedSlices.length > 0) {
     lines.push(ru ? '## ✅ Закрыто за период' : '## ✅ Completed in Window');
     for (const s of digest.completedSlices) {
       lines.push(`- **${s.slice}** (${s.doneCount} ${ru ? 'шаг.' : 'handoffs'}${s.seats && s.seats.length ? `, ${s.seats.join(', ')}` : ''})${s.latestSummary ? `: ${s.latestSummary}` : ''}`);

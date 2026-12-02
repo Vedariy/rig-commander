@@ -7861,8 +7861,15 @@
       refreshShiftDigestModal();
     }
 
+    let activeDigestSliceFilter = '';
     function setShiftDigestFilter(filterKey) {
       activeDigestFilter = filterKey || 'all';
+      if (lastLoadedShiftDigest) renderShiftDigestModalContent(lastLoadedShiftDigest);
+    }
+
+    function setShiftDigestSliceFilter(sliceName) {
+      const clean = String(sliceName || '').trim();
+      activeDigestSliceFilter = activeDigestSliceFilter === clean ? '' : clean;
       if (lastLoadedShiftDigest) renderShiftDigestModalContent(lastLoadedShiftDigest);
     }
 
@@ -7912,7 +7919,7 @@
         rigFilter: currentRigFilter,
         events: Array.isArray(window.DEMO_SHIFT_EVENTS) ? window.DEMO_SHIFT_EVENTS : [],
         ganttItems: typeof getGanttItems === 'function' ? getGanttItems() : (Array.isArray(window.LIVE_GANTT) ? window.LIVE_GANTT : []),
-        activeQueue: Array.isArray(LIVE_OPEN_QUEUE) ? LIVE_OPEN_QUEUE : [],
+        activeQueue: Array.isArray(window.DEMO_OPEN_QUEUE) ? window.DEMO_OPEN_QUEUE : (Array.isArray(LIVE_OPEN_QUEUE) ? LIVE_OPEN_QUEUE : []),
         decisions: Array.isArray(RECENT_DECISIONS) ? RECENT_DECISIONS : [],
         nodes: demoNodes,
         seatUsage: window.LIVE_SEAT_USAGE || {},
@@ -8007,6 +8014,7 @@
           <div class="digest-kpi is-ok">
             <div style="font-size:10px; color:#94a3b8;">${escapeHtml(td('digest.kpiDone'))}</div>
             <div style="font-size:18px; font-weight:800; color:#6ee7b7; margin-top:2px;">${k.completedSlicesCount || 0} <span style="font-size:11px; color:#94a3b8;">(${k.activeSlicesCount || 0} act)</span></div>
+            <div style="font-size:9.5px; color:#64748b;">📦 ${k.epicsCount || 0} ${deckLang === 'en' ? 'epics' : 'эпик.'}${(k.blockedSlicesCount || 0) > 0 ? ` · 🔴 ${k.blockedSlicesCount}` : ''}</div>
           </div>
           <div class="digest-kpi ${(k.openAttentionNowCount || 0) > 0 ? 'is-danger' : 'is-ok'}">
             <div style="font-size:10px; color:#94a3b8;">${escapeHtml(td('digest.kpiNow'))}</div>
@@ -8057,25 +8065,51 @@
         }
       `;
 
-      const slices = Array.isArray(digest.completedSlices) ? digest.completedSlices : [];
+      const epics = Array.isArray(digest.epicRollups) ? digest.epicRollups : [];
       const decisions = Array.isArray(digest.recentDecisions) ? digest.recentDecisions : [];
-      const completedHtml = `
+      const epicsHtml = `
         <div class="digest-sec-title">
-          <span>${escapeHtml(td('digest.secCompleted'))} (${slices.length}${decisions.length ? ` · ${decisions.length} dec` : ''})</span>
+          <span>${escapeHtml(td('digest.secEpics'))} (${epics.length}${decisions.length ? ` · ${decisions.length} dec` : ''})</span>
         </div>
-        ${slices.length === 0 && decisions.length === 0
-          ? `<div style="padding:10px 12px; font-family:var(--font-mono); font-size:11px; color:#94a3b8; background:rgba(15,23,42,0.5); border-radius:7px;">${escapeHtml(td('digest.noSlices'))}</div>`
-          : `<div class="digest-slice-grid">
-              ${slices.map(s => `
-                <div class="digest-slice-card">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                    <span style="font-size:11.5px; font-weight:800; color:#6ee7b7; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(s.slice)}">✅ ${escapeHtml(s.slice)}</span>
-                    <button type="button" class="action-pill" style="padding:1px 6px; font-size:9.5px; white-space:nowrap;" data-slice="${escapeHtml(s.slice)}" onclick="closeShiftDigestModal(); openSliceOnGantt(this.getAttribute('data-slice'))">${escapeHtml(td('digest.openGantt'))}</button>
-                  </div>
-                  <div style="font-size:10px; color:#94a3b8;">${s.doneCount} handoffs${s.seats && s.seats.length ? ` · ${escapeHtml(s.seats.join(', '))}` : ''}</div>
-                  ${s.latestSummary ? `<div style="font-size:10.5px; color:#cbd5e1; line-height:1.35;">${escapeHtml(s.latestSummary)}</div>` : ''}
-                </div>
-              `).join('')}
+        ${epics.length === 0 && decisions.length === 0
+          ? `<div style="padding:10px 12px; font-family:var(--font-mono); font-size:11px; color:#94a3b8; background:rgba(15,23,42,0.5); border-radius:7px;">${escapeHtml(td('digest.noEpics'))}</div>`
+          : `<div class="digest-epic-list">
+              ${epics.map(ep => {
+                const epTone = ep.status === 'blocked' ? 'is-blocked' : (ep.status === 'done' ? 'is-done' : 'is-active');
+                const epLbl = ep.status === 'blocked' ? td('digest.epicStatusBlocked') : (ep.status === 'done' ? td('digest.epicStatusDone') : td('digest.epicStatusActive'));
+                const sliceRowsHtml = (ep.slices || []).map(s => {
+                  const sIcon = s.status === 'completed' ? '✅' : (s.status === 'blocked' ? '🔴' : (s.status === 'in_qa' ? '🟣' : '🟢'));
+                  const deltaLbl = s.inShiftDelta === 'closed_in_shift'
+                    ? td('digest.sliceDeltaClosed')
+                    : (s.inShiftDelta === 'started_in_shift' ? td('digest.sliceDeltaStarted') : td('digest.sliceDeltaContinued'));
+                  const isFilt = activeDigestSliceFilter === s.slice;
+                  return `
+                    <div class="digest-epic-slice-row${isFilt ? ' is-selected' : ''}">
+                      <div class="digest-epic-slice-main">
+                        <span class="digest-epic-slice-name" title="${escapeHtml(s.slice)}">${sIcon} ${escapeHtml(s.displayTitle || s.slice)}</span>
+                        <span class="digest-slice-delta is-${escapeHtml(s.inShiftDelta)}">${escapeHtml(deltaLbl)}</span>
+                        ${s.qaRounds > 0 ? `<span class="digest-slice-qa">🪃${s.qaRounds}</span>` : ''}
+                        ${s.shiftEventsCount > 0 ? `<span class="digest-slice-ev">${escapeHtml(td('digest.shiftCorrEvents', { n: s.shiftEventsCount }))}</span>` : ''}
+                      </div>
+                      <div class="digest-epic-slice-actions">
+                        <button type="button" class="action-pill${isFilt ? ' active' : ''}" style="padding:1px 6px; font-size:9.5px;" data-slice="${escapeHtml(s.slice)}" onclick="setShiftDigestSliceFilter(this.getAttribute('data-slice'))">🔍 ${escapeHtml(td('digest.sliceFilterBtn'))}</button>
+                        <button type="button" class="action-pill" style="padding:1px 6px; font-size:9.5px;" data-slice="${escapeHtml(s.slice)}" onclick="closeShiftDigestModal(); openSliceOnGantt(this.getAttribute('data-slice'))">${escapeHtml(td('digest.openGantt'))}</button>
+                      </div>
+                      ${(s.latestSummary && s.latestSummary !== (s.displayTitle || s.slice)) || (s.seats && s.seats.length) ? `<div class="digest-epic-slice-sub">${s.latestSummary && s.latestSummary !== (s.displayTitle || s.slice) ? escapeHtml(s.latestSummary) : ''}${s.seats && s.seats.length ? `${s.latestSummary && s.latestSummary !== (s.displayTitle || s.slice) ? ' · ' : ''}<span style="color:#64748b;">${escapeHtml(s.seats.join(', '))}</span>` : ''}</div>` : ''}
+                    </div>`;
+                }).join('');
+                return `
+                  <div class="digest-epic-card ${epTone}">
+                    <div class="digest-epic-head">
+                      <span class="digest-epic-title">📦 ${escapeHtml(ep.epic)}</span>
+                      <span class="digest-epic-badge ${epTone}">${escapeHtml(epLbl)}</span>
+                      <span class="digest-epic-counts">${ep.completedCount}/${ep.totalSlices} · ${ep.progressPct}%</span>
+                      ${ep.shiftEventsCount > 0 ? `<span class="digest-slice-ev">⚡ ${escapeHtml(td('digest.shiftCorrEvents', { n: ep.shiftEventsCount }))}</span>` : ''}
+                    </div>
+                    <div class="digest-epic-bar"><span class="${epTone}" style="width:${ep.progressPct}%"></span></div>
+                    <div class="digest-epic-slices">${sliceRowsHtml}</div>
+                  </div>`;
+              }).join('')}
               ${decisions.slice(0, 4).map(d => `
                 <div class="digest-slice-card" style="border-color:rgba(56,189,248,0.28);">
                   <div style="font-size:11px; font-weight:800; color:#7dd3fc;">🧭 ${escapeHtml(d.scope || 'decision')}</div>
@@ -8085,20 +8119,36 @@
             </div>`
         }
       `;
+      const completedHtml = epicsHtml;
 
       const allEvents = Array.isArray(digest.timeline) ? digest.timeline : [];
+      const activeSliceObj = activeDigestSliceFilter
+        ? [...(digest.completedSlices || []), ...(digest.activeSlices || [])].find(s => s.slice === activeDigestSliceFilter)
+        : null;
+      const activeSliceSeatSet = new Set(activeSliceObj && Array.isArray(activeSliceObj.fullSeatIds) ? activeSliceObj.fullSeatIds : []);
       const filteredEvents = allEvents.filter(ev => {
+        if (activeDigestSliceFilter) {
+          const evSlice = String(ev?.meta?.slice || '').trim();
+          const matchSlice = evSlice === activeDigestSliceFilter ||
+            (ev.seatId && activeSliceSeatSet.has(ev.seatId)) ||
+            String(ev.title || '').includes(activeDigestSliceFilter);
+          if (!matchSlice) return false;
+        }
         if (activeDigestFilter === 'all') return true;
         if (activeDigestFilter === 'critical') return ev.severity === 'critical' || ev.severity === 'warn';
         return ev.kind === activeDigestFilter;
       });
       const filterChips = [
         ['all', `${td('digest.filterAll')} (${allEvents.length})`],
+        ['slice_milestone', `🎯 ${td('digest.filterSlices')}`],
         ['critical', td('digest.filterCrit')],
         ['operator_action', td('digest.filterActions')],
         ['git_alert', td('digest.filterGit')],
         ['ctx_event', td('digest.filterCtx')]
       ];
+      const sliceFilterBannerHtml = activeDigestSliceFilter
+        ? `<div class="digest-slice-filter-banner"><span>🔍 ${escapeHtml(td('digest.sliceFilterActive', { slice: activeDigestSliceFilter }))}</span><button type="button" class="action-pill" style="padding:1px 7px; font-size:9.5px;" onclick="setShiftDigestSliceFilter('')">${escapeHtml(td('digest.sliceFilterClear'))}</button></div>`
+        : '';
       const timelineHtml = `
         <div class="digest-sec-title">
           <span>${escapeHtml(td('digest.secTimeline'))}</span>
@@ -8108,6 +8158,7 @@
             `).join('')}
           </div>
         </div>
+        ${sliceFilterBannerHtml}
         ${filteredEvents.length === 0
           ? `<div style="padding:12px; font-family:var(--font-mono); font-size:11px; color:#94a3b8; background:rgba(15,23,42,0.5); border-radius:7px;">${escapeHtml(td('digest.noEvents'))}</div>`
           : `<div class="digest-timeline">
@@ -9554,6 +9605,28 @@
           title: 'Telemetry checkpoint',
           detail: 'Current shift checkpoint',
           meta: { estUsd: 6.22, totalTokens: 865000 }
+        },
+        {
+          ts: new Date(now - 2.4 * 3600000).toISOString(),
+          tsMs: now - 2.4 * 3600000,
+          kind: 'slice_milestone',
+          severity: 'success',
+          rigId: 'core-platform',
+          seatId: 'dev-coder5@core-platform',
+          title: 'Slice closed: elb-003',
+          detail: 'Epic: elb · accepted in shift',
+          meta: { slice: 'elb-003', epic: 'elb', stage: 'closed', milestone: 'closed' }
+        },
+        {
+          ts: new Date(now - 42 * 60000).toISOString(),
+          tsMs: now - 42 * 60000,
+          kind: 'slice_milestone',
+          severity: 'info',
+          rigId: 'core-platform',
+          seatId: 'dev-check@core-platform',
+          title: 'Slice entered QA: tts-strict-chunked',
+          detail: 'active → qa (handed off to dev-check)',
+          meta: { slice: 'tts-strict-chunked', epic: 'core-platform', fromStage: 'active', stage: 'qa', milestone: 'qa' }
         }
       ];
       window.LIVE_SHIFT_META = {

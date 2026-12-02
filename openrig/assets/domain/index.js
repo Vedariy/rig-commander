@@ -144,6 +144,7 @@ export {
   CTX_WARN_THRESHOLD,
   CTX_CRIT_THRESHOLD,
   CTX_COMPACT_DROP_PCT,
+  inferEpicGroups,
   diffTelemetrySnapshots,
   buildShiftDigest,
   formatShiftDigestMarkdown

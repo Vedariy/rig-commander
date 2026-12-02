@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  inferEpicGroups,
   diffTelemetrySnapshots,
   buildShiftDigest,
   formatShiftDigestMarkdown
@@ -199,4 +200,200 @@ test('buildShiftDigest fuses persisted events, slices, spend deltas, live blocke
   assert.match(mdEn, /auth-refresh/);
   assert.match(mdEn, /\$4\.75/);
   assert.match(mdRu, /Сводка смены RigCommander/);
+});
+
+test('Slice 18: inferEpicGroups groups by explicit epic, shared 2-token/1-token prefix, then project/rig fallback', () => {
+  const grouped = inferEpicGroups([
+    { slice: 'custom-slice-a', explicitEpic: 'checkout-v2', rigId: 'pwa' },
+    { slice: 'trex-pay-t1-t2', rigId: 'pwa' },
+    { slice: 'trex-pay-history', rigId: 'pwa' },
+    { slice: 'trex-app-ledger', rigId: 'pwa' },
+    { slice: 'q:qitem-20261129164430-abc', rigId: 'kernel' },
+    { slice: 'q:qitem-20261129165813-def', rigId: 'kernel' },
+    { slice: 'ux-demo-route', rigId: 'core' },
+    { slice: 'ux-hero-badge', rigId: 'core' },
+    { slice: 'standalone-fix', explicitEpic: 'default', project: 'payments-api', rigId: 'api' },
+    { slice: 'solo-cleanup', rigId: 'infra' }
+  ]);
+
+  const bySlice = Object.fromEntries(grouped.map(x => [x.slice, x.epic]));
+  assert.equal(bySlice['custom-slice-a'], 'checkout-v2');
+  assert.equal(bySlice['trex-pay-t1-t2'], 'trex-pay');
+  assert.equal(bySlice['trex-pay-history'], 'trex-pay');
+  assert.equal(bySlice['trex-app-ledger'], 'pwa');
+  assert.equal(bySlice['q:qitem-20261129164430-abc'], 'kernel');
+  assert.equal(bySlice['q:qitem-20261129165813-def'], 'kernel');
+  assert.equal(bySlice['ux-demo-route'], 'ux');
+  assert.equal(bySlice['ux-hero-badge'], 'ux');
+  assert.equal(bySlice['standalone-fix'], 'payments-api');
+  assert.equal(bySlice['solo-cleanup'], 'infra');
+});
+
+test('Slice 18: diffTelemetrySnapshots emits persistent slice_milestone events across started -> qa -> blocked -> closed', () => {
+  const t0 = Date.parse('2026-12-01T10:00:00.000Z');
+  const baseNodes = [
+    { canonicalSessionName: 'dev-coder@pwa', rigId: 'pwa', activityState: { display: 'working' } },
+    { canonicalSessionName: 'dev-check@pwa', rigId: 'pwa', activityState: { display: 'idle' } }
+  ];
+
+  // Initial baseline with empty activeQueue
+  const r0 = diffTelemetrySnapshots(null, { nodes: baseNodes, activeQueue: [] }, t0);
+  assert.equal(r0.events.filter(e => e.kind === 'slice_milestone').length, 0);
+
+  // T+1m: slice started in activeQueue
+  const r1 = diffTelemetrySnapshots(r0.nextState, {
+    nodes: baseNodes,
+    activeQueue: [
+      { qitemId: 'q1', state: 'in-progress', sourceSession: 'dev-owner@pwa', destinationSession: 'dev-coder@pwa', tags: ['slice:trex-pay-t1'], epic: 'trex-pay' }
+    ]
+  }, t0 + 60_000);
+  const startedEv = r1.events.find(e => e.kind === 'slice_milestone' && e.meta?.milestone === 'started');
+  assert.ok(startedEv, 'should emit slice_milestone started');
+  assert.equal(startedEv.meta.slice, 'trex-pay-t1');
+  assert.equal(startedEv.meta.epic, 'trex-pay');
+
+  // T+2m: handed off to QA seat
+  const r2 = diffTelemetrySnapshots(r1.nextState, {
+    nodes: baseNodes,
+    activeQueue: [
+      { qitemId: 'q2', state: 'pending', sourceSession: 'dev-coder@pwa', destinationSession: 'dev-check@pwa', tags: ['slice:trex-pay-t1'], epic: 'trex-pay' }
+    ]
+  }, t0 + 120_000);
+  const qaEv = r2.events.find(e => e.kind === 'slice_milestone' && e.meta?.milestone === 'qa');
+  assert.ok(qaEv, 'should emit slice_milestone qa');
+  assert.equal(qaEv.meta.fromStage, 'active');
+
+  // T+3m: blocked
+  const r3 = diffTelemetrySnapshots(r2.nextState, {
+    nodes: baseNodes,
+    activeQueue: [
+      { qitemId: 'q2', state: 'blocked', sourceSession: 'dev-coder@pwa', destinationSession: 'dev-check@pwa', tags: ['slice:trex-pay-t1'], epic: 'trex-pay' }
+    ]
+  }, t0 + 180_000);
+  const blkEv = r3.events.find(e => e.kind === 'slice_milestone' && e.meta?.milestone === 'blocked');
+  assert.ok(blkEv, 'should emit slice_milestone blocked');
+  assert.equal(blkEv.severity, 'warn');
+
+  // T+4m: left activeQueue -> closed
+  const r4 = diffTelemetrySnapshots(r3.nextState, {
+    nodes: baseNodes,
+    activeQueue: []
+  }, t0 + 240_000);
+  const closedEv = r4.events.find(e => e.kind === 'slice_milestone' && e.meta?.milestone === 'closed');
+  assert.ok(closedEv, 'should emit slice_milestone closed');
+  assert.equal(closedEv.severity, 'success');
+});
+
+test('Slice 18: buildShiftDigest correlates Epics & Slices with shift events, inShiftDelta, QA rounds & renders Handover 2.0 Markdown', () => {
+  const nowMs = Date.parse('2026-12-01T18:00:00.000Z');
+  const events = [
+    {
+      ts: new Date(nowMs - 2 * 3600_000).toISOString(),
+      tsMs: nowMs - 2 * 3600_000,
+      kind: 'slice_milestone',
+      severity: 'success',
+      rigId: 'pwa',
+      seatId: 'dev-check@pwa',
+      title: 'Slice closed: trex-pay-t1',
+      detail: 'Epic: trex-pay',
+      meta: { slice: 'trex-pay-t1', epic: 'trex-pay', milestone: 'closed' }
+    },
+    {
+      ts: new Date(nowMs - 45 * 60_000).toISOString(),
+      tsMs: nowMs - 45 * 60_000,
+      kind: 'seat_state',
+      severity: 'critical',
+      rigId: 'pwa',
+      seatId: 'dev-coder2@pwa',
+      title: 'dev-coder2 waiting for human (HITL)',
+      detail: 'Approve migration?',
+      meta: { from: 'working', to: 'needs_input' }
+    }
+  ];
+
+  const digest = buildShiftDigest({
+    windowHours: 8,
+    nowMs,
+    rigFilter: 'all',
+    events,
+    ganttItems: [
+      {
+        slice: 'trex-pay-t1',
+        state: 'done',
+        from: 'dev-coder@pwa',
+        to: 'dev-check@pwa',
+        createdAt: new Date(nowMs - 5 * 3600_000).toISOString(),
+        endAt: new Date(nowMs - 2 * 3600_000).toISOString(),
+        summary: 'T1 payment ledger verified'
+      },
+      {
+        slice: 'trex-pay-t2',
+        state: 'in-progress',
+        from: 'dev-owner@pwa',
+        to: 'dev-coder2@pwa',
+        createdAt: new Date(nowMs - 14 * 3600_000).toISOString(), // started BEFORE shift -> continued_in_shift
+        endAt: new Date(nowMs - 20 * 60_000).toISOString(),
+        summary: 'T2 webhook retry'
+      }
+    ],
+    activeQueue: [
+      {
+        qitemId: 'q-t2',
+        state: 'blocked',
+        sourceSession: 'dev-owner@pwa',
+        destinationSession: 'dev-coder2@pwa',
+        createdAt: new Date(nowMs - 14 * 3600_000).toISOString(),
+        tags: ['slice:trex-pay-t2'],
+        summary: 'Blocked on upstream sandbox key'
+      },
+      {
+        qitemId: 'q-ux1',
+        state: 'pending',
+        sourceSession: 'dev-owner@core',
+        destinationSession: 'dev-coder@core',
+        createdAt: new Date(nowMs - 1 * 3600_000).toISOString(), // started INSIDE shift -> started_in_shift
+        tags: ['slice:ux-shift-card'],
+        summary: 'New epic progress bar'
+      }
+    ]
+  });
+
+  assert.equal(digest.kpis.epicsCount, 2);
+  assert.equal(digest.kpis.completedSlicesCount, 1);
+  assert.equal(digest.kpis.blockedSlicesCount, 1);
+  assert.equal(digest.blockedSlices.length, 1);
+  assert.equal(digest.blockedSlices[0].slice, 'trex-pay-t2');
+
+  // Blocked epic sorts first
+  const payEpic = digest.epicRollups[0];
+  assert.equal(payEpic.epic, 'trex-pay');
+  assert.equal(payEpic.status, 'blocked');
+  assert.equal(payEpic.totalSlices, 2);
+  assert.equal(payEpic.completedCount, 1);
+  assert.equal(payEpic.blockedCount, 1);
+  assert.equal(payEpic.progressPct, 50);
+  assert.equal(payEpic.qaRounds, 1);
+  assert.ok(payEpic.shiftEventsCount >= 2, 'should correlate slice_milestone + seat HITL events');
+
+  const s1 = payEpic.slices.find(s => s.slice === 'trex-pay-t1');
+  const s2 = payEpic.slices.find(s => s.slice === 'trex-pay-t2');
+  assert.equal(s1.inShiftDelta, 'closed_in_shift');
+  assert.equal(s2.inShiftDelta, 'continued_in_shift');
+  assert.equal(s2.status, 'blocked');
+
+  const uxEpic = digest.epicRollups.find(e => e.epic === 'core');
+  assert.ok(uxEpic);
+  assert.equal(uxEpic.slices[0].inShiftDelta, 'started_in_shift');
+
+  const mdEn = formatShiftDigestMarkdown(digest, 'en');
+  const mdRu = formatShiftDigestMarkdown(digest, 'ru');
+  assert.match(mdEn, /## 🎯 Epics & Slices in Shift/);
+  assert.match(mdEn, /### trex-pay — BLOCKED \(1\/2 slices · 50%/);
+  assert.match(mdEn, /closed in shift/);
+  assert.match(mdEn, /continued/);
+  assert.match(mdEn, /QA×1/);
+  assert.match(mdRu, /## 🎯 Эпики и слайсы за смену/);
+  assert.match(mdRu, /### trex-pay — БЛОКЕР \(1\/2 слайсов · 50%/);
+  assert.match(mdRu, /закрыт в смене/);
+  assert.match(mdRu, /начат в смене/);
 });
