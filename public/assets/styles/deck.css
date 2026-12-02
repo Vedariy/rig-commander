@@ -10035,13 +10035,14 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   width: auto;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 6px;
+  gap: 4px;
+  min-height: 24px;
+  padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.72);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   color: #94a3b8;
   white-space: nowrap;
@@ -10049,6 +10050,29 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
 .insp-truth-bar-btn.is-nominal-compact:hover {
   border-color: rgba(56, 189, 248, 0.42);
   color: #e2e8f0;
+}
+.inspector-box.is-hitl-priority {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.inspector-box.is-hitl-priority > * {
+  order: 10;
+}
+.inspector-box.is-hitl-priority > .insp-identity-row {
+  order: 0;
+}
+.inspector-box.is-hitl-priority > #inspSeatDiagnosis {
+  order: 1;
+}
+.inspector-box.is-hitl-priority > #inspSeatDiagnosis .diag-inline-hitl {
+  margin-top: 0;
+}
+.inspector-box.is-hitl-priority > #inspContextStrip {
+  order: 2;
+}
+.inspector-box.is-hitl-priority > #inspExecutiveVerdict {
+  order: 3;
 }
 .insp-status-strip[hidden] {
   display: none !important;
@@ -10936,6 +10960,10 @@ button.live-conn-pill[data-tone="offline"] .live-conn-dot {
   .guardrails-tabs-bar .hud-segment-btn {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+  .insp-truth-bar-btn.is-nominal-compact {
+    min-height: 32px;
+    padding: 5px 10px;
   }
 }
 @media (max-width: 640px) {

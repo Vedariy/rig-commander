@@ -1257,9 +1257,14 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     !ctx.useStickyInspectorChrome
   );
 
+  const isHitlPriority = Boolean(agent.state === 'urgent' && hasTopInlineHitl);
+
   if (canPatchInPlace) {
     // --- SURGICAL IN-PLACE DOM PATCHING (Preserves input focus, text selection, scroll) ---
     existingCard.style.borderColor = '';
+    existingCard.classList.toggle('is-hitl-priority', isHitlPriority);
+    if (isHitlPriority) existingCard.setAttribute('data-hitl-priority', '1');
+    else existingCard.removeAttribute('data-hitl-priority');
     const elCtxStrip = document.getElementById('inspContextStrip');
     if (elCtxStrip) elCtxStrip.hidden = !hasContextMetrics;
 
@@ -1422,7 +1427,7 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
     `;
 
     box.innerHTML = `
-      <div class="inspector-box" id="inspectorBoxCard" data-seat="${escapeHtml(agent.id)}" style="transition: box-shadow 0.25s ease;">
+      <div class="inspector-box${isHitlPriority ? ' is-hitl-priority' : ''}" id="inspectorBoxCard" data-seat="${escapeHtml(agent.id)}"${isHitlPriority ? ' data-hitl-priority="1"' : ''} style="transition: box-shadow 0.25s ease;">
         ${inlineIdentityHtml}
 
         <!-- SA Level 1: Context & Freshness Pulse Strip -->

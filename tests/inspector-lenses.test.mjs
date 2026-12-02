@@ -483,3 +483,53 @@ test('Slice 5 Dark Cockpit Seat Inspector collapses nominal noise and expands au
     assert.match(warnStickyHtml, /class="insp-proof-chip is-warn"/);
   }
 });
+
+test('Slice 9 blind-panel P0 fixes: HITL-priority inspector ordering, P0 topbar without duplicate CTX, and >=24px/32px proof pill target', async () => {
+  const fs = await import('node:fs/promises');
+  const urgentSeat = {
+    id: 'dev-check@core-platform',
+    shortName: 'dev-check',
+    role: 'Evidence QA',
+    icon: '🧪',
+    state: 'urgent',
+    operationalState: 'running',
+    harness: 'codex',
+    model: 'gpt-5-codex',
+    ctxPct: 79,
+    ctxUsedTokens: 204000,
+    ctxWindowSize: 258000,
+    needsInputCount: 1,
+    needsInputReason: 'permission_prompt'
+  };
+  const hitlScreen = 'PERMISSION PROMPT (HITL):\n● Bash(npx playwright test)\n› 1. Yes, allow once (y)\n  2. Yes, always allow\n  3. No, cancel (esc)';
+  const { doc, getEl } = makeStickyDom();
+  renderInspectorAndScorecards(doc, {
+    ...baseCtx('ru'),
+    agents: [urgentSeat],
+    selectedAgentId: urgentSeat.id,
+    useStickyInspectorChrome: true,
+    liveScreenCapture: hitlScreen,
+    lastScreenBySeat: { [urgentSeat.id]: hitlScreen },
+    liveIntelligence: {
+      findings: [{
+        id: 'f-hitl',
+        detectorId: 'hitl_permission_prompt',
+        severity: 'p0_urgent',
+        title: 'HITL waiting',
+        summary: 'Confirm command',
+        metrics: { affectedSeats: [urgentSeat.id] }
+      }]
+    }
+  }, true);
+  const bodyHtml = getEl('nodeInspector').innerHTML;
+  assert.match(bodyHtml, /class="inspector-box is-hitl-priority" id="inspectorBoxCard"[^>]*data-hitl-priority="1"/);
+
+  const css = await fs.readFile(new URL('../openrig/assets/styles/deck.css', import.meta.url), 'utf8');
+  assert.match(css, /\.inspector-box\.is-hitl-priority > #inspSeatDiagnosis\s*\{\s*order:\s*1;\s*\}/);
+  assert.match(css, /\.inspector-box\.is-hitl-priority > #inspContextStrip\s*\{\s*order:\s*2;\s*\}/);
+  assert.match(css, /\.insp-truth-bar-btn\.is-nominal-compact\s*\{[^}]*min-height:\s*24px;/);
+  assert.match(css, /\.insp-truth-bar-btn\.is-nominal-compact\s*\{\s*min-height:\s*32px;/);
+
+  const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(indexHtml, /triage\.awaitingShort[^;\n]*triage\.p1Short/);
+});

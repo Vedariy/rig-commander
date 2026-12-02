@@ -4466,14 +4466,10 @@
       const blockerStats = getFleetBlockerCounts();
       const topP0Name = blockerStats.topP0Agent ? getNodeDisplayTitle(blockerStats.topP0Agent) : '';
       const desktopSummary = blockerStats.p0 > 0
-        ? (blockerStats.p1 > 0
-            ? `${td('triage.awaitingShort', { count: blockerStats.p0 })} · ${td('triage.p1Short', { count: blockerStats.p1 })}`
-            : td('triage.awaitingShort', { count: blockerStats.p0 }))
+        ? td('triage.awaitingShort', { count: blockerStats.p0 })
         : (blockerStats.p1 > 0 ? td('triage.p1Short', { count: blockerStats.p1 }) : '');
       const mobileSummary = blockerStats.p0 > 0
-        ? (blockerStats.p1 > 0
-            ? `${td('triage.awaitingMobile', { count: blockerStats.p0 })} · ${td('triage.p1Short', { count: blockerStats.p1 })}`
-            : td('triage.awaitingMobile', { count: blockerStats.p0 }))
+        ? td('triage.awaitingMobile', { count: blockerStats.p0 })
         : (blockerStats.p1 > 0 ? td('triage.p1Short', { count: blockerStats.p1 }) : '');
 
       if (blockerStats.p0 > 0) {
