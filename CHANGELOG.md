@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.21.0] - 2026-12-02
+
+### Added
+- **Per-Epic & Per-Slice FinOps Cost Attribution & QA Rework Tax (Slice 20):**
+  - Added pure time-weighted cost attribution engine `computeEpicSliceFinOps()` (`openrig/assets/domain/finops.js`) and shared zero-dep epic helpers (`openrig/assets/domain/epics.js`), enforcing strict spend conservation (`attributedUsd + unattributedUsd === fleetApiEqUsd`) and honest `—` rendering for unmetered seats.
+  - Separated slice & epic API-equivalent spend into **Build**, **1st-Pass QA**, and **QA Rework Tax** (`2+` QA rounds and post-QA fix loops), computing **First-Pass QA Rate** and identifying the top QA-tax slice.
+  - Added the **Epic & Slice Economics** panel (`All` / `🔥 With QA tax` filter, 3 KPIs, top QA-tax callout, 3-segment cost bars, and slice-to-Gantt jumps) inside Fleet Advisor → FinOps (`openrig/assets/ui/fleet-advisor-view.js`).
+  - Enriched Shift Digest cards and EN/RU Markdown handoff exports (`openrig/assets/domain/shift-digest.js`, `openrig/assets/ui/shift-digest-view.js`) with per-epic and per-slice cost & QA-tax chips (`1 189 = 1 189` EN/RU i18n keys).
+
+### Refactored
+- **Modularized `openrig/index.html` (`9 714` → `700` lines, −92.8%):**
+  - Split the monolithic inline `<script>` into 12 focused zero-build application modules under `openrig/assets/app/` (`demo-seed.js`, `deck-core.js`, `radar-topology.js`, `gantt-inspector.js`, `telemetry-sync.js`, `actions-console.js`, `fleet-modals.js`, `guardrails-controller.js`, `shift-git-palette.js`, `shell-ux.js`, `demo-bootstrap.js`, `pwa-update.js`) with shared test loader `tests/helpers/load-deck-scripts.mjs` and **`534 / 534 PASS`** across `69` test suites (`tests/finops-epics.test.mjs`).
+
+---
+
 ## [3.20.0] - 2026-12-02
 
 ### Added
