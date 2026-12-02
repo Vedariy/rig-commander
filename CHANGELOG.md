@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.18.0] - 2026-12-02
+
+### Added & Improved
+- **Mobile PWA 2.0 (`390×844` Ergonomics & Reliability):**
+  - Fixed blank black `Triage` tab on mobile by overriding desktop `.main-layout.left-collapsed #panelLeft` rules, restored `#centerBottomBar` below `.canvas-wrap`, centered the horizontal map scroll on the selected/HITL seat (`centerMobileCanvasOnSelectedNode`), synced `#mobileRadarBadge` to P0 crimson / P1-only amber (`.is-warn`), and raised mobile touch targets (`48 px` HITL buttons, `40 px` lens tabs, `≥ 36 px` topbar/radar/map controls).
+- **Gantt 2.0 & Multi-Rig Dark Cockpit Clarity (`G`):**
+  - Added instant search (`#ganttSearchInput`), topbar slice sync, `⚡ Active only` filter, `→ NOW` jump, Critical Path highlight (`kpis.criticalPath`, `data-critical-path="1"`), clickable agent lane labels, and `🗺️ On map` pivot from the span detail drawer.
+  - Added collapsible multi-rig `@rig` headers prioritizing product delivery rigs first, `@kernel` second, and folding `🐝 SWARM` clusters by default in `ALL RIGS` view (auto-expanding on search, focus, selection, or 1 click).
+  - Rendered pre-window ongoing spans (`data-full-window="1"`) as calm translucent dashed glass with `← ` indicators, stripped redundant `@rig` suffixes inside rig sections, widened left labels to `216 px` to prevent `🪃N` overlap, and added crisp `.g-bar-label` stroke halos for contrast on every hue.
+- **Unified Decision Stream Filters & Safe Batch Ontology Actions:**
+  - Added source filter chips (`All`, `Operator`, `Auto`, `QA`, `AI`) with accurate counts, `Show all (N)` / `Collapse` toggle, and 1-click `Policy ↗` / `AI ↗` deep links directly on `AUTO` and `AI VETO` decision cards.
+  - Added pure batch ontology planner & sequential executor (`openrig/assets/domain/batch-actions.js`) for homogeneous Wait Radar alerts: `🩺 Plan (N)` interactive recovery modal on grouped `SHELL` crashes plus 2-step confirmed (`⚠️ Confirm (N)?`, 5 s) `/compact all` and `Wake all` batch bars honoring `--read-only`, Input Lock, and per-seat `ActionAuditLog` verification.
+- **Public Showcase & Laptop `1280×720` Polish:**
+  - Added 1-click `+ --tmux-socket agents` toggle directly beside the hero `npx` command with explicit read-boundary caption and `Verify Sigstore →` link (`#verify-sigstore`), plus full-width non-clipping quickstart command in `/guide`.
+  - Fixed `1280×720` multi-rig cluster height estimation (per-row heights + active card bottom clearance above dormant bench), added inline `2× / 5s` badge on broad HITL options + inline blocking impact above HITL buttons, deduplicated the Auto-Consent `OFF` banner, and achieved `0` tiny targets across desktop & laptop captures.
+- **Multi-Vendor Discovery & Provider Contracts (`iter12`):**
+  - Expanded first-class runtime recognition (`gemini-cli`, `agy`, `aider`, `opencode`, `goose`, `devin`, `claude-code`, `codex`, `pi`) and added additive non-OpenRig tmux pane discovery alongside OpenRig rigs (`mergeAdditiveUniversalFleet`, opt-out via `RIGCOMMANDER_DISABLE_ADDITIVE_TMUX=1`) with automatic deduplication of OpenRig-managed sessions.
+  - Extended `openrig/lib/provider-contracts.json` and `npm run verify:providers` to 7 providers (adding optional contracts for `gemini-cli`, `aider`, and `opencode`) and surfaced a collapsible Multi-Vendor Provider Contracts matrix in Fleet Advisor → Health.
+
+---
+
 ## [3.17.0] - 2026-12-02
 
 ### Added & Improved
