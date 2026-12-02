@@ -118,8 +118,9 @@ function confirmationFixture(lang = 'en', customScreen = screen) {
   return { buttons, sent, timers, observers, advance, click: btn => sandbox.triggerPromptOption(btn),
     arm: btn => sandbox.armAlwaysConfirmBtn(btn), mutate: () => [...observers].forEach(o=>o.callback()) };
 }
-const index = await readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
-const handlerCode = index.slice(index.indexOf('    function disarmAlwaysConfirmBtn('), index.indexOf('    function getControlLockAttrs('));
+import { loadDeckScripts } from './helpers/load-deck-scripts.mjs';
+const deckScript = await loadDeckScripts();
+const handlerCode = deckScript.slice(deckScript.indexOf('function disarmAlwaysConfirmBtn('), deckScript.indexOf('function getControlLockAttrs('));
 
 for (const lang of ['en', 'ru']) {
   test(lang + ' confirmation shows five deadline-based ticks, then restores the native option', () => {

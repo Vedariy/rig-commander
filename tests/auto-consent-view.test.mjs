@@ -733,7 +733,8 @@ test('v3.8.1 UX: Top triage button badge, localized modal header badges, Inspect
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const indexHtml = fs.readFileSync(path.join(rootDir, 'openrig/index.html'), 'utf8');
+  const { loadDeckSourceSync } = await import('./helpers/load-deck-scripts.mjs');
+  const indexHtml = loadDeckSourceSync();
 
   // Dark Cockpit Slice 1: Command Palette + Perceptual View capsule stay in Zone 2; secondary tools & Guardrails live cleanly inside Tools menu with intact handlers.
   const center = indexHtml.split('id="headerCenterActions"')[1].split('</div>')[0];
@@ -1234,7 +1235,8 @@ test('v3.9.0 UX: +60m Session renders muted when global Auto-Consent is OFF, #au
   const path = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const indexHtml = fs.readFileSync(path.join(rootDir, 'openrig/index.html'), 'utf8');
+  const { loadDeckSourceSync } = await import('./helpers/load-deck-scripts.mjs');
+  const indexHtml = loadDeckSourceSync();
 
   // 1. #autoConsentInspectorRoot is placed BELOW #nodeInspector so identity & P0 HITL appear first
   const nodeIdx = indexHtml.indexOf('<div id="nodeInspector"></div>');

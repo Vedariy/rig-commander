@@ -334,9 +334,9 @@ test('HITL stale/shift guards, /new continuity guard, degraded evaluator pill, a
   assert.match(qkHtml, /id="inspNewSessionGuard"/);
   assert.match(qkHtml, /data-confirmed-new="1"/);
 
-  // VM verification on real openrig/index.html: /new interception, pivot back-stack, and degraded evaluator badge suppression
-  const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  // VM verification on real openrig deck scripts: /new interception, pivot back-stack, and degraded evaluator badge suppression
+  const { loadDeckScripts } = await import('./helpers/load-deck-scripts.mjs');
+  const script = await loadDeckScripts();
   const sent = [];
   const sandbox = {
     console,
@@ -588,7 +588,8 @@ test('Live screenshot defect fixes: idle lifecycle state, calm P2-only verdict, 
   const css = (await Promise.all(['deck.css', 'mobile.css'].map(f => fs.readFile(new URL(`../openrig/assets/styles/${f}`, import.meta.url), 'utf8')))).join('\n');
   assert.match(css, /\.agent-node\[data-activity-tier="dormant"\]\.selected:not\(:hover\)\s+\.node-role/);
 
-  const indexHtml = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  const { loadDeckSource } = await import('./helpers/load-deck-scripts.mjs');
+  const indexHtml = await loadDeckSource();
   assert.match(indexHtml, /function formatFleetP1Summary\(stats\)/);
   assert.match(indexHtml, /triage\.shellShort/);
 });

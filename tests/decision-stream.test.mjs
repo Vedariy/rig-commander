@@ -171,8 +171,8 @@ test('renderDecisionStreamHtml collapses quietly when empty and renders escaped 
 });
 
 test('openrig/index.html renderWaitRadarAndDecisions runs cleanly against real LIVE_QITEMS and LIVE_GANTT without ReferenceError', async () => {
-  const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const { loadDeckScripts } = await import('./helpers/load-deck-scripts.mjs');
+  const script = await loadDeckScripts();
   const dom = new Map();
   const makeEl = (id) => {
     if (!dom.has(id)) {
@@ -216,8 +216,8 @@ test('openrig/index.html renderWaitRadarAndDecisions runs cleanly against real L
 });
 
 test('Slice 9 /demo Unified Decision Stream fuses OPERATOR, AUTO playbook, and DEMO_SHIFT_EVENTS cleanly', async () => {
-  const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const { loadDeckScripts } = await import('./helpers/load-deck-scripts.mjs');
+  const script = await loadDeckScripts();
   const dom = new Map();
   const makeEl = (id) => {
     if (!dom.has(id)) {

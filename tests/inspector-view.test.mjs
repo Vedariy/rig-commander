@@ -250,7 +250,8 @@ test('v3.10.0 Universal tmux preset, FinOps pill, zero scattered widget-hints & 
   assert.equal(mobileBtns.length, 3, 'Mobile bottom nav must have exactly 3 clean tabs (Triage, Map, Inspector)');
 
   // 3. Test setDemoPreset('universal') and syncModalBackgroundInert() in VM
-  const script = indexHtml.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const { loadDeckScripts } = await import('./helpers/load-deck-scripts.mjs');
+  const script = await loadDeckScripts();
   const makeEl = (id) => ({
     id,
     inert: false,
@@ -355,7 +356,8 @@ test('v3.9.0 index.html enforces #autoConsentInspectorRoot below #nodeInspector,
 
   // 3. #readOnlyModeBadge present in top HUD, hidden by default, toggled cleanly by syncReadOnlyModeUi
   assert.match(indexHtml, /id="readOnlyModeBadge"[^>]*hidden/);
-  const script = indexHtml.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const { loadDeckScripts } = await import('./helpers/load-deck-scripts.mjs');
+  const script = await loadDeckScripts();
   const badgeEl = { hidden: true, textContent: '', title: '' };
   const bodyClasses = new Set();
   const sandbox = {
@@ -433,7 +435,8 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
   }
 
   // 3. Test 2-step confirmation guard in VM: 1st click arms for 5s (0 dispatches), 2nd click dispatches Option 2
-  const script = indexHtml.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const { loadDeckScripts } = await import('./helpers/load-deck-scripts.mjs');
+  const script = await loadDeckScripts();
   const sent = [];
   const timers = [];
   const sandbox = {

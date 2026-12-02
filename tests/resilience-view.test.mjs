@@ -245,7 +245,8 @@ test('an unresolved recovery blocks overlapping scopes and retains every bounded
 
 test('Dark Cockpit Slice 3: dual-target Exception Slot routes rig_down & hygiene to compact pills, keeps daemon_down as full bar, and stays silent when healthy (EN/RU)', async () => {
   const fs = await import('node:fs');
-  const indexHtml = fs.readFileSync(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  const { loadDeckSourceSync } = await import('./helpers/load-deck-scripts.mjs');
+  const indexHtml = loadDeckSourceSync();
   assert.match(indexHtml, /id="topbarExceptionSlot"/);
   assert.match(indexHtml, /id="topbarResiliencePillRoot"/);
   assert.match(indexHtml, /id="topbarBreakerTripPill"[^>]*hidden[^>]*onclick="openGuardrailsModal\('guardrails'\)"/);

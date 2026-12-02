@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRigPicker } from '../openrig/assets/ui/rig-picker.js';
 
+import { loadDeckScriptsSync } from './helpers/load-deck-scripts.mjs';
+
 // Exercise the actual ordinary-entry reset before the actual picker initializer.
 // The full intercepted Chromium fixture covers real DOM mounting and telemetry.
 test('ordinary live startup clears sample fleet without destroying the rig picker', () => {
-  const html = fs.readFileSync(new URL('../openrig/index.html', import.meta.url), 'utf8');
-  const match = html.match(/    if \(!IS_OFFLINE_DEMO\) \{\n      AGENTS\.length = 0;[\s\S]*?\n    \}/);
+  const script = loadDeckScriptsSync();
+  const match = script.match(/if \(!IS_OFFLINE_DEMO\) \{\n  AGENTS\.length = 0;[\s\S]*?\n\}/);
   assert.ok(match, 'ordinary-entry initialization exists');
   const button = { onclick: null };
   const group = { addEventListener() {} };

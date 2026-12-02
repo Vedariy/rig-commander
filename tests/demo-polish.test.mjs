@@ -8,8 +8,9 @@ import { loadDeckPrefs, saveDeckPrefs, sanitizeBillingPlans, PREFS_STORAGE_KEY }
 import * as GanttView from '../openrig/assets/ui/gantt-view.js';
 import * as DemoFixtures from '../openrig/assets/demo/demo-fixtures.js';
 import { buildSeatRelaunchCommand } from '../openrig/assets/ontology/actions.js';
-const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+import { loadDeckScripts, loadDeckSource } from './helpers/load-deck-scripts.mjs';
+const html = await loadDeckSource();
+const script = await loadDeckScripts();
 function fixture(pathname = '/demo', stored = null) {
  const calls=[], values=new Map(stored ? [[PREFS_STORAGE_KEY,JSON.stringify(stored)]] : []);
  const context={ ...rigScope, console, location:{pathname,search:'',protocol:'http:',port:'7440',hostname:'127.0.0.1'}, navigator:{language:'en'},
