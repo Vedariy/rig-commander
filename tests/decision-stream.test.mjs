@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import * as RigDomain from '../openrig/assets/domain/index.js';
 import * as RigOntology from '../openrig/assets/ontology/index.js';
 import * as RadarView from '../openrig/assets/ui/radar-view.js';
+import * as InspectorView from '../openrig/assets/ui/inspector-view.js';
 import { buildUnifiedDecisionStream } from '../openrig/assets/domain/decision-stream.js';
 import { renderDecisionStreamHtml } from '../openrig/assets/ui/radar-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
@@ -211,4 +212,53 @@ test('openrig/index.html renderWaitRadarAndDecisions runs cleanly against real L
   assert.doesNotThrow(() => vm.runInContext('renderWaitRadarAndDecisions()', sandbox));
   assert.match(dom.get('decisionsListContainer').innerHTML, /id="decisionsStreamDrawer"/);
   assert.match(dom.get('decisionsListContainer').innerHTML, /qitem-qa-1/);
+});
+
+test('Slice 9 /demo Unified Decision Stream fuses OPERATOR, AUTO playbook, and DEMO_SHIFT_EVENTS cleanly', async () => {
+  const html = await fs.readFile(new URL('../openrig/index.html', import.meta.url), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const dom = new Map();
+  const makeEl = (id) => {
+    if (!dom.has(id)) {
+      dom.set(id, {
+        id, innerHTML: '', textContent: '', hidden: false, style: {}, dataset: {},
+        classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
+        setAttribute() {}, getAttribute: () => null
+      });
+    }
+    return dom.get(id);
+  };
+  const sandbox = {
+    console,
+    location: { pathname: '/demo', search: '', protocol: 'http:', port: '7441', hostname: '127.0.0.1', origin: 'http://127.0.0.1:7441' },
+    navigator: { language: 'en' },
+    localStorage: { getItem: () => null, setItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: {
+      addEventListener() {},
+      getElementById: (id) => makeEl(id),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      documentElement: { lang: 'en', dataset: {} },
+      body: { classList: { toggle() {}, contains: () => false } }
+    },
+    addEventListener() {},
+    requestAnimationFrame() {},
+    setTimeout() {},
+    clearTimeout() {},
+    RadarView,
+    InspectorView,
+    ...RigDomain,
+    ...RigOntology
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(script, sandbox);
+  assert.doesNotThrow(() => vm.runInContext('deckLang = "en"; seedDemoOntologyState(); localizeDemoData("en"); renderWaitRadarAndDecisions()', sandbox));
+  const decHtml = dom.get('decisionsListContainer').innerHTML;
+  assert.match(decHtml, /id="decisionsStreamDrawer"/);
+  assert.match(decHtml, /is-src-operator/);
+  assert.match(decHtml, /is-src-auto/);
+  assert.match(decHtml, /OPERATOR/);
+  assert.match(decHtml, /AUTO/);
 });

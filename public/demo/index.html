@@ -2579,7 +2579,7 @@
       const unifiedDecisions = typeof buildUnifiedDecisionStream === 'function'
         ? buildUnifiedDecisionStream({
             actionAudit: (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.actionRecords) || [],
-            shiftEvents: window.LIVE_SHIFT_DECISIONS || [],
+            shiftEvents: IS_OFFLINE_DEMO ? (window.DEMO_SHIFT_EVENTS || []) : (window.LIVE_SHIFT_DECISIONS || []),
             queueItems: LIVE_QITEMS || [],
             ganttItems: window.LIVE_GANTT || [],
             evaluations: (window.LIVE_EVALUATOR_SUMMARY && window.LIVE_EVALUATOR_SUMMARY.latestByKey) || [],
@@ -9247,6 +9247,7 @@
           {
             execId: 'demo-audit-2',
             actionId: 'compact_context',
+            evalId: 'playbook:auto_compact_idle_hot',
             targetSeatId: 'dev-coder4@core-platform',
             payloadPreview: '/compact',
             executedAt: new Date(now - 38 * 60000).toISOString(),

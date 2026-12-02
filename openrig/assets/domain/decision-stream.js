@@ -119,7 +119,10 @@ export function buildUnifiedDecisionStream({
     const statusIcon = r.postconditionStatus === 'verified' ? '✓'
       : r.postconditionStatus === 'failed' ? '✕'
       : r.postconditionStatus === 'unchanged' ? '!' : '…';
-    const isAuto = r.transport === 'auto_consent' || String(r.actionId || '').includes('auto_consent');
+    const isAuto = r.transport === 'auto_consent'
+      || String(r.actionId || '').includes('auto_consent')
+      || String(r.evalId || '').startsWith('playbook:')
+      || String(r.evalId || '').startsWith('auto_consent:');
     pushEntry({
       id: r.execId || `act-${tsMs}-${short}`,
       execId: r.execId || '',
