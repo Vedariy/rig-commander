@@ -584,8 +584,9 @@ export function renderAutoConsentTabHtml({
     `<div class="ac-tab-scroll">` +
       `${demoTrack ? `<div class="ac-demo-notice">${escapeHtml(td('autoConsent.demoTrackBanner'))}</div>` : ''}` +
       `${cfg.masterPaused ? `<div class="ac-paused-banner"><span>${escapeHtml(td('autoConsent.pausedBanner'))}</span><button type="button" class="action-pill key-proceed" data-auto-consent-action="resume-all"${disabledAttr}>${escapeHtml(td('autoConsent.resumeAllBtn'))}</button></div>` : ''}` +
-      `<div class="ac-subtitle-box">${escapeHtml(td('autoConsent.subtitle'))}</div>` +
-      `${(!cfg.enabled && !cfg.masterPaused) ? `<div class="ac-effective-bar" role="status">${escapeHtml(td('autoConsent.effectiveOffBanner'))}</div>` : ''}` +
+      `${(!cfg.enabled && !cfg.masterPaused)
+        ? `<div class="ac-effective-bar" role="status"><div class="ac-effective-main">${escapeHtml(td('autoConsent.effectiveOffBanner'))}</div><div class="ac-effective-sub">${escapeHtml(td('autoConsent.subtitle'))}</div></div>`
+        : `<div class="ac-subtitle-box">${escapeHtml(td('autoConsent.subtitle'))}</div>`}` +
 
       `<div class="ac-top-grid">` +
         `<section class="ac-card ac-master-card">` +

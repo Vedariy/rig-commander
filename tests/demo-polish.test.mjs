@@ -126,3 +126,19 @@ test('Slice 10 Mobile PWA 2.0 overrides desktop collapsed rails, restores bottom
  assert.match(html,/function centerMobileCanvasOnSelectedNode\(\)/);
  assert.match(html,/badge\.classList\.toggle\('is-warn',\s*p0 === 0 && p1 > 0\)/);
 });
+
+test('Slice 13 panel polish: hero --tmux-socket toggle, guide verify link, deduplicated Auto-Consent OFF banner, inline 2x/5s badge, and >=24/28px desktop targets',async ()=>{
+ const landing=await fs.readFile(new URL('../landing/index.html',import.meta.url),'utf8');
+ const guide=await fs.readFile(new URL('../landing/guide.html',import.meta.url),'utf8');
+ const css=await fs.readFile(new URL('../openrig/assets/styles/deck.css',import.meta.url),'utf8');
+ const insp=await fs.readFile(new URL('../openrig/assets/ui/inspector-view.js',import.meta.url),'utf8');
+ const ac=await fs.readFile(new URL('../openrig/assets/ui/auto-consent-view.js',import.meta.url),'utf8');
+ assert.match(landing,/id="heroSocketToggle"[^>]*onclick="toggleHeroSocket\(\)"/);
+ assert.match(landing,/--tmux-socket agents/);
+ assert.match(guide,/id="verify-sigstore"/);
+ assert.match(guide,/href="#verify-sigstore"/);
+ assert.match(insp,/class="hitl-always-badge"/);
+ assert.match(ac,/class="ac-effective-bar"[^>]*><div class="ac-effective-main"/);
+ assert.match(css,/\.header-view-capsule \.header-icon\s*\{[^}]*width:\s*28px;\s*height:\s*28px;/);
+ assert.match(css,/\.topbar-brand-desktop \.live-dot\s*\{[^}]*min-height:\s*24px;/);
+});

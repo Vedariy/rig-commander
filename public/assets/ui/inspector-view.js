@@ -320,7 +320,8 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     const icon = opt.isCancel ? '✕' : (isPrimarySlot ? '✓' : '▸');
     const countdown = isAlways ? '<span class="hitl-confirm-countdown" hidden></span>' : '';
     const badgeText = /^\d+$/.test(String(opt.badge || '')) ? `${opt.badge}.` : String(opt.badge || '');
-    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>`;
+    const alwaysTag = isAlways ? `<span class="hitl-always-badge">${escapeHtml(td('insp.hitlAlwaysInlineTag'))}</span>` : '';
+    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>${alwaysTag}`;
     const btnTitle = isAlways ? `${opt.fullText} — ${td('insp.hitlAlwaysScopeNote')}` : opt.fullText;
     return `<button type="button" class="${cls}" title="${escapeHtml(btnTitle)}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(opt.keyStroke)}" data-status="${escapeHtml(statusElId)}"${confirmAttrs}${lockAttrs} onclick="triggerPromptOption(this)">${labelHtml}</button>`;
   };

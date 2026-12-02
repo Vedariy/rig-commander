@@ -434,6 +434,42 @@
       gap: 6px;
       max-width: 100%;
     }
+    .hero-cli-row {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 100%;
+    }
+    .cli-socket-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 46px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px dashed rgba(56, 189, 248, 0.42);
+      background: rgba(8, 16, 32, 0.78);
+      color: #7dd3fc;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .cli-socket-toggle:hover {
+      border-color: var(--cyan);
+      background: rgba(14, 165, 233, 0.14);
+      color: #f8fafc;
+    }
+    .cli-socket-toggle[aria-pressed="true"] {
+      border-style: solid;
+      border-color: rgba(16, 185, 129, 0.65);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+    }
     .hero-cli-note {
       font-family: var(--font-mono);
       font-size: 11px;
@@ -2261,15 +2297,20 @@
             <span>→</span>
           </a>
           <div class="hero-cli-group">
-            <div class="cli-copy-box" role="button" tabindex="0" onclick="copyCli('npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyCli('npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs');}" title="Click to copy safe tmux-only read-only CLI command" data-i18n-title="hero.cliTitle">
-              <span class="cli-prompt">$</span>
-              <span class="cli-cmd-text">npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
-              <span class="cli-copy-pill" data-i18n="hero.copyBtn">Copy</span>
+            <div class="hero-cli-row">
+              <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe tmux-only read-only CLI command" data-i18n-title="hero.cliTitle">
+                <span class="cli-prompt">$</span>
+                <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
+                <span class="cli-copy-pill" data-i18n="hero.copyBtn">Copy</span>
+              </div>
+              <button type="button" class="cli-socket-toggle" id="heroSocketToggle" aria-pressed="false" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
+                <span id="heroSocketToggleIcon">+</span> <span class="nowrap-flag">--tmux-socket agents</span>
+              </button>
             </div>
           </div>
         </div>
         <div class="hero-cli-note" data-i18n-html="hero.cliNote">
-          0-setup demo · tmux-only zero-write inspection (drop <code>--no-session-logs</code> for $ &amp; CTX) · <a href="/guide#quickstart" style="color:#7dd3fc;">--tmux-socket isolation →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>
+          Reads only tmux panes on this socket (0 writes, no <code>~/.claude</code>/<code>~/.codex</code> logs) · Toggle <code>--tmux-socket agents</code> to isolate from prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Verify Sigstore →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>
         </div>
       </div>
 
@@ -3259,7 +3300,8 @@ $ npx playwright test e2e/boundaries.spec.ts
         'hero.demoCtaShort': '▶ Interactive Demo',
         'hero.demoTag': '0 SETUP',
         'hero.copyBtn': 'Copy',
-        'hero.cliNote': '0-setup demo · tmux-only zero-write inspection (drop <code>--no-session-logs</code> for $ &amp; CTX) · <a href="/guide#quickstart" style="color:#7dd3fc;">--tmux-socket isolation →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>',
+        'hero.cliNote': 'Reads only tmux panes on this socket (0 writes, no <code>~/.claude</code>/<code>~/.codex</code> logs) · Toggle <code>--tmux-socket agents</code> to isolate from prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Verify Sigstore →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>',
+        'hero.socketTitle': 'Add --tmux-socket agents to isolate RigCommander from adjacent prod SSH panes',
         'qr.title': '📱 Open RigCommander Mobile PWA',
         'qr.sub': 'Point your iPhone or Android camera at the QR code to launch the mobile Command Deck:',
         'qr.ios': 'iOS: Safari → Share ⬆ → "Add to Home Screen"',
@@ -3464,7 +3506,8 @@ $ npx playwright test e2e/boundaries.spec.ts
         'hero.demoCtaShort': '▶ Интерактивное демо',
         'hero.demoTag': 'БЕЗ УСТАНОВКИ',
         'hero.copyBtn': 'Копировать',
-        'hero.cliNote': 'Демо без установки · осмотр только tmux без записи (уберите <code>--no-session-logs</code> для $ и CTX) · <a href="/guide#quickstart" style="color:#7dd3fc;">Изоляция --tmux-socket →</a> · <a href="/passport" style="color:#7dd3fc;">Паспорт →</a>',
+        'hero.cliNote': 'Читает только панели tmux на этом сокете (0 записей, без логов <code>~/.claude</code>/<code>~/.codex</code>) · Включите <code>--tmux-socket agents</code> для изоляции от prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Проверка подписи →</a> · <a href="/passport" style="color:#7dd3fc;">Паспорт →</a>',
+        'hero.socketTitle': 'Добавить --tmux-socket agents для изоляции от соседних prod SSH-панелей',
         'qr.title': '📱 Открыть мобильную PWA-версию',
         'qr.sub': 'Наведи камеру iPhone или Android на QR-код — откроется мобильный Command Deck:',
         'qr.ios': 'iOS: Safari → «Поделиться» ⬆ → «На экран „Домой“»',
@@ -3681,6 +3724,28 @@ $ npx playwright test e2e/boundaries.spec.ts
       });
 
       try { localStorage.setItem('rigcommander_lang', currentLang); } catch {}
+    }
+
+    let heroUseIsolatedSocket = false;
+    function getHeroCliCommand() {
+      const base = 'npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs';
+      return heroUseIsolatedSocket ? `${base} --tmux-socket agents` : base;
+    }
+    function toggleHeroSocket() {
+      heroUseIsolatedSocket = !heroUseIsolatedSocket;
+      const btn = document.getElementById('heroSocketToggle');
+      const ico = document.getElementById('heroSocketToggleIcon');
+      const txt = document.getElementById('heroCliCmdText');
+      if (btn) btn.setAttribute('aria-pressed', heroUseIsolatedSocket ? 'true' : 'false');
+      if (ico) ico.textContent = heroUseIsolatedSocket ? '✓' : '+';
+      if (txt) {
+        txt.innerHTML = heroUseIsolatedSocket
+          ? 'npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span>'
+          : 'npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>';
+      }
+    }
+    function copyHeroCli() {
+      copyCli(getHeroCliCommand());
     }
 
     // Copy CLI installer

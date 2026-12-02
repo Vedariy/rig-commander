@@ -8123,7 +8123,7 @@ body.demo-mode .hud-header {
     font-size: 10px;
     font-weight: 800;
     padding: 2px 7px;
-    min-height: 22px;
+    min-height: 24px;
     letter-spacing: 0.5px;
   }
   .topbar-center {
@@ -9976,9 +9976,33 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   background: rgba(15, 23, 42, 0.72);
 }
 .header-view-capsule .header-icon {
-  width: 26px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 5px;
+}
+.hitl-always-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  background: rgba(251, 191, 36, 0.10);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ac-effective-main {
+  font-weight: 700;
+  color: #f8fafc;
+}
+.ac-effective-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .triage-tools > summary {

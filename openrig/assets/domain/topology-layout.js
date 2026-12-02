@@ -1421,17 +1421,25 @@ function computeZoneGeometry(rowSlices, rigMeta, cw, ch, { pad, padTop = pad, ga
           ? Math.max(320, cardH * 2 + 168 + insetTop + insetBottom)
           : Math.max(240, cardH + 128 + insetTop + insetBottom);
       } else {
-        let tierRows = 0;
+        let tierHeightSum = 0;
+        const rowGap = ch <= 640 ? 34 : 44;
         for (const bucket of [0, 1, 2]) {
-          tierRows += splitIntoBalancedRows(
-            stageItems.filter(it => it.role.bucket === bucket),
+          const bItems = stageItems.filter(it => it.role.bucket === bucket);
+          if (bItems.length === 0) continue;
+          const bRows = splitIntoBalancedRows(
+            bItems,
             Math.max(180, innerW - 28),
             20,
             4
-          ).length;
+          );
+          for (const rItems of bRows) {
+            const rowH = Math.max(...rItems.map(it => it.box.height));
+            tierHeightSum += rowH + rowGap;
+          }
         }
-        const benchExtra = dormantCount > 0 ? 54 : 0;
-        estH = Math.max(340, 82 + tierRows * (cardH + 50) + benchExtra) + insetTop + insetBottom;
+        const benchExtra = dormantCount > 0 ? 48 : 0;
+        const topHeadroom = ch <= 640 ? 44 : 68;
+        estH = Math.max(300, topHeadroom + tierHeightSum + benchExtra) + insetTop + insetBottom;
       }
       if (estH > minH) minH = estH;
     }
@@ -1770,7 +1778,7 @@ export function computeTopologyLayout({
     });
   } else if (dormantNodes.length === 0) {
     // Dynamic mode when 0 dormant nodes (or hideIdleNodes ON): active stage owns 100% height above any bottom pill
-    const stageTopY = detailed ? (DETAILED_TOP_EXTRA + 10) : 46;
+    const stageTopY = detailed ? (DETAILED_TOP_EXTRA + 10) : (effectiveCh <= 560 ? 28 : 46);
     const stageBottomY = Math.max(stageTopY + 80, effectiveCh - (detailed ? 18 : 26));
     placedItems = layoutDynamicStage(activeNodes, activeEdges, cw, stageTopY, stageBottomY, {
       detailed,
@@ -1827,8 +1835,10 @@ export function computeTopologyLayout({
       }
     });
 
-    const stageTopY = detailed ? (DETAILED_TOP_EXTRA + 10) : 46;
-    const stageBottomY = Math.max(stageTopY + 72, separatorPx - (detailed ? 20 : 34));
+    const stageTopY = detailed ? (DETAILED_TOP_EXTRA + 10) : (effectiveCh <= 560 ? 28 : 46);
+    const maxActiveH = activeNodes.reduce((m, a) => Math.max(m, resolveBox(a, 'active', { detailed, measuredBoxes }).height), 44);
+    const bottomClearance = detailed ? 20 : Math.max(34, Math.ceil(maxActiveH / 2) + 8);
+    const stageBottomY = Math.max(stageTopY + 72, separatorPx - bottomClearance);
     const stageItems = layoutDynamicStage(activeNodes, activeEdges, cw, stageTopY, stageBottomY, {
       detailed,
       measuredBoxes
