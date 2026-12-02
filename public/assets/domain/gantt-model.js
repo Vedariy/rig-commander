@@ -1,4 +1,5 @@
 import { seatInRigScope } from './rig-scope.js';
+import { inferEpicGroups } from './shift-digest.js';
 /**
  * Operational Task Gantt & Handoff Sequence Domain Engine (Pure Module, zero DOM).
  *
@@ -12,7 +13,7 @@ import { seatInRigScope } from './rig-scope.js';
 
 export const GANTT_LONG_WAIT_MS = 15 * 60 * 1000;
 export const GANTT_MODES = Object.freeze(['timeline', 'sequence']);
-export const GANTT_GROUP_MODES = Object.freeze(['agent', 'chain']);
+export const GANTT_GROUP_MODES = Object.freeze(['agent', 'chain', 'epic']);
 
 export function ganttChainColor(key) {
   let h = 2166136261;
@@ -495,6 +496,62 @@ export function groupGanttLanesByRig(lanes = []) {
   });
   return {
     multiRig: groups.length >= 2,
+    groups
+  };
+}
+
+/**
+ * Groups chain-mode Gantt lanes into Epic sections using the same pure `inferEpicGroups`
+ * classifier as Shift Handover 2.0, so Gantt and Shift Digest share identical Epic taxonomy.
+ */
+export function groupGanttLanesByEpic(lanes = []) {
+  const list = Array.isArray(lanes) ? lanes : [];
+  const annotated = inferEpicGroups(list.map(lane => {
+    const cleanSlice = String(lane.key || '').replace(/^slice:/i, '').trim();
+    const firstSpan = Array.isArray(lane.spans) && lane.spans[0] ? lane.spans[0] : {};
+    return {
+      lane,
+      slice: cleanSlice || lane.label || '',
+      explicitEpic: firstSpan.mission || firstSpan.epic || '',
+      project: firstSpan.project || '',
+      rigId: lane.rigId || 'local'
+    };
+  }));
+
+  const byEpic = new Map();
+  for (const item of annotated) {
+    const epicKey = item.epic || 'general';
+    if (!byEpic.has(epicKey)) {
+      byEpic.set(epicKey, {
+        rigId: epicKey,
+        epic: epicKey,
+        isEpicGroup: true,
+        isSwarm: Boolean(item.lane.isSwarm || String(epicKey).startsWith('swarm-')),
+        lanes: [],
+        spanCount: 0,
+        openCount: 0,
+        doneCount: 0
+      });
+    }
+    const g = byEpic.get(epicKey);
+    g.lanes.push(item.lane);
+    g.spanCount += item.lane.spanCount || (item.lane.spans ? item.lane.spans.length : 0);
+    if (item.lane.hasOpen) g.openCount += 1;
+    else g.doneCount += 1;
+  }
+
+  const groups = [...byEpic.values()].map(g => {
+    const total = g.lanes.length;
+    return { ...g, progressPct: total > 0 ? Math.round((g.doneCount / total) * 100) : 0 };
+  }).sort((a, b) => {
+    if (a.isSwarm !== b.isSwarm) return a.isSwarm ? 1 : -1;
+    if (a.openCount !== b.openCount) return b.openCount - a.openCount;
+    return (b.lanes.length - a.lanes.length) || (b.spanCount - a.spanCount) || a.epic.localeCompare(b.epic);
+  });
+
+  return {
+    multiRig: groups.length >= 1,
+    isEpicGrouping: true,
     groups
   };
 }

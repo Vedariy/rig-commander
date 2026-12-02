@@ -17,12 +17,13 @@ export const DEFAULT_DECK_PREFS = Object.freeze({
   graphLayout: 'dynamic', // 'dynamic' | 'fixed'
   ganttWindowH: 6, // 0.5 | 1 | 6 | 24
   ganttMode: 'timeline', // 'timeline' | 'sequence'
-  ganttGroupBy: 'agent', // 'agent' | 'chain'
+  ganttGroupBy: 'agent', // 'agent' | 'chain' | 'epic'
   ganttHideNoise: true,
   density: 'fit', // 'fit' | 'detailed'
   sidebarLeftCollapsed: false,
   sidebarRightCollapsed: false,
   swimlanesCollapsed: false,
+  swimlanesGroupByEpic: false,
   autoFollow: true,
   audioRadarOn: false,
   desktopNotifications: false,
@@ -38,7 +39,7 @@ const VALID_CENTER = new Set(['graph', 'gantt']);
 const VALID_GRAPH_LAYOUT = new Set(['dynamic', 'fixed']);
 const VALID_GANTT_H = new Set([0.5, 1, 6, 24]);
 const VALID_GANTT_MODE = new Set(['timeline', 'sequence']);
-const VALID_GANTT_GROUP = new Set(['agent', 'chain']);
+const VALID_GANTT_GROUP = new Set(['agent', 'chain', 'epic']);
 const VALID_DENSITY = new Set(['fit', 'detailed']);
 const VALID_INSP_TAB = new Set(['rules', 'fallback', 'memory']);
 const VALID_BUDGET_WIN = new Set(BUDGET_WINDOWS);
@@ -72,6 +73,7 @@ export function sanitizeDeckPrefs(raw = {}) {
     sidebarLeftCollapsed: typeof src.sidebarLeftCollapsed === 'boolean' ? src.sidebarLeftCollapsed : DEFAULT_DECK_PREFS.sidebarLeftCollapsed,
     sidebarRightCollapsed: typeof src.sidebarRightCollapsed === 'boolean' ? src.sidebarRightCollapsed : DEFAULT_DECK_PREFS.sidebarRightCollapsed,
     swimlanesCollapsed: typeof src.swimlanesCollapsed === 'boolean' ? src.swimlanesCollapsed : DEFAULT_DECK_PREFS.swimlanesCollapsed,
+    swimlanesGroupByEpic: typeof src.swimlanesGroupByEpic === 'boolean' ? src.swimlanesGroupByEpic : DEFAULT_DECK_PREFS.swimlanesGroupByEpic,
     autoFollow: typeof src.autoFollow === 'boolean' ? src.autoFollow : DEFAULT_DECK_PREFS.autoFollow,
     audioRadarOn: typeof src.audioRadarOn === 'boolean' ? src.audioRadarOn : DEFAULT_DECK_PREFS.audioRadarOn,
     desktopNotifications: typeof src.desktopNotifications === 'boolean' ? src.desktopNotifications : DEFAULT_DECK_PREFS.desktopNotifications,

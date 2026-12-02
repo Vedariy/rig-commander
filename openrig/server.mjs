@@ -37,6 +37,7 @@ import {
 } from './assets/domain/context-lineage.js';
 import { collectFleetGitRadar } from './lib/git-radar.mjs';
 import { ShiftHistoryStore } from './lib/shift-history.mjs';
+import { ShiftLedgerStore } from './lib/shift-ledger.mjs';
 import { SsePushHub, formatSseFrame } from './lib/sse-hub.mjs';
 import { SafePlaybookEngine } from './lib/playbook-engine.mjs';
 import { AutoConsentEngine, deriveSeatSessionEpoch } from './lib/auto-consent-engine.mjs';
@@ -131,6 +132,7 @@ fleetIntelligence.registerDetector({
   evaluate: () => (Array.isArray(latestDriftFindings) ? latestDriftFindings : [])
 });
 const shiftHistory = new ShiftHistoryStore({ readOnly: READ_ONLY_MODE });
+const shiftLedger = new ShiftLedgerStore({ readOnly: READ_ONLY_MODE });
 const actionAudit = new ActionAuditLog({
   maxRecords: 100,
   onRecordChange: (entry) => {
@@ -2137,7 +2139,7 @@ registerGuardrailRoutes(registry, {
 registerPlaybookRoutes(registry, { guardrailStatus, playbookEngine, sseHub, getFleetSnapshot, actionAudit, circuitBreaker });
 registerAutoConsentRoutes(registry, { autoConsent, invalidateTelemetryCache });
 registerGitShiftRoutes(registry, {
-  getPort, remoteAccess, selfUpdater, getFleetSnapshot, boundedMapSet, getTelemetryBundle, shiftHistory, actionAudit
+  getPort, remoteAccess, selfUpdater, getFleetSnapshot, boundedMapSet, getTelemetryBundle, shiftHistory, shiftLedger, sseHub, actionAudit
 });
 async function attachSeatTerminal({ isRemote, json, body: payload }) {
   if (READ_ONLY_MODE) {
@@ -2502,6 +2504,7 @@ export {
 const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMainModule) {
   shiftHistory.loadSync();
+  shiftLedger.loadSync();
   if (!READ_ONLY_MODE && telegramBridge.isConfigured()) {
     telegramBridge.startPolling();
   }

@@ -15,20 +15,77 @@ export function renderShiftDigestModalHtml(digest, opts = {}) {
     activeDigestFilter = 'all',
     activeDigestSliceFilter = '',
     shiftSessionPrevVisitMs = 0,
-    fallbackHistoryMeta = null
+    fallbackHistoryMeta = null,
+    selectedShiftId = '',
+    rotateFormOpen = false,
+    readOnlyMode = false
   } = opts;
 
   const k = digest.kpis || {};
   const locale = lang === 'en' ? 'en-US' : 'ru-RU';
+  const activeShift = digest.activeShift || null;
+  const recentShifts = Array.isArray(digest.recentShifts) ? digest.recentShifts : [];
+  const viewingShift = digest.viewingShift || null;
+  const epicHistory = digest.epicHistory || {};
+  const shiftComp = digest.shiftComparison || null;
 
   const winButtons = [];
-  if (shiftSessionPrevVisitMs > 0) {
+  if (activeShift && !viewingShift) {
+    winButtons.push(['shift', `📋 ${td('digest.winShift')}`]);
+  }
+  if (shiftSessionPrevVisitMs > 0 && !viewingShift) {
     winButtons.push(['visit', `⏱ ${td('digest.winVisit')}`]);
   }
-  winButtons.push([1, td('digest.win1h')], [4, td('digest.win4h')], [8, td('digest.win8h')], [24, td('digest.win24h')]);
+  if (!viewingShift) {
+    winButtons.push([1, td('digest.win1h')], [4, td('digest.win4h')], [8, td('digest.win8h')], [24, td('digest.win24h')]);
+  }
+
+  const fmtShiftOptTime = (iso) => {
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
+    } catch { return ''; }
+  };
+
+  const shiftSelectorHtml = (activeShift || recentShifts.length > 0) ? `
+    <div class="digest-shift-ledger-bar">
+      <div class="digest-shift-selector-wrap">
+        <span class="digest-shift-lbl">${escapeHtml(td('digest.shiftSelectorLabel'))}</span>
+        <select class="digest-shift-select" aria-label="${escapeHtml(td('digest.shiftSelectorLabel'))}" onchange="selectShiftLedgerRecord(this.value)">
+          <option value=""${!selectedShiftId ? ' selected' : ''}>${escapeHtml(td('digest.shiftCurrentOpt', { label: (activeShift && activeShift.label) || td('digest.winShift') }))}</option>
+          ${recentShifts.map(sh => {
+            const sk = sh.kpis || {};
+            const optText = `${sh.label} (${fmtShiftOptTime(sh.endedAt)} · ${sk.completedSlicesCount || 0}✓/${sk.epicsCount || 0}ep)`;
+            return `<option value="${escapeHtml(sh.shiftId)}"${selectedShiftId === sh.shiftId ? ' selected' : ''}>${escapeHtml(optText)}</option>`;
+          }).join('')}
+        </select>
+      </div>
+      ${viewingShift
+        ? `<button type="button" class="action-pill" style="font-size:10.5px;" onclick="selectShiftLedgerRecord('')">${escapeHtml(td('digest.backToCurrent'))}</button>`
+        : (!readOnlyMode
+            ? `<button type="button" class="action-pill digest-rotate-btn" onclick="toggleRotateShiftForm()">${escapeHtml(td('digest.rotateBtn'))}</button>`
+            : '')}
+    </div>
+    ${rotateFormOpen && !viewingShift && !readOnlyMode ? `
+      <div class="digest-rotate-form">
+        <div class="digest-rotate-form-title">📋 ${escapeHtml(td('digest.rotateTitle'))}</div>
+        <div class="digest-rotate-form-row">
+          <input id="shiftRotateNextLabel" type="text" class="digest-rotate-input" maxlength="96" placeholder="${escapeHtml(td('digest.rotateLabelPlaceholder'))}" />
+          <input id="shiftRotateNote" type="text" class="digest-rotate-input" maxlength="240" placeholder="${escapeHtml(td('digest.rotateNotePlaceholder'))}" />
+          <button type="button" class="action-pill key-proceed" style="font-weight:700; white-space:nowrap;" onclick="submitRotateShift()">${escapeHtml(td('digest.rotateConfirmBtn'))}</button>
+          <button type="button" class="action-pill" onclick="toggleRotateShiftForm(false)">${escapeHtml(td('digest.rotateCancelBtn'))}</button>
+        </div>
+      </div>` : ''}
+    ${viewingShift ? `
+      <div class="digest-archived-banner">
+        <span>🗂️ ${escapeHtml(td('digest.viewingArchived', { label: viewingShift.label }))}${viewingShift.note ? ` — <em>${escapeHtml(viewingShift.note)}</em>` : ''}</span>
+      </div>` : ''}
+  ` : '';
 
   const windowBarHtml = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-family:var(--font-mono); font-size:11px;">
+    ${shiftSelectorHtml}
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; font-family:var(--font-mono); font-size:11px;">
       <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
         ${winButtons.map(([wk, lbl]) => `
           <button type="button" class="hud-segment-btn ${String(activeDigestWindow) === String(wk) ? 'active' : ''}" data-digest-win="${escapeHtml(String(wk))}" onclick="setShiftDigestWindow(${typeof wk === 'number' ? wk : `'${wk}'`})">${escapeHtml(lbl)}</button>
@@ -39,6 +96,17 @@ export function renderShiftDigestModalHtml(digest, opts = {}) {
       </span>
     </div>
   `;
+
+  const fmtSigned = (n) => (n > 0 ? `+${n}` : `${n}`);
+  const comparisonBarHtml = shiftComp && !viewingShift ? `
+    <div class="digest-compare-bar">
+      <span class="digest-compare-title">⇄ ${escapeHtml(td('digest.vsPrevTitle', { label: shiftComp.prevLabel }))}</span>
+      <span class="digest-compare-chip ${shiftComp.completedDelta > 0 ? 'is-good' : ''}">${escapeHtml(td('digest.vsDone'))} ${fmtSigned(shiftComp.completedDelta)}</span>
+      <span class="digest-compare-chip ${shiftComp.blockedDelta < 0 ? 'is-good' : (shiftComp.blockedDelta > 0 ? 'is-bad' : '')}">${escapeHtml(td('digest.vsBlocked'))} ${fmtSigned(shiftComp.blockedDelta)}</span>
+      ${shiftComp.epicsAdvanced && shiftComp.epicsAdvanced.length > 0 ? `<span class="digest-compare-chip is-good">↗ ${escapeHtml(td('digest.vsAdvanced'))}: ${escapeHtml(shiftComp.epicsAdvanced.slice(0, 2).map(e => `${e.epic}${e.deltaPct > 0 ? ` +${e.deltaPct}%` : ''}`).join(', '))}</span>` : ''}
+      ${shiftComp.epicsStalled && shiftComp.epicsStalled.length > 0 ? `<span class="digest-compare-chip is-warn">⏸ ${escapeHtml(td('digest.vsStalled'))}: ${escapeHtml(shiftComp.epicsStalled.slice(0, 2).map(e => e.epic).join(', '))}</span>` : ''}
+    </div>
+  ` : '';
 
   const kpisHtml = `
     <div class="digest-kpi-grid">
@@ -132,6 +200,13 @@ export function renderShiftDigestModalHtml(digest, opts = {}) {
                   ${showSummary || hasSeats ? `<div class="digest-epic-slice-sub">${showSummary ? escapeHtml(s.latestSummary) : ''}${hasSeats ? `${showSummary ? ' · ' : ''}<span style="color:#64748b;">${escapeHtml(s.seats.join(', '))}</span>` : ''}</div>` : ''}
                 </div>`;
             }).join('');
+            const hist = epicHistory[ep.epic] || null;
+            const trailHtml = hist && hist.shiftsSpan >= 2 ? `
+              <div class="digest-epic-shift-trail">
+                <span class="digest-epic-span-pill">🕒 ${escapeHtml(td('digest.epicShiftSpan', { n: hist.shiftsSpan }))}</span>
+                ${hist.stalled ? `<span class="digest-epic-stalled-pill">${escapeHtml(td('digest.epicStalledBadge'))}</span>` : ''}
+                <span class="digest-epic-trail-steps">${hist.trail.slice(-4).map(st => `${escapeHtml(st.isCurrent ? (lang === 'en' ? 'Now' : 'Сейчас') : st.label.slice(0, 14))} ${st.progressPct}%`).join(' → ')}</span>
+              </div>` : '';
             return `
               <div class="digest-epic-card ${epTone}">
                 <div class="digest-epic-head">
@@ -140,6 +215,7 @@ export function renderShiftDigestModalHtml(digest, opts = {}) {
                   <span class="digest-epic-counts">${ep.completedCount}/${ep.totalSlices} · ${ep.progressPct}%</span>
                   ${ep.shiftEventsCount > 0 ? `<span class="digest-slice-ev">⚡ ${escapeHtml(td('digest.shiftCorrEvents', { n: ep.shiftEventsCount }))}</span>` : ''}
                 </div>
+                ${trailHtml}
                 <div class="digest-epic-bar"><span class="${epTone}" style="width:${ep.progressPct}%"></span></div>
                 <div class="digest-epic-slices">${sliceRowsHtml}</div>
               </div>`;
@@ -224,5 +300,5 @@ export function renderShiftDigestModalHtml(digest, opts = {}) {
     </div>
   `;
 
-  return `${windowBarHtml}${kpisHtml}${attentionHtml}${epicsHtml}${timelineHtml}${footerHtml}`;
+  return `${windowBarHtml}${kpisHtml}${comparisonBarHtml}${attentionHtml}${epicsHtml}${timelineHtml}${footerHtml}`;
 }

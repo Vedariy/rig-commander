@@ -551,3 +551,108 @@ export function buildDemoEvalVerdict(scope, targetId, tier, opts = {}) {
     createdAt: nowIso
   };
 }
+
+export function buildDemoClosedShifts(now = Date.now(), lang = 'ru') {
+  const en = lang === 'en';
+  const h = 3600000;
+  return [
+    {
+      shiftId: 'shift-demo-night',
+      label: en ? 'Night Shift' : 'Ночная смена',
+      status: 'closed',
+      startedAt: new Date(now - 18 * h).toISOString(),
+      endedAt: new Date(now - 10 * h).toISOString(),
+      rigFilter: 'all',
+      note: en ? 'Baseline refactor + initial boundary harness.' : 'Базовый рефакторинг и первичный прогон границ.',
+      kpis: {
+        completedSlicesCount: 0,
+        activeSlicesCount: 4,
+        blockedSlicesCount: 2,
+        epicsCount: 2,
+        openAttentionNowCount: 2,
+        p0NowCount: 1,
+        incidentsCount: 3,
+        actionsCount: 2,
+        verifiedActionsCount: 2,
+        compactionsCount: 1,
+        spendUsd: 3.10,
+        totalTokens: 420000,
+        spendSource: 'checkpoints'
+      },
+      epics: [
+        {
+          epic: 'elb', status: 'active', totalSlices: 2, completedCount: 0, activeCount: 2, blockedCount: 1, progressPct: 0, shiftEventsCount: 1,
+          slices: [
+            { slice: 'elb-003', epic: 'elb', status: 'active', inShiftDelta: 'started_in_shift', qaRounds: 0, seats: ['dev-coder5'], fullSeatIds: ['dev-coder5@core-platform'], latestSummary: en ? 'Started ELB-003 boundary pass' : 'Старт ELB-003: границы загрузки', shiftEventsCount: 1 },
+            { slice: 'elb-004', epic: 'elb', status: 'blocked', inShiftDelta: 'started_in_shift', qaRounds: 0, seats: ['dev-coder'], fullSeatIds: ['dev-coder@core-platform'], latestSummary: en ? 'ELB-004 lazy boundary cache draft' : 'Драфт ELB-004: кеш ленивых границ', shiftEventsCount: 0 }
+          ]
+        },
+        {
+          epic: 'core-platform', status: 'blocked', totalSlices: 2, completedCount: 0, activeCount: 2, blockedCount: 1, progressPct: 0, shiftEventsCount: 2,
+          slices: [
+            { slice: 'tts-strict-chunked', epic: 'core-platform', status: 'active', inShiftDelta: 'started_in_shift', qaRounds: 1, seats: ['dev-coder4'], fullSeatIds: ['dev-coder4@core-platform'], latestSummary: en ? 'Chunk validation draft' : 'Драфт валидации чанков', shiftEventsCount: 1 },
+            { slice: 'pi-worker', epic: 'core-platform', status: 'blocked', inShiftDelta: 'started_in_shift', qaRounds: 0, seats: ['dev-coder3'], fullSeatIds: ['dev-coder3@core-platform'], latestSummary: en ? 'Waiting on retry loop' : 'Ожидание retry loop', shiftEventsCount: 1 }
+          ]
+        }
+      ],
+      completedSlices: [],
+      activeSlices: [
+        { slice: 'elb-003', epic: 'elb', status: 'active', inShiftDelta: 'started_in_shift', qaRounds: 0, seats: ['dev-coder5'], fullSeatIds: ['dev-coder5@core-platform'], latestSummary: en ? 'Started ELB-003 boundary pass' : 'Старт ELB-003: границы загрузки' },
+        { slice: 'elb-004', epic: 'elb', status: 'blocked', inShiftDelta: 'started_in_shift', qaRounds: 0, seats: ['dev-coder'], fullSeatIds: ['dev-coder@core-platform'], latestSummary: en ? 'ELB-004 lazy boundary cache draft' : 'Драфт ELB-004: кеш ленивых границ' },
+        { slice: 'tts-strict-chunked', epic: 'core-platform', status: 'active', inShiftDelta: 'started_in_shift', qaRounds: 1, seats: ['dev-coder4'], fullSeatIds: ['dev-coder4@core-platform'], latestSummary: en ? 'Chunk validation draft' : 'Драфт валидации чанков' },
+        { slice: 'pi-worker', epic: 'core-platform', status: 'blocked', inShiftDelta: 'started_in_shift', qaRounds: 0, seats: ['dev-coder3'], fullSeatIds: ['dev-coder3@core-platform'], latestSummary: en ? 'Waiting on retry loop' : 'Ожидание retry loop' }
+      ],
+      openAttentionNow: [],
+      recentDecisions: []
+    },
+    {
+      shiftId: 'shift-demo-morning',
+      label: en ? 'Morning Shift' : 'Утренняя смена',
+      status: 'closed',
+      startedAt: new Date(now - 10 * h).toISOString(),
+      endedAt: new Date(now - 3 * h).toISOString(),
+      rigFilter: 'all',
+      note: en ? 'ELB-003 ready for QA; pi-worker still parked.' : 'ELB-003 подготовлен к QA; pi-worker ещё припаркован.',
+      kpis: {
+        completedSlicesCount: 0,
+        activeSlicesCount: 4,
+        blockedSlicesCount: 2,
+        epicsCount: 2,
+        openAttentionNowCount: 2,
+        p0NowCount: 1,
+        incidentsCount: 2,
+        actionsCount: 3,
+        verifiedActionsCount: 2,
+        compactionsCount: 1,
+        spendUsd: 4.45,
+        totalTokens: 610000,
+        spendSource: 'checkpoints'
+      },
+      epics: [
+        {
+          epic: 'elb', status: 'active', totalSlices: 2, completedCount: 0, activeCount: 2, blockedCount: 1, progressPct: 0, shiftEventsCount: 1,
+          slices: [
+            { slice: 'elb-003', epic: 'elb', status: 'in_qa', inShiftDelta: 'continued_in_shift', qaRounds: 1, seats: ['dev-coder5', 'dev-check'], fullSeatIds: ['dev-coder5@core-platform', 'dev-check@core-platform'], latestSummary: en ? 'ELB-003 in QA verification' : 'ELB-003 на проверке QA', shiftEventsCount: 1 },
+            { slice: 'elb-004', epic: 'elb', status: 'blocked', inShiftDelta: 'continued_in_shift', qaRounds: 0, seats: ['dev-coder'], fullSeatIds: ['dev-coder@core-platform'], latestSummary: en ? 'ELB-004 cache invalidation pending arch' : 'ELB-004 ждёт ревью архитектуры', shiftEventsCount: 0 }
+          ]
+        },
+        {
+          epic: 'core-platform', status: 'blocked', totalSlices: 2, completedCount: 0, activeCount: 2, blockedCount: 1, progressPct: 0, shiftEventsCount: 2,
+          slices: [
+            { slice: 'tts-strict-chunked', epic: 'core-platform', status: 'active', inShiftDelta: 'continued_in_shift', qaRounds: 1, seats: ['dev-coder4'], fullSeatIds: ['dev-coder4@core-platform'], latestSummary: en ? 'Fixing 2 boundary classes before QA' : 'Доработка 2 граничных классов перед QA', shiftEventsCount: 1 },
+            { slice: 'pi-worker', epic: 'core-platform', status: 'blocked', inShiftDelta: 'continued_in_shift', qaRounds: 0, seats: ['dev-coder3'], fullSeatIds: ['dev-coder3@core-platform'], latestSummary: en ? 'Parked with 2 pending tasks' : 'Припаркован с 2 открытыми задачами', shiftEventsCount: 1 }
+          ]
+        }
+      ],
+      completedSlices: [],
+      activeSlices: [
+        { slice: 'elb-003', epic: 'elb', status: 'in_qa', inShiftDelta: 'continued_in_shift', qaRounds: 1, seats: ['dev-coder5', 'dev-check'], fullSeatIds: ['dev-coder5@core-platform', 'dev-check@core-platform'], latestSummary: en ? 'ELB-003 in QA verification' : 'ELB-003 на проверке QA' },
+        { slice: 'elb-004', epic: 'elb', status: 'blocked', inShiftDelta: 'continued_in_shift', qaRounds: 0, seats: ['dev-coder'], fullSeatIds: ['dev-coder@core-platform'], latestSummary: en ? 'ELB-004 cache invalidation pending arch' : 'ELB-004 ждёт ревью архитектуры' },
+        { slice: 'tts-strict-chunked', epic: 'core-platform', status: 'active', inShiftDelta: 'continued_in_shift', qaRounds: 1, seats: ['dev-coder4'], fullSeatIds: ['dev-coder4@core-platform'], latestSummary: en ? 'Fixing 2 boundary classes before QA' : 'Доработка 2 граничных классов перед QA' },
+        { slice: 'pi-worker', epic: 'core-platform', status: 'blocked', inShiftDelta: 'continued_in_shift', qaRounds: 0, seats: ['dev-coder3'], fullSeatIds: ['dev-coder3@core-platform'], latestSummary: en ? 'Parked with 2 pending tasks' : 'Припаркован с 2 открытыми задачами' }
+      ],
+      openAttentionNow: [],
+      recentDecisions: []
+    }
+  ];
+}

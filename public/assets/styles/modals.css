@@ -2010,3 +2010,181 @@ body.demo-mode .node-meta-row > span { flex: 0 0 auto; white-space: nowrap; }
   font-size: 10.5px;
   font-weight: 700;
 }
+
+/* Slice 19: Named Shifts Ledger, Shift Comparison & Multi-Shift Epic Trail */
+.digest-shift-ledger-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  font-family: var(--font-mono);
+}
+.digest-shift-selector-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.digest-shift-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+.digest-shift-select {
+  flex: 1 1 auto;
+  min-width: 160px;
+  max-width: 420px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #f1f5f9;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  outline: none;
+}
+.digest-shift-select:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.16);
+}
+.digest-rotate-btn {
+  font-size: 10.5px;
+  font-weight: 700;
+  border-color: rgba(16, 185, 129, 0.44);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+  white-space: nowrap;
+}
+.digest-rotate-btn:hover {
+  border-color: rgba(52, 211, 153, 0.75);
+  background: rgba(16, 185, 129, 0.20);
+}
+.digest-rotate-form {
+  padding: 9px 11px;
+  margin-bottom: 9px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.digest-rotate-form-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: #6ee7b7;
+}
+.digest-rotate-form-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.digest-rotate-input {
+  flex: 1 1 170px;
+  min-width: 140px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #f1f5f9;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  outline: none;
+}
+.digest-rotate-input:focus {
+  border-color: #34d399;
+}
+.digest-archived-banner {
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.digest-compare-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  margin: 8px 0 4px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.digest-compare-title {
+  color: #94a3b8;
+  font-weight: 700;
+  margin-right: 2px;
+}
+.digest-compare-chip {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.digest-compare-chip.is-good {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.36);
+}
+.digest-compare-chip.is-bad {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(244, 63, 94, 0.36);
+}
+.digest-compare-chip.is-warn {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.36);
+}
+.digest-epic-shift-trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.digest-epic-span-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #7dd3fc;
+  font-weight: 700;
+}
+.digest-epic-stalled-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+.digest-epic-trail-steps {
+  color: #94a3b8;
+  font-size: 9.5px;
+}

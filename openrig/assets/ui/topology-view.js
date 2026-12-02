@@ -1,5 +1,6 @@
 import { tDeck } from '../domain/i18n.js';
 import { singleRigScope, seatInRigScope } from '../domain/rig-scope.js';
+import { inferEpicGroups } from '../domain/shift-digest.js';
 /** Topology views: explicit state/browser adapters plus pure geometry and markup builders. */
 import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, classifyNodeActivityTier, estimateNodeBox } from '../domain/topology-layout.js';
 
@@ -1004,8 +1005,8 @@ export function renderTopology(deps) {
   }
 }
 
-export function renderSwimlanes({ visibleLanes, stageNames: STAGE_NAMES, currentSliceFilter, escapeHtml, deckLang = 'en' }) {
-  return visibleLanes.map(lane => {
+export function renderSwimlanes({ visibleLanes, stageNames: STAGE_NAMES, currentSliceFilter, escapeHtml, deckLang = 'en', groupByEpic = false, epicHistory = null }) {
+  const renderRow = (lane) => {
     const isSelectedSlice = currentSliceFilter === lane.id;
     const stagesHtml = STAGE_NAMES.map((stName, idx) => {
       let cls = '';
@@ -1034,6 +1035,44 @@ export function renderSwimlanes({ visibleLanes, stageNames: STAGE_NAMES, current
           </div>
         </div>
         <div class="stages-track">${stagesHtml}</div>
+      </div>
+    `;
+  };
+
+  if (!groupByEpic) {
+    return (Array.isArray(visibleLanes) ? visibleLanes : []).map(renderRow).join('');
+  }
+
+  const totalStages = Math.max(1, Array.isArray(STAGE_NAMES) ? STAGE_NAMES.length : 6);
+  const annotated = inferEpicGroups((Array.isArray(visibleLanes) ? visibleLanes : []).map(lane => ({
+    lane,
+    slice: String(lane.id || lane.name || '').replace(/^slice:/i, '').trim(),
+    explicitEpic: lane.epic || lane.mission || '',
+    project: lane.project || '',
+    rigId: (Array.isArray(lane.rigs) && lane.rigs[0]) || 'local'
+  })));
+  const byEpic = new Map();
+  for (const item of annotated) {
+    const key = item.epic || 'general';
+    if (!byEpic.has(key)) byEpic.set(key, []);
+    byEpic.get(key).push(item.lane);
+  }
+  const shiftUnit = deckLang === 'en' ? 'sh.' : 'см.';
+  return [...byEpic.entries()].map(([epicName, lanes]) => {
+    const doneCnt = lanes.filter(l => (Number(l.currentStage) || 0) >= totalStages - 1).length;
+    const pct = lanes.length > 0 ? Math.round((doneCnt / lanes.length) * 100) : 0;
+    const hist = epicHistory && epicHistory[epicName];
+    const spanBadge = hist && hist.shiftsSpan >= 2
+      ? `<span class="swim-epic-shifts">🕒 ${hist.shiftsSpan} ${shiftUnit}</span>`
+      : '';
+    return `
+      <div class="swim-epic-group" data-epic="${escapeHtml(epicName)}">
+        <div class="swim-epic-header">
+          <span class="swim-epic-title">📦 ${escapeHtml(epicName)}</span>
+          <span class="swim-epic-meta">${doneCnt}/${lanes.length} · ${pct}%</span>
+          ${spanBadge}
+        </div>
+        ${lanes.map(renderRow).join('')}
       </div>
     `;
   }).join('');

@@ -41,6 +41,7 @@ export {
   packLaneIntervals,
   buildGanttLanes,
   groupGanttLanesByRig,
+  groupGanttLanesByEpic,
   buildHandoffSequenceModel
 } from './gantt-model.js';
 export { EDGE_STATUS_META, classifyEdgeQueueStatus } from './edge-state.js';
@@ -153,7 +154,11 @@ export {
   inferEpicGroups,
   diffTelemetrySnapshots,
   buildShiftDigest,
-  formatShiftDigestMarkdown
+  formatShiftDigestMarkdown,
+  formatDefaultShiftLabel,
+  buildShiftRecord,
+  computeEpicShiftHistory,
+  compareShiftRecords
 } from './shift-digest.js';
 export {
   PALETTE_SCOPES,

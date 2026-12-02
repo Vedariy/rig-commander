@@ -2989,6 +2989,67 @@
       color: #fff;
     }
 
+    .swimlanes-epic-btn {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.72);
+      color: #94a3b8;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+    .swimlanes-epic-btn:hover {
+      border-color: var(--cyan);
+      color: #e2e8f0;
+    }
+    .swimlanes-epic-btn.active {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(14, 165, 233, 0.16);
+      color: #7dd3fc;
+    }
+
+    .swim-epic-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 5px 6px;
+      border-radius: 7px;
+      background: rgba(7, 13, 26, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.20);
+    }
+    .swim-epic-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding: 1px 4px 3px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+    .swim-epic-title {
+      font-weight: 800;
+      color: #7dd3fc;
+    }
+    .swim-epic-meta {
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .swim-epic-shifts {
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.30);
+      color: #bae6fd;
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+
     .swimlane-row {
       background: rgba(13, 22, 40, 0.85);
       border: 1px solid rgba(56, 189, 248, 0.22);

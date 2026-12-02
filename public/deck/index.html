@@ -348,6 +348,7 @@
             <div class="gantt-seg" id="ganttGroupSwitch" role="group" aria-label="Gantt grouping">
               <button type="button" class="hud-segment-btn active" id="btnGanttGroupAgent" onclick="setGanttGroupBy('agent')" data-i18n="gantt.groupAgent">По агентам</button>
               <button type="button" class="hud-segment-btn" id="btnGanttGroupChain" onclick="setGanttGroupBy('chain')" data-i18n="gantt.groupChain">По задачам</button>
+              <button type="button" class="hud-segment-btn" id="btnGanttGroupEpic" onclick="setGanttGroupBy('epic')" data-i18n="gantt.groupEpic">По эпикам</button>
             </div>
           </span>
           <span class="gantt-toolbar-group">
@@ -389,6 +390,7 @@
               <span class="swimlanes-summary-chips" id="swimlanesSummaryChips"></span>
             </span>
             <span style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+              <button type="button" class="swimlanes-epic-btn" id="btnSwimlanesGroupEpic" aria-pressed="false" onclick="event.stopPropagation(); toggleSwimlanesGroupByEpic()" data-i18n="swim.groupByEpic">📦 По эпикам</button>
               <button type="button" class="swimlanes-toggle-btn" id="btnToggleSwimlanes" aria-expanded="true" title="Свернуть дорожки слайсов" onclick="toggleSwimlanesCollapsed()">▾</button>
             </span>
           </div>
@@ -2703,7 +2705,7 @@
     }
 
     function setGanttGroupBy(groupBy, skipPersist = false) {
-      ganttGroupBy = groupBy === 'chain' ? 'chain' : 'agent';
+      ganttGroupBy = groupBy === 'chain' ? 'chain' : (groupBy === 'epic' ? 'epic' : 'agent');
       if (!skipPersist) persistDeckPref({ ganttGroupBy });
       syncGanttControlsUi();
       renderGantt();
@@ -2953,8 +2955,26 @@
       window.requestAnimationFrame(() => renderTopology());
     }
 
+    let swimlanesGroupByEpic = false;
+
+    function syncSwimlanesEpicBtnUi() {
+      const btn = document.getElementById('btnSwimlanesGroupEpic');
+      if (!btn) return;
+      btn.classList.toggle('active', Boolean(swimlanesGroupByEpic));
+      btn.setAttribute('aria-pressed', swimlanesGroupByEpic ? 'true' : 'false');
+      btn.textContent = swimlanesGroupByEpic ? td('swim.groupFlat') : td('swim.groupByEpic');
+    }
+
+    function toggleSwimlanesGroupByEpic() {
+      swimlanesGroupByEpic = !swimlanesGroupByEpic;
+      persistDeckPref({ swimlanesGroupByEpic });
+      syncSwimlanesEpicBtnUi();
+      renderSwimlanes();
+    }
+
     function renderSwimlanes() {
       renderFilterButtons();
+      syncSwimlanesEpicBtnUi();
       const container = document.getElementById('swimlanesContainer');
       const section = document.getElementById('swimlanesSection') || (container ? container.closest('.swimlanes-section') : null);
       const countBadge = document.getElementById('swimlanesCountBadge');
@@ -2975,8 +2995,10 @@
         }
       }
       if (!container) return;
+      const epicHistory = (lastLoadedShiftDigest && lastLoadedShiftDigest.epicHistory) || window.LIVE_EPIC_HISTORY || null;
       const nextSwimHtml = TopologyView.renderSwimlanes({
-        visibleLanes, stageNames, currentSliceFilter, escapeHtml, deckLang
+        visibleLanes, stageNames, currentSliceFilter, escapeHtml, deckLang,
+        groupByEpic: swimlanesGroupByEpic, epicHistory
       });
       if (container.__lastHtml !== nextSwimHtml) {
         container.innerHTML = nextSwimHtml;
@@ -6890,9 +6912,106 @@
       if (overlay) overlay.classList.remove('open');
     }
 
+    let activeDigestShiftId = '';
+    let rotateShiftFormOpen = false;
+
     function setShiftDigestWindow(win) {
-      activeDigestWindow = win === 'visit' ? 'visit' : (Number(win) || 8);
+      activeDigestShiftId = '';
+      if (win === 'shift' || win === 'visit') activeDigestWindow = win;
+      else activeDigestWindow = Number(win) || 8;
       refreshShiftDigestModal();
+    }
+
+    function selectShiftLedgerRecord(shiftId) {
+      activeDigestShiftId = String(shiftId || '').trim();
+      rotateShiftFormOpen = false;
+      refreshShiftDigestModal();
+    }
+
+    function toggleRotateShiftForm(force) {
+      if (IS_READ_ONLY_MODE) return;
+      rotateShiftFormOpen = typeof force === 'boolean' ? force : !rotateShiftFormOpen;
+      if (lastLoadedShiftDigest) renderShiftDigestModalContent(lastLoadedShiftDigest);
+    }
+
+    function ensureDemoShiftLedger() {
+      if (!window.DEMO_SHIFT_LEDGER) {
+        const now = Date.now();
+        const closed = (window.DemoFixtures && typeof window.DemoFixtures.buildDemoClosedShifts === 'function')
+          ? window.DemoFixtures.buildDemoClosedShifts(now, deckLang)
+          : [];
+        const labelFn = typeof formatDefaultShiftLabel === 'function' ? formatDefaultShiftLabel : (() => (deckLang === 'en' ? 'Active Shift' : 'Текущая смена'));
+        window.DEMO_SHIFT_LEDGER = {
+          activeShift: {
+            shiftId: 'shift-demo-active',
+            label: labelFn(now, deckLang),
+            startedAt: new Date(now - 3 * 3600000).toISOString(),
+            status: 'active',
+            rigFilter: 'all',
+            note: ''
+          },
+          closedShifts: closed
+        };
+      }
+      return window.DEMO_SHIFT_LEDGER;
+    }
+
+    async function submitRotateShift() {
+      if (IS_READ_ONLY_MODE) return;
+      const labelEl = document.getElementById('shiftRotateNextLabel');
+      const noteEl = document.getElementById('shiftRotateNote');
+      const nextLabel = labelEl ? String(labelEl.value || '').trim() : '';
+      const note = noteEl ? String(noteEl.value || '').trim() : '';
+      try {
+        if (IS_LIVE) {
+          const res = await deckFetch('/api/shifts/rotate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              nextLabel,
+              note,
+              lang: deckLang,
+              rigFilter: currentRigFilter || 'all'
+            })
+          });
+          const json = await res.json();
+          if (!res.ok || !json || !json.ok) {
+            throw new Error((json && json.error) || `HTTP ${res.status}`);
+          }
+        } else {
+          const ledger = ensureDemoShiftLedger();
+          const now = Date.now();
+          const curDigest = lastLoadedShiftDigest || (buildDemoShiftDigestPayload(8, 0) || {}).digest;
+          if (curDigest && typeof buildShiftRecord === 'function') {
+            const closedRec = buildShiftRecord({
+              shiftId: ledger.activeShift.shiftId,
+              label: ledger.activeShift.label,
+              startedAt: ledger.activeShift.startedAt,
+              endedAt: new Date(now).toISOString(),
+              note,
+              rigFilter: currentRigFilter || 'all',
+              digest: curDigest
+            });
+            ledger.closedShifts.push(closedRec);
+          }
+          const labelFn = typeof formatDefaultShiftLabel === 'function' ? formatDefaultShiftLabel : (() => (deckLang === 'en' ? 'New Shift' : 'Новая смена'));
+          ledger.activeShift = {
+            shiftId: `shift-demo-${now}`,
+            label: nextLabel || labelFn(now, deckLang),
+            startedAt: new Date(now).toISOString(),
+            status: 'active',
+            rigFilter: currentRigFilter || 'all',
+            note: ''
+          };
+        }
+        rotateShiftFormOpen = false;
+        activeDigestShiftId = '';
+        activeDigestWindow = 'shift';
+        if (typeof showToast === 'function') showToast(td('digest.rotateDone'));
+        await refreshShiftDigestModal();
+      } catch (err) {
+        if (typeof showToast === 'function') showToast(`⚠️ ${err.message || 'Shift rotation failed'}`);
+      }
     }
 
     let activeDigestSliceFilter = '';
@@ -6931,8 +7050,57 @@
       }
     }
 
-    function buildDemoShiftDigestPayload(windowHours, sinceMs) {
+    function buildDemoShiftDigestPayload(windowHours, sinceMs, shiftId = '') {
       if (typeof buildShiftDigest !== 'function') return null;
+      const ledger = ensureDemoShiftLedger();
+      const closedShifts = Array.isArray(ledger.closedShifts) ? ledger.closedShifts : [];
+      const recentShifts = [...closedShifts].reverse().slice(0, 12).map(s => ({
+        shiftId: s.shiftId,
+        label: s.label,
+        startedAt: s.startedAt,
+        endedAt: s.endedAt,
+        note: s.note || '',
+        kpis: s.kpis || {}
+      }));
+
+      if (shiftId) {
+        const archived = closedShifts.find(s => s.shiftId === shiftId);
+        if (archived) {
+          const archivedEpics = Array.isArray(archived.epics) ? archived.epics : (archived.epicRollups || []);
+          const archivedDigest = {
+            version: 2,
+            nowIso: archived.endedAt,
+            cutoffIso: archived.startedAt,
+            windowHours: Math.max(0.25, Math.round((((Date.parse(archived.endedAt) || 0) - (Date.parse(archived.startedAt) || 0)) / 3600000) * 10) / 10),
+            rigFilter: archived.rigFilter || 'all',
+            kpis: archived.kpis || {},
+            openAttentionNow: archived.openAttentionNow || [],
+            completedSlices: archived.completedSlices || [],
+            activeSlices: archived.activeSlices || [],
+            epicRollups: archivedEpics,
+            recentDecisions: archived.recentDecisions || [],
+            timeline: [],
+            historyMeta: { fileName: 'shifts.jsonl', totalStored: closedShifts.length },
+            activeShift: ledger.activeShift,
+            recentShifts,
+            viewingShift: {
+              shiftId: archived.shiftId,
+              label: archived.label,
+              startedAt: archived.startedAt,
+              endedAt: archived.endedAt,
+              note: archived.note || ''
+            },
+            epicHistory: {},
+            shiftComparison: null
+          };
+          archivedDigest.epicHistory = typeof computeEpicShiftHistory === 'function'
+            ? computeEpicShiftHistory(closedShifts.filter(s => s.shiftId !== archived.shiftId && (Date.parse(s.startedAt) || 0) < (Date.parse(archived.startedAt) || 0)), archivedDigest)
+            : {};
+          const markdown = typeof formatShiftDigestMarkdown === 'function' ? formatShiftDigestMarkdown(archivedDigest, deckLang) : '';
+          return { ok: true, digest: archivedDigest, markdown };
+        }
+      }
+
       const snap = window.ONTOLOGY_SNAPSHOT || {};
       const demoNodes = AGENTS.map(a => ({
         canonicalSessionName: a.id,
@@ -6946,9 +7114,12 @@
         parkedData: a.parkedData || null,
         assignedWorkCount: a.assignedWorkCount || 0
       }));
+      const effectiveSinceMs = activeDigestWindow === 'shift' && ledger.activeShift && ledger.activeShift.startedAt
+        ? (Date.parse(ledger.activeShift.startedAt) || sinceMs)
+        : sinceMs;
       const digest = buildShiftDigest({
         windowHours,
-        sinceMs,
+        sinceMs: effectiveSinceMs,
         nowMs: Date.now(),
         rigFilter: currentRigFilter,
         events: Array.isArray(window.DEMO_SHIFT_EVENTS) ? window.DEMO_SHIFT_EVENTS : [],
@@ -6966,13 +7137,25 @@
           totalStored: (window.DEMO_SHIFT_EVENTS || []).length
         }
       });
+      digest.activeShift = ledger.activeShift;
+      digest.recentShifts = recentShifts;
+      digest.viewingShift = null;
+      digest.epicHistory = typeof computeEpicShiftHistory === 'function'
+        ? computeEpicShiftHistory(closedShifts, digest)
+        : {};
+      const prevShift = closedShifts.length > 0 ? closedShifts[closedShifts.length - 1] : null;
+      digest.shiftComparison = (prevShift && typeof compareShiftRecords === 'function')
+        ? compareShiftRecords(digest, prevShift)
+        : null;
       const markdown = typeof formatShiftDigestMarkdown === 'function' ? formatShiftDigestMarkdown(digest, deckLang) : '';
       return { ok: true, digest, markdown };
     }
 
     async function openShiftDigestModal(windowOpt = null) {
+      rotateShiftFormOpen = false;
+      activeDigestShiftId = '';
       if (windowOpt !== null && windowOpt !== undefined) {
-        activeDigestWindow = windowOpt === 'visit' ? 'visit' : (Number(windowOpt) || 8);
+        activeDigestWindow = (windowOpt === 'visit' || windowOpt === 'shift') ? windowOpt : (Number(windowOpt) || 8);
       } else if (shiftSessionPrevVisitMs > 0) {
         activeDigestWindow = 'visit';
       }
@@ -6989,7 +7172,8 @@
       bodyEl.innerHTML = `<div style="font-family:var(--font-mono); font-size:12px; color:#94a3b8; padding:18px 4px;">⏳ ${escapeHtml(td('digest.loading'))}</div>`;
 
       const useVisit = activeDigestWindow === 'visit' && shiftSessionPrevVisitMs > 0;
-      const hours = useVisit ? 8 : (Number(activeDigestWindow) || 8);
+      const useShift = activeDigestWindow === 'shift';
+      const hours = (useVisit || useShift) ? 8 : (Number(activeDigestWindow) || 8);
       const sinceMs = useVisit ? shiftSessionPrevVisitMs : 0;
 
       try {
@@ -7000,18 +7184,24 @@
             qs.set('scope', 'selected');
             for (const id of rigSelection) qs.append('rigId', id);
           }
-          if (sinceMs > 0) qs.set('sinceMs', String(sinceMs));
+          if (activeDigestShiftId) qs.set('shiftId', activeDigestShiftId);
+          else if (useShift) qs.set('window', 'shift');
+          else if (sinceMs > 0) qs.set('sinceMs', String(sinceMs));
           const res = await deckFetch(`/api/digest?${qs.toString()}`, { cache: 'no-store' });
           const json = await res.json();
           if (res.ok && json && json.ok && json.digest) data = json;
           else throw new Error((json && json.error) || `HTTP ${res.status}`);
         } else {
-          data = buildDemoShiftDigestPayload(hours, sinceMs);
+          data = buildDemoShiftDigestPayload(hours, sinceMs, activeDigestShiftId);
         }
         if (request !== digestRequest) return;
         if (!data || !data.digest) throw new Error('Digest unavailable');
         lastLoadedShiftDigest = data.digest;
         lastLoadedShiftMarkdown = data.markdown || '';
+        if (data.digest.epicHistory && !activeDigestShiftId) {
+          window.LIVE_EPIC_HISTORY = data.digest.epicHistory;
+          if (swimlanesGroupByEpic) renderSwimlanes();
+        }
         renderShiftDigestModalContent(data.digest);
       } catch (err) {
         if (request !== digestRequest) return;
@@ -7030,7 +7220,10 @@
           activeDigestFilter,
           activeDigestSliceFilter,
           shiftSessionPrevVisitMs,
-          fallbackHistoryMeta: window.LIVE_SHIFT_META || null
+          fallbackHistoryMeta: window.LIVE_SHIFT_META || null,
+          selectedShiftId: activeDigestShiftId,
+          rotateFormOpen: rotateShiftFormOpen,
+          readOnlyMode: Boolean(IS_READ_ONLY_MODE)
         });
       }
     }
@@ -8557,6 +8750,8 @@
         layout.classList.toggle('right-collapsed', prefs.sidebarRightCollapsed);
       }
       applySwimlanesCollapsedUi(prefs.swimlanesCollapsed);
+      swimlanesGroupByEpic = Boolean(prefs.swimlanesGroupByEpic);
+      syncSwimlanesEpicBtnUi();
       document.body.classList.toggle('density-detailed', prefs.density === 'detailed');
       updateGraphLayoutSwitchUi();
       syncGanttControlsUi();

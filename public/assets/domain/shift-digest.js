@@ -1004,3 +1004,190 @@ export function formatShiftDigestMarkdown(digest, lang = 'en') {
 
   return lines.join('\n').trim() + '\n';
 }
+
+/**
+ * Generates a human-friendly shift name from its start timestamp (e.g. "Дневная смена 02.12" / "Day Shift 02.12").
+ */
+export function formatDefaultShiftLabel(startedAtMs = Date.now(), lang = 'ru') {
+  const d = new Date(Number.isFinite(startedAtMs) ? startedAtMs : Date.now());
+  const h = d.getHours();
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const en = lang === 'en';
+  let period;
+  if (h >= 0 && h < 6) period = en ? 'Night Shift' : 'Ночная смена';
+  else if (h >= 6 && h < 12) period = en ? 'Morning Shift' : 'Утренняя смена';
+  else if (h >= 12 && h < 18) period = en ? 'Day Shift' : 'Дневная смена';
+  else period = en ? 'Evening Shift' : 'Вечерняя смена';
+  return `${period} ${dd}.${mm}`;
+}
+
+/**
+ * Builds a compact, secret-free shift snapshot record for persistence in `shifts.jsonl`.
+ */
+export function buildShiftRecord({
+  shiftId = '',
+  label = '',
+  startedAt = '',
+  endedAt = '',
+  closedBy = 'manual',
+  note = '',
+  digest = null,
+  lang = 'ru'
+} = {}) {
+  const endMs = toMs(endedAt) || Date.now();
+  const startMs = toMs(startedAt) || toMs(digest && digest.cutoffIso) || (endMs - 8 * 3600_000);
+  const id = String(shiftId || '').trim() || `shift-${new Date(startMs).toISOString().replace(/[-:T.]/g, '').slice(0, 12)}`;
+  const k = (digest && digest.kpis) || {};
+  const epics = (Array.isArray(digest && digest.epicRollups) ? digest.epicRollups : []).slice(0, 16).map(ep => ({
+    epic: String(ep.epic || ''),
+    rigIds: Array.isArray(ep.rigIds) ? ep.rigIds.slice(0, 4) : [],
+    status: String(ep.status || 'active'),
+    completedCount: Number(ep.completedCount) || 0,
+    activeCount: Number(ep.activeCount) || 0,
+    blockedCount: Number(ep.blockedCount) || 0,
+    totalSlices: Number(ep.totalSlices) || 0,
+    progressPct: Number(ep.progressPct) || 0,
+    shiftEventsCount: Number(ep.shiftEventsCount) || 0,
+    slices: (Array.isArray(ep.slices) ? ep.slices : []).slice(0, 16).map(s => ({
+      slice: String(s.slice || ''),
+      displayTitle: String(s.displayTitle || s.slice || '').slice(0, 80),
+      status: String(s.status || 'active'),
+      inShiftDelta: String(s.inShiftDelta || 'continued_in_shift'),
+      qaRounds: Number(s.qaRounds) || 0
+    }))
+  }));
+
+  return {
+    schemaVersion: 1,
+    shiftId: id,
+    label: String(label || '').trim().slice(0, 96) || formatDefaultShiftLabel(startMs, lang),
+    status: 'closed',
+    closedBy: ['manual', 'auto_gap'].includes(closedBy) ? closedBy : 'manual',
+    startedAt: new Date(startMs).toISOString(),
+    endedAt: new Date(endMs).toISOString(),
+    durationHours: Math.max(0.1, Math.round(((endMs - startMs) / 3600_000) * 10) / 10),
+    rigFilter: String((digest && digest.rigFilter) || 'all'),
+    note: String(note || '').trim().slice(0, 280),
+    kpis: {
+      completedSlicesCount: Number(k.completedSlicesCount) || 0,
+      activeSlicesCount: Number(k.activeSlicesCount) || 0,
+      blockedSlicesCount: Number(k.blockedSlicesCount) || 0,
+      epicsCount: epics.length,
+      openAttentionNowCount: Number(k.openAttentionNowCount) || 0,
+      p0NowCount: Number(k.p0NowCount) || 0,
+      incidentsCount: Number(k.incidentsCount) || 0,
+      actionsCount: Number(k.actionsCount) || 0,
+      verifiedActionsCount: Number(k.verifiedActionsCount) || 0,
+      compactionsCount: Number(k.compactionsCount) || 0,
+      spendUsd: Number(k.spendUsd) || 0,
+      totalTokens: Number(k.totalTokens) || 0,
+      spendSource: String(k.spendSource || 'checkpoints')
+    },
+    epics
+  };
+}
+
+/**
+ * Traces each epic across past closed shifts + the current active digest so operators see
+ * how many shifts an epic has spanned and whether it is advancing or stalled.
+ */
+export function computeEpicShiftHistory(closedShifts = [], currentDigest = null) {
+  const ordered = (Array.isArray(closedShifts) ? closedShifts : [])
+    .filter(s => s && typeof s === 'object' && Array.isArray(s.epics))
+    .slice()
+    .sort((a, b) => toMs(a.startedAt) - toMs(b.startedAt));
+
+  const trailByEpic = new Map();
+  for (const sh of ordered) {
+    for (const ep of sh.epics) {
+      if (!ep || !ep.epic) continue;
+      if (!trailByEpic.has(ep.epic)) trailByEpic.set(ep.epic, []);
+      trailByEpic.get(ep.epic).push({
+        shiftId: sh.shiftId,
+        label: sh.label,
+        startedAt: sh.startedAt,
+        endedAt: sh.endedAt,
+        status: ep.status,
+        completedCount: Number(ep.completedCount) || 0,
+        totalSlices: Number(ep.totalSlices) || 0,
+        progressPct: Number(ep.progressPct) || 0,
+        isCurrent: false
+      });
+    }
+  }
+
+  const curEpics = Array.isArray(currentDigest && currentDigest.epicRollups) ? currentDigest.epicRollups : [];
+  const result = {};
+
+  const epicNames = new Set([...trailByEpic.keys(), ...curEpics.map(e => e.epic).filter(Boolean)]);
+  for (const epicName of epicNames) {
+    const pastTrail = trailByEpic.get(epicName) || [];
+    const cur = curEpics.find(e => e.epic === epicName) || null;
+    const fullTrail = pastTrail.slice(-5);
+    if (cur) {
+      fullTrail.push({
+        shiftId: 'current',
+        label: 'Now',
+        startedAt: (currentDigest && currentDigest.cutoffIso) || null,
+        endedAt: (currentDigest && currentDigest.nowIso) || null,
+        status: cur.status,
+        completedCount: Number(cur.completedCount) || 0,
+        totalSlices: Number(cur.totalSlices) || 0,
+        progressPct: Number(cur.progressPct) || 0,
+        isCurrent: true
+      });
+    }
+    const prevEntry = pastTrail.length > 0 ? pastTrail[pastTrail.length - 1] : null;
+    const progressDeltaPct = (cur && prevEntry) ? (Number(cur.progressPct) - Number(prevEntry.progressPct)) : null;
+    const slicesClosedDelta = (cur && prevEntry) ? (Number(cur.completedCount) - Number(prevEntry.completedCount)) : null;
+    const stalled = Boolean(cur && prevEntry && cur.status !== 'done' && progressDeltaPct <= 0 && slicesClosedDelta <= 0);
+    result[epicName] = {
+      epic: epicName,
+      shiftsSpan: pastTrail.length + (cur ? 1 : 0),
+      firstSeenAt: (pastTrail[0] && pastTrail[0].startedAt) || (currentDigest && currentDigest.cutoffIso) || null,
+      progressDeltaPct,
+      slicesClosedDelta,
+      stalled,
+      trail: fullTrail
+    };
+  }
+  return result;
+}
+
+/**
+ * Compares the current shift digest against the immediately preceding closed shift record.
+ */
+export function compareShiftRecords(currentDigest, prevShift) {
+  if (!currentDigest || !prevShift || typeof prevShift !== 'object') return null;
+  const ck = currentDigest.kpis || {};
+  const pk = prevShift.kpis || {};
+  const curEpics = Array.isArray(currentDigest.epicRollups) ? currentDigest.epicRollups : [];
+  const prevEpicsByName = new Map((Array.isArray(prevShift.epics) ? prevShift.epics : []).map(e => [e.epic, e]));
+
+  const epicsAdvanced = [];
+  const epicsStalled = [];
+  for (const ce of curEpics) {
+    const pe = prevEpicsByName.get(ce.epic);
+    if (!pe) continue;
+    const dPct = (Number(ce.progressPct) || 0) - (Number(pe.progressPct) || 0);
+    const dDone = (Number(ce.completedCount) || 0) - (Number(pe.completedCount) || 0);
+    if (dPct > 0 || dDone > 0) {
+      epicsAdvanced.push({ epic: ce.epic, deltaPct: dPct, deltaDone: dDone, progressPct: ce.progressPct });
+    } else if (ce.status !== 'done') {
+      epicsStalled.push({ epic: ce.epic, status: ce.status, progressPct: ce.progressPct });
+    }
+  }
+
+  return {
+    prevShiftId: prevShift.shiftId,
+    prevLabel: prevShift.label,
+    prevEndedAt: prevShift.endedAt,
+    completedDelta: (Number(ck.completedSlicesCount) || 0) - (Number(pk.completedSlicesCount) || 0),
+    blockedDelta: (Number(ck.blockedSlicesCount) || 0) - (Number(pk.blockedSlicesCount) || 0),
+    incidentsDelta: (Number(ck.incidentsCount) || 0) - (Number(pk.incidentsCount) || 0),
+    spendDeltaUsd: Math.round(((Number(ck.spendUsd) || 0) - (Number(pk.spendUsd) || 0)) * 100) / 100,
+    epicsAdvanced,
+    epicsStalled
+  };
+}

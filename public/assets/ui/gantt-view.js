@@ -1,5 +1,5 @@
 /** Task Gantt/Sequence views. State and browser surfaces are supplied by the caller. */
-import { buildGanttLanes, groupGanttLanesByRig, buildHandoffSequenceModel, formatGanttDuration } from '../domain/gantt-model.js';
+import { buildGanttLanes, groupGanttLanesByRig, groupGanttLanesByEpic, buildHandoffSequenceModel, formatGanttDuration } from '../domain/gantt-model.js';
 
 function stripRigSuffix(label, rigId) {
   const s = String(label || '');
@@ -29,8 +29,10 @@ export function syncGanttControlsUi(doc, {
   if (zoomGrp) zoomGrp.style.display = ganttMode === 'timeline' ? '' : 'none';
   const bAg = doc.getElementById('btnGanttGroupAgent');
   const bCh = doc.getElementById('btnGanttGroupChain');
+  const bEp = doc.getElementById('btnGanttGroupEpic');
   if (bAg) bAg.classList.toggle('active', ganttGroupBy === 'agent');
   if (bCh) bCh.classList.toggle('active', ganttGroupBy === 'chain');
+  if (bEp) bEp.classList.toggle('active', ganttGroupBy === 'epic');
 
   const bNoise = doc.getElementById('btnGanttHideNoise');
   if (bNoise) {
@@ -348,8 +350,9 @@ export function renderGantt(model, deps) {
   const minGapMs = Math.max(1000, (6 / Math.max(1, plotW)) * spanMs);
   const minSpanMs = Math.max(1000, (14 / Math.max(1, plotW)) * spanMs);
 
-  const lanes = buildGanttLanes(spans, { groupBy: ganttGroupBy, minGapMs, minSpanMs });
-  const grouped = groupGanttLanesByRig(lanes);
+  const isEpicGroupMode = ganttGroupBy === 'epic';
+  const lanes = buildGanttLanes(spans, { groupBy: isEpicGroupMode ? 'chain' : ganttGroupBy, minGapMs, minSpanMs });
+  const grouped = isEpicGroupMode ? groupGanttLanesByEpic(lanes) : groupGanttLanesByRig(lanes);
   const hasNonSwarm = grouped.groups.some(g => !g.isSwarm);
   const queryActive = Boolean(String(ganttSearchQuery || '').trim());
   const TOP = 26;
@@ -409,14 +412,18 @@ export function renderGantt(model, deps) {
   for (const hdr of rigHeaders) {
     const { group: g, y, height, isCollapsed } = hdr;
     const chev = isCollapsed ? '▸' : '▾';
-    const bgFill = g.isSwarm ? 'rgba(20,24,42,0.84)' : 'rgba(13,22,40,0.92)';
-    const accentCol = g.isSwarm ? '#c4b5fd' : '#7dd3fc';
-    const borderCol = g.isSwarm ? 'rgba(167,139,250,0.24)' : 'rgba(56,189,248,0.20)';
-    const rigPrefix = g.isSwarm ? '🐝 SWARM · ' : '@';
+    const bgFill = g.isEpicGroup ? 'rgba(18,28,48,0.94)' : (g.isSwarm ? 'rgba(20,24,42,0.84)' : 'rgba(13,22,40,0.92)');
+    const accentCol = g.isEpicGroup ? '#fde68a' : (g.isSwarm ? '#c4b5fd' : '#7dd3fc');
+    const borderCol = g.isEpicGroup ? 'rgba(251,191,36,0.24)' : (g.isSwarm ? 'rgba(167,139,250,0.24)' : 'rgba(56,189,248,0.20)');
+    const rigPrefix = g.isEpicGroup ? '📦 ' : (g.isSwarm ? '🐝 SWARM · ' : '@');
     const rigLabel = `${chev} ${rigPrefix}${g.rigId}`;
     const maxRigChars = Math.max(12, Math.floor((LABEL - 16) / 6.3));
     const rigLabelClip = rigLabel.length > maxRigChars ? rigLabel.slice(0, maxRigChars - 1) + '…' : rigLabel;
-    const metaParts = [td('gantt.rigGroupMeta', { lanes: g.lanes.length, spans: g.spanCount })];
+    const metaParts = [
+      g.isEpicGroup
+        ? td('gantt.epicGroupMeta', { lanes: g.lanes.length, spans: g.spanCount, pct: g.progressPct || 0 })
+        : td('gantt.rigGroupMeta', { lanes: g.lanes.length, spans: g.spanCount })
+    ];
     if (g.openCount > 0) metaParts.push(td('gantt.rigGroupOpen', { n: g.openCount }));
     if (isCollapsed) metaParts.push(td('gantt.rigGroupSwarmFold'));
     laneRows += `
