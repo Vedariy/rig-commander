@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.19.0] - 2026-12-02
+
+### Added & Improved
+- **Unified HITL Queue Stepper (`1 / N`, Slice 15):**
+  - Added pure HITL priority queue (`openrig/assets/domain/hitl-queue.js`) sorting pending approvals by downstream blast radius (`blockingCount`), wait age, and seat identifier.
+  - Added compact `🔴 HITL 1 / N` stepper bar inside the Inspector with `◀ / ▶` navigation, peer jump chips, `Alt+[` / `Alt+]` keyboard shortcuts, and a folded duplicate HITL verdict summary (`<details class="insp-hitl-verdict-fold">`) to clear multi-seat approvals in seconds without bouncing back to the Radar.
+- **Universal Tmux Crash-Cart Recovery (`UniversalTmuxResilienceProvider`, ADR-0018 Port 1, Slice 16):**
+  - Implemented capability-negotiated `ProcessRecoveryProvider` (`id: 'universal-tmux'`) alongside `OpenRigResilienceProvider` in `FleetResilienceService` to plan and execute 2-step SHA-256 `planHash`-confirmed Crash-Cart recovery for standalone non-OpenRig tmux agents (both shell-exited panes and disappeared sessions).
+  - Enforced strict runtime binary allowlist (`RUNTIME_LAUNCH_BINS`), `execFile(..., { shell: false })`, `--tmux-socket` / `--tmux-session` isolation, and automatic `rig-*` session exclusion.
+- **Zero-Dep Encrypted State Vault (`AES-256-GCM + scrypt + AAD`, ADR-0018 Port 2, Slice 17):**
+  - Added zero-dependency `StateCryptoCodec` (`openrig/lib/resilience/state-crypto.mjs`) using Node.js built-in `node:crypto` (`AES-256-GCM` + `scrypt` key derivation + authenticated AAD binding `schemaVersion|bundleType|hostId|lamportClock` + post-decrypt SHA-256 verification + DoS bounds on `scrypt` parameters).
+  - Added `SyncFolderVaultAdapter` (`id: 'sync-folder-e2ee'`, `openrig/lib/resilience/sync-folder-vault.mjs`) with atomic `0600` per-host partitions (`hosts/<hostId>/fleet-manifest.v1.json`) and strict plaintext downgrade protection (activated via `RIGCOMMANDER_VAULT_PASSPHRASE` + optional `RIGCOMMANDER_VAULT_DIR`).
+- **Shift Handover 2.0 — Epics & Slices Correlated with Shifts (Slice 18):**
+  - Added 2-pass `inferEpicGroups()` (`explicit epic/mission` → shared 2-token prefix → shared 1-token prefix among remaining slices → `project`/`rigId` fallback) and human-readable `displayTitle` fallback for untagged `q:qitem-*` work items.
+  - Enhanced `diffTelemetrySnapshots()` to persist `slice_milestone` transitions (`started`, `qa`, `blocked`, `closed`) into `shift-events.jsonl`, and `buildShiftDigest()` to fuse `ganttItems` + `activeQueue` into shift-correlated `epicRollups[]` (`progressPct`, `inShiftDelta`: `closed_in_shift` / `started_in_shift` / `continued_in_shift`, `qaRounds`, `shiftEventsCount`).
+  - Upgraded the Shift Digest modal and EN/RU Markdown export with interactive Epic/Slice cards, shift-correlation badges, `🔍 Events` timeline cross-filtering, and a `🎯 Slices` filter chip.
+
+---
+
 ## [3.18.0] - 2026-12-02
 
 ### Added & Improved
