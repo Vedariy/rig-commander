@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.20.0] - 2026-12-02
+
+### Added
+- **Named Shifts Ledger & Persistent Shift Snapshots (`shifts.jsonl`, Slice 19):**
+  - Added zero-dependency `ShiftLedgerStore` (`openrig/lib/shift-ledger.mjs`) persisting named closed shifts and the active open shift to `~/.config/rig-commander/shifts.jsonl` (mode `0600`, atomic temp + rename, secret/OS-path redaction, **0 disk writes in `--read-only`**).
+  - Added `GET /api/shifts`, `POST /api/shifts/rotate`, and enhanced `GET /api/digest` with `?window=shift` (since active shift start) and `?shiftId=<id>` (archived shift view), plus in-memory demo shift rotation and pre-populated demo history (`buildDemoClosedShifts`).
+- **Shift-over-Shift Comparison & Multi-Shift Epic Trail:**
+  - Added pure domain helpers `formatDefaultShiftLabel`, `buildShiftRecord`, `computeEpicShiftHistory`, and `compareShiftRecords` (`openrig/assets/domain/shift-digest.js`).
+  - Enhanced the Shift Digest modal (`openrig/assets/ui/shift-digest-view.js`) with a shift switcher dropdown, inline `Close & start new shift` rotation form (hidden in `--read-only`), `vs previous shift` comparison bar (`completed`, `blocked`, advanced & stalled epics), and per-epic multi-shift trail (`🕒 N shifts` + `STALLED` badge).
+- **Epic Grouping in Gantt & Slice Swimlanes:**
+  - Added `By Epic` (`По эпикам`) 3rd grouping mode to the Gantt toolbar (`groupGanttLanesByEpic` in `openrig/assets/domain/gantt-model.js` and `openrig/assets/ui/gantt-view.js`) showing epic progress (`N sl · M sp · X%`) with collapsible swarm groups.
+  - Added `📦 By Epic` / `Flat` toggle to Slice Swimlanes (`openrig/assets/ui/topology-view.js`) displaying epic progress (`done/total · pct%`) and multi-shift span counters (`🕒 N sh.`), persisted in `preferences.js` with full EN/RU parity (`1 171 = 1 171` keys) and **`530 / 530 PASS`** across `68` test suites (`tests/shift-ledger.test.mjs`).
+
+---
+
 ## [3.19.1] - 2026-12-02
 
 ### Security & Accuracy Fixes
