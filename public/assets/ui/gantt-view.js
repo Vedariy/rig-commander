@@ -1,5 +1,14 @@
 /** Task Gantt/Sequence views. State and browser surfaces are supplied by the caller. */
-import { buildGanttLanes, buildHandoffSequenceModel, formatGanttDuration } from '../domain/gantt-model.js';
+import { buildGanttLanes, groupGanttLanesByRig, buildHandoffSequenceModel, formatGanttDuration } from '../domain/gantt-model.js';
+
+function stripRigSuffix(label, rigId) {
+  const s = String(label || '');
+  const r = String(rigId || '').trim();
+  if (!r) return s;
+  if (s.endsWith(`@${r}`)) return s.slice(0, -(r.length + 1));
+  if (s.endsWith(` (${r})`)) return s.slice(0, -(r.length + 3));
+  return s;
+}
 
 export function syncGanttControlsUi(doc, {
   ganttWindowH, ganttMode, ganttGroupBy, ganttHideNoise,
@@ -83,6 +92,7 @@ export function renderGanttTooltipHtml(sp, { deckLang, td, escapeHtml, shortSeat
   const flags = [];
   if (sp.isLongWait) flags.push(`<span style="color:#fbbf24;">⚠️ ${escapeHtml(td('gantt.legLong'))}</span>`);
   if (sp.isBounceBack) flags.push(`<span style="color:#fb923c;">${escapeHtml(td('gantt.seqBounceBadge'))}</span>`);
+  if (sp.isFullWindowOpen) flags.push(`<span style="color:#94a3b8;">${escapeHtml(td('gantt.preWindowBadge'))}</span>`);
   if (sp.isOpen) flags.push(`<span style="color:#00ff9d;">● LIVE</span>`);
   return `
     <div style="display:flex; justify-content:space-between; gap:8px; align-items:center; margin-bottom:3px;">
@@ -315,7 +325,8 @@ export function renderGantt(model, deps) {
   const {
     deckLang, td, escapeHtml, shortSeat, getNodeDisplayTitle, agents: AGENTS = [],
     selectedAgentId, ganttMode, ganttGroupBy, ganttWindowH, ganttZoom,
-    ganttFocusChain, ganttSelectedSpanId, ganttSearchQuery = '', ganttOnlyActive = false, clientWidth
+    ganttFocusChain, ganttSelectedSpanId, ganttSearchQuery = '', ganttOnlyActive = false,
+    ganttRigCollapseOverrides = {}, clientWidth
   } = deps;
   if (model.allWindowSpans.length === 0) {
     if (String(ganttSearchQuery || '').trim() || ganttOnlyActive) {
@@ -330,7 +341,7 @@ export function renderGantt(model, deps) {
   }
   const { t0, nowMs: now, spanMs, spans } = model;
   const baseW = Math.max(640, clientWidth - 4);
-  const LABEL = 186;
+  const LABEL = baseW >= 720 ? 216 : 176;
   const RIGHT = 16;
   const plotW = Math.max(360, (baseW - LABEL - RIGHT) * ganttZoom);
   const W = LABEL + plotW + RIGHT;
@@ -338,18 +349,42 @@ export function renderGantt(model, deps) {
   const minSpanMs = Math.max(1000, (14 / Math.max(1, plotW)) * spanMs);
 
   const lanes = buildGanttLanes(spans, { groupBy: ganttGroupBy, minGapMs, minSpanMs });
+  const grouped = groupGanttLanesByRig(lanes);
+  const hasNonSwarm = grouped.groups.some(g => !g.isSwarm);
+  const queryActive = Boolean(String(ganttSearchQuery || '').trim());
   const TOP = 26;
+  const RIG_HDR_H = 26;
   const SUB_ROW = 22;
   const LANE_PAD = 8;
   const BAR = 16;
 
-  // Compute exact non-overlapping vertical layout per lane using sub-lane track counts
+  // Compute exact vertical layout per rig group and visible lane using sub-lane track counts
+  const rigHeaders = [];
   const laneLayout = [];
   let curY = TOP;
-  for (const lane of lanes) {
-    const height = LANE_PAD + lane.trackCount * SUB_ROW;
-    laneLayout.push({ lane, y: curY, height });
-    curY += height;
+  if (grouped.multiRig) {
+    for (const g of grouped.groups) {
+      const groupFocused = Boolean(ganttFocusChain && g.lanes.some(l => l.key === ganttFocusChain || l.spans.some(sp => sp.chain === ganttFocusChain)));
+      const groupSelected = Boolean(ganttSelectedSpanId && g.lanes.some(l => l.spans.some(sp => sp.id === ganttSelectedSpanId)));
+      const defaultCollapsed = hasNonSwarm && g.isSwarm && !queryActive && !groupFocused && !groupSelected;
+      const hasOverride = ganttRigCollapseOverrides && Object.prototype.hasOwnProperty.call(ganttRigCollapseOverrides, g.rigId);
+      const isCollapsed = hasOverride ? Boolean(ganttRigCollapseOverrides[g.rigId]) : defaultCollapsed;
+      rigHeaders.push({ group: g, y: curY, height: RIG_HDR_H, isCollapsed });
+      curY += RIG_HDR_H;
+      if (!isCollapsed) {
+        for (const lane of g.lanes) {
+          const height = LANE_PAD + lane.trackCount * SUB_ROW;
+          laneLayout.push({ lane, rigId: g.rigId, y: curY, height });
+          curY += height;
+        }
+      }
+    }
+  } else {
+    for (const lane of lanes) {
+      const height = LANE_PAD + lane.trackCount * SUB_ROW;
+      laneLayout.push({ lane, rigId: lane.rigId, y: curY, height });
+      curY += height;
+    }
   }
   const H = curY + 10;
   const xOf = t => LABEL + Math.min(1, Math.max(0, (t - t0) / spanMs)) * plotW;
@@ -371,7 +406,32 @@ export function renderGantt(model, deps) {
   let laneRows = '';
   let chainsSvg = '';
 
-  laneLayout.forEach(({ lane, y, height }, i) => {
+  for (const hdr of rigHeaders) {
+    const { group: g, y, height, isCollapsed } = hdr;
+    const chev = isCollapsed ? '▸' : '▾';
+    const bgFill = g.isSwarm ? 'rgba(20,24,42,0.84)' : 'rgba(13,22,40,0.92)';
+    const accentCol = g.isSwarm ? '#c4b5fd' : '#7dd3fc';
+    const borderCol = g.isSwarm ? 'rgba(167,139,250,0.24)' : 'rgba(56,189,248,0.20)';
+    const rigPrefix = g.isSwarm ? '🐝 SWARM · ' : '@';
+    const rigLabel = `${chev} ${rigPrefix}${g.rigId}`;
+    const maxRigChars = Math.max(12, Math.floor((LABEL - 16) / 6.3));
+    const rigLabelClip = rigLabel.length > maxRigChars ? rigLabel.slice(0, maxRigChars - 1) + '…' : rigLabel;
+    const metaParts = [td('gantt.rigGroupMeta', { lanes: g.lanes.length, spans: g.spanCount })];
+    if (g.openCount > 0) metaParts.push(td('gantt.rigGroupOpen', { n: g.openCount }));
+    if (isCollapsed) metaParts.push(td('gantt.rigGroupSwarmFold'));
+    laneRows += `
+      <g class="gantt-rig-header ${isCollapsed ? 'is-collapsed' : ''}" data-gantt-rig="${escapeHtml(g.rigId)}" data-is-swarm="${g.isSwarm ? '1' : '0'}" onclick="toggleGanttRigGroup(this.getAttribute('data-gantt-rig'))">
+        <rect class="gantt-rig-header-bg" x="0" y="${y}" width="${W}" height="${height}" fill="${bgFill}" />
+        <line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${borderCol}" />
+        <line x1="0" y1="${y + height}" x2="${W}" y2="${y + height}" stroke="rgba(148,163,184,0.12)" />
+        <rect x="0" y="${y + 3}" width="3" height="${height - 6}" rx="1" fill="${accentCol}" fill-opacity="0.85" />
+        <text x="10" y="${y + height / 2 + 3.5}" fill="${accentCol}" font-size="10.5" font-weight="800" font-family="var(--font-mono)">${escapeHtml(rigLabelClip)}<title>@${escapeHtml(g.rigId)}</title></text>
+        <text x="${LABEL + 10}" y="${y + height / 2 + 3.5}" fill="${isCollapsed ? '#94a3b8' : '#64748b'}" font-size="10" font-weight="600" font-family="var(--font-mono)">${escapeHtml(metaParts.join(' · '))}</text>
+      </g>
+    `;
+  }
+
+  laneLayout.forEach(({ lane, rigId, y, height }, i) => {
     if (i % 2 === 0) {
       laneRows += `<rect x="0" y="${y}" width="${W}" height="${height}" fill="rgba(15,23,42,0.34)" />`;
     }
@@ -379,19 +439,24 @@ export function renderGantt(model, deps) {
 
     if (lane.mode === 'agent') {
       const ag = AGENTS.find(a => a.id === lane.key);
-      const title = ag ? getNodeDisplayTitle(ag) : shortSeat(lane.key);
+      const rawTitle = ag ? getNodeDisplayTitle(ag) : shortSeat(lane.key);
+      const title = grouped.multiRig ? stripRigSuffix(rawTitle, rigId) : rawTitle;
       const isSel = lane.key === selectedAgentId;
       const prefix = (ag && ag.icon) ? `${ag.icon} ` : '';
-      const txt = prefix + (title.length > 20 ? title.slice(0, 19) + '…' : title);
+      const badgeReserve = lane.trackCount > 1 ? 34 : 10;
+      const maxChars = Math.max(8, Math.floor((LABEL - 8 - badgeReserve - prefix.length * 7) / 6.6));
+      const txt = prefix + (title.length > maxChars ? title.slice(0, maxChars - 1) + '…' : title);
       laneRows += `<text x="8" y="${y + height / 2 + 3.5}" fill="${isSel ? '#00f0ff' : '#cbd5e1'}" font-size="11" font-weight="${isSel ? 800 : 600}" font-family="var(--font-mono)" style="cursor:pointer;" data-seat="${escapeHtml(lane.key)}" onclick="if (typeof selectAgent === 'function') selectAgent(this.getAttribute('data-seat'))">${escapeHtml(txt)}<title>${escapeHtml(lane.key)}</title></text>`;
       if (lane.trackCount > 1) {
         laneRows += `<text x="${LABEL - 6}" y="${y + 13}" text-anchor="end" fill="#64748b" font-size="9" font-family="var(--font-mono)">×${lane.trackCount}</text>`;
       }
     } else {
-      const title = lane.label.length > 21 ? lane.label.slice(0, 20) + '…' : lane.label;
+      const badgeReserve = lane.qaRounds > 1 ? 40 : 10;
+      const maxChars = Math.max(8, Math.floor((LABEL - 22 - badgeReserve) / 6.4));
+      const title = lane.label.length > maxChars ? lane.label.slice(0, maxChars - 1) + '…' : lane.label;
       const isFoc = ganttFocusChain === lane.key;
-      laneRows += `<circle cx="12" cy="${y + height / 2}" r="4" fill="${lane.color}" />`;
-      laneRows += `<text x="22" y="${y + height / 2 + 3.5}" fill="${isFoc ? '#fff' : '#cbd5e1'}" font-size="10.5" font-weight="${isFoc ? 800 : 700}" font-family="var(--font-mono)" style="cursor:pointer;" data-chain="${escapeHtml(lane.key)}" onclick="setGanttFocus(ganttFocusChain === this.getAttribute('data-chain') ? null : this.getAttribute('data-chain'))">${escapeHtml(title)}<title>${escapeHtml(lane.label)}</title></text>`;
+      laneRows += `<circle cx="12" cy="${y + height / 2}" r="4" fill="${lane.color}" fill-opacity="${lane.allFullWindowOpen ? '0.68' : '1'}" />`;
+      laneRows += `<text x="22" y="${y + height / 2 + 3.5}" fill="${isFoc ? '#fff' : (lane.allFullWindowOpen ? '#94a3b8' : '#cbd5e1')}" font-size="10.5" font-weight="${isFoc ? 800 : 700}" font-family="var(--font-mono)" style="cursor:pointer;" data-chain="${escapeHtml(lane.key)}" onclick="setGanttFocus(ganttFocusChain === this.getAttribute('data-chain') ? null : this.getAttribute('data-chain'))">${escapeHtml(title)}<title>${escapeHtml(lane.label)}</title></text>`;
       if (lane.qaRounds > 1) {
         laneRows += `<text x="${LABEL - 6}" y="${y + height / 2 + 3.5}" text-anchor="end" fill="#fb923c" font-size="9.5" font-family="var(--font-mono)">🪃${lane.qaRounds}</text>`;
       }
@@ -406,27 +471,37 @@ export function renderGantt(model, deps) {
 
       const spanState = sp.isBounceBack || sp.isLongWait ? 'anomaly' : (sp.isOpen ? 'open' : 'done');
       const isCalmDone = spanState === 'done';
+      const isFullWin = Boolean(sp.isFullWindowOpen);
       let g = '';
       if (xw1 - xw0 >= 1.5) {
         g += `<rect x="${xw0}" y="${barY + 3}" width="${Math.max(2, xw1 - xw0)}" height="${BAR - 6}" rx="2" fill="url(#ganttWaitHatch)" stroke="${sp.isLongWait ? '#f59e0b' : 'rgba(148,163,184,0.28)'}" stroke-width="${sp.isLongWait ? '1.8' : '1'}" />`;
       }
       if (sp.workMs > 0 || !sp.isOpen || Number.isFinite(sp.claimed)) {
-        const barOpacity = sp.isOpen ? 0.94 : (spanState === 'anomaly' ? 0.86 : 0.46);
-        const barStroke = sp.isBounceBack ? '#fb923c' : (sp.isLongWait ? '#f59e0b' : (isCalmDone ? 'rgba(148,163,184,0.24)' : '#060e1e'));
-        g += `<rect class="g-work-bar" x="${xw1}" y="${barY}" width="${Math.max(3, xk1 - xw1)}" height="${BAR}" rx="3.5" fill="${sp.color}" fill-opacity="${barOpacity}" stroke="${barStroke}" stroke-width="${sp.isBounceBack || sp.isLongWait ? '1.8' : '1'}" />`;
+        const barOpacity = isFullWin ? 0.22 : (sp.isOpen ? 0.78 : (spanState === 'anomaly' ? 0.78 : 0.46));
+        const barStroke = sp.isBounceBack ? '#fb923c' : (sp.isLongWait ? '#f59e0b' : (isFullWin ? sp.color : (isCalmDone ? 'rgba(148,163,184,0.24)' : 'rgba(6,14,30,0.85)')));
+        const dashAttr = isFullWin ? ' stroke-dasharray="4 3" stroke-opacity="0.72"' : '';
+        g += `<rect class="g-work-bar" x="${xw1}" y="${barY}" width="${Math.max(3, xk1 - xw1)}" height="${BAR}" rx="3.5" fill="${sp.color}" fill-opacity="${barOpacity}" stroke="${barStroke}" stroke-width="${sp.isBounceBack || sp.isLongWait ? '1.8' : '1'}"${dashAttr} />`;
+        if (isFullWin) {
+          g += `<rect x="${xw1}" y="${barY}" width="3" height="${BAR}" rx="1" fill="${sp.color}" fill-opacity="0.92" pointer-events="none" />`;
+        }
         if (sp.isOpen) {
-          g += `<rect x="${xk1 - 3}" y="${barY}" width="3" height="${BAR}" fill="#fff" fill-opacity="0.88"><animate attributeName="fill-opacity" values="0.9;0.2;0.9" dur="1.6s" repeatCount="indefinite"/></rect>`;
+          g += `<rect x="${xk1 - 3}" y="${barY}" width="3" height="${BAR}" fill="#fff" fill-opacity="${isFullWin ? '0.62' : '0.88'}"><animate attributeName="fill-opacity" values="0.9;0.2;0.9" dur="1.6s" repeatCount="indefinite"/></rect>`;
         }
       }
 
       const barW = xk1 - xw1;
-      const innerLabel = lane.mode === 'chain'
-        ? `${shortSeat(sp.to)}${sp.isBounceBack ? ' 🪃' : ''}`
+      const rawSeat = shortSeat(sp.to);
+      const seatClean = grouped.multiRig ? stripRigSuffix(rawSeat, rigId) : rawSeat;
+      const baseInner = lane.mode === 'chain'
+        ? `${seatClean}${sp.isBounceBack ? ' 🪃' : ''}`
         : (sp.slice || sp.label);
+      const innerLabel = (isFullWin || sp.startedBeforeWindow) && baseInner ? `← ${baseInner}` : baseInner;
       if (barW > 46 && innerLabel) {
-        const maxChars = Math.floor((barW - 8) / 6.2);
+        const textPadL = isFullWin ? 8 : 5;
+        const maxChars = Math.floor((barW - textPadL - 5) / 6.2);
         const txt = innerLabel.length > maxChars ? innerLabel.slice(0, Math.max(1, maxChars - 1)) + '…' : innerLabel;
-        g += `<text x="${xw1 + 5}" y="${barY + BAR / 2 + 3.5}" fill="${isCalmDone ? '#e2e8f0' : '#060e1e'}" font-size="9.5" font-weight="${isCalmDone ? 700 : 800}" font-family="var(--font-mono)" pointer-events="none">${escapeHtml(txt)}</text>`;
+        const labelFill = isFullWin ? '#cbd5e1' : (isCalmDone ? '#e2e8f0' : '#f8fafc');
+        g += `<text class="g-bar-label" x="${xw1 + textPadL}" y="${barY + BAR / 2 + 3.5}" fill="${labelFill}" font-size="9.5" font-weight="${isCalmDone || isFullWin ? 700 : 800}" font-family="var(--font-mono)" pointer-events="none">${escapeHtml(txt)}</text>`;
       }
       if (sp.isBounceBack && barW <= 46) {
         g += `<text x="${xk1 + 2}" y="${barY + BAR / 2 + 3.5}" font-size="10" pointer-events="none">🪃</text>`;
@@ -434,7 +509,7 @@ export function renderGantt(model, deps) {
 
       g += `<rect x="${xw0}" y="${barY - 2}" width="${Math.max(8, xk1 - xw0)}" height="${BAR + 4}" fill="transparent" />`;
       const isSel = ganttSelectedSpanId === sp.id;
-      chainsSvg += `<g class="g-chain ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(sp.id)}" data-span-state="${spanState}"${sp.isCriticalPath ? ' data-critical-path="1"' : ''} data-chain="${escapeHtml(sp.chain)}" data-seat="${escapeHtml(sp.to)}" onmouseenter="ganttHover(this.getAttribute('data-chain'), this.getAttribute('data-span-id'), event)" onmousemove="ganttMoveTip(event)" onmouseleave="ganttHover(null, '')" onclick="ganttClick(this, event)">${g}</g>`;
+      chainsSvg += `<g class="g-chain ${isSel ? 'is-selected' : ''}" data-span-id="${escapeHtml(sp.id)}" data-span-state="${spanState}"${isFullWin ? ' data-full-window="1"' : ''}${sp.isCriticalPath ? ' data-critical-path="1"' : ''} data-chain="${escapeHtml(sp.chain)}" data-seat="${escapeHtml(sp.to)}" onmouseenter="ganttHover(this.getAttribute('data-chain'), this.getAttribute('data-span-id'), event)" onmousemove="ganttMoveTip(event)" onmouseleave="ganttHover(null, '')" onclick="ganttClick(this, event)">${g}</g>`;
     }
   });
 

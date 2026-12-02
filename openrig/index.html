@@ -1932,6 +1932,7 @@
     let ganttOnlyBottlenecks = false;
     let ganttOnlyActive = false;
     let ganttSearchQuery = '';
+    let ganttRigCollapseOverrides = {};
     let ganttZoom = 1; // 1 | 2 | 4
     let ganttFocusChain = null;
     let ganttHoverChain = null;
@@ -2768,6 +2769,15 @@
       renderGantt();
     }
 
+    function toggleGanttRigGroup(rigId) {
+      const id = String(rigId || '').trim();
+      if (!id) return;
+      const hdr = document.querySelector(`.gantt-rig-header[data-gantt-rig="${CSS.escape(id)}"]`);
+      const currentlyCollapsed = hdr ? hdr.classList.contains('is-collapsed') : Boolean(ganttRigCollapseOverrides[id]);
+      ganttRigCollapseOverrides[id] = !currentlyCollapsed;
+      renderGantt();
+    }
+
     function scrollGanttToNow() {
       const body = document.getElementById('ganttBody');
       if (!body) return;
@@ -2809,7 +2819,7 @@
         deckLang, td, escapeHtml, shortSeat, getNodeDisplayTitle, agents: AGENTS,
         selectedAgentId, ganttMode, ganttGroupBy, ganttWindowH, ganttZoom,
         ganttFocusChain, ganttHoverChain, ganttSelectedSpanId, ganttHideNoise,
-        ganttOnlyBottlenecks, ganttOnlyActive, ganttSearchQuery,
+        ganttOnlyBottlenecks, ganttOnlyActive, ganttSearchQuery, ganttRigCollapseOverrides,
         clientWidth, CMD_COPY_LABEL_HTML,
         renderContextBadgesHtml, renderEvaluatorVerdictCardHtml
       };

@@ -39,6 +39,20 @@ export function isQaSeatId(id) {
   return /(check|qa|verif|audit)/i.test(String(id || ''));
 }
 
+export function extractGanttRigId(rawSeatOrRig = '', fallbackRig = '') {
+  const explicit = String(fallbackRig || '').trim();
+  if (explicit) return explicit;
+  const s = String(rawSeatOrRig || '').trim();
+  if (!s) return 'local';
+  const atIdx = s.lastIndexOf('@');
+  if (atIdx > 0 && atIdx < s.length - 1 && !/\s/.test(s.slice(atIdx + 1))) {
+    return s.slice(atIdx + 1);
+  }
+  const paren = s.match(/\(([^()]+)\)$/);
+  if (paren && paren[1]) return paren[1].trim();
+  return 'local';
+}
+
 /**
  * Classifies automated watchdog / wake-escalation / sweep rows so operators
  * see clean task timelines by default while still being able to toggle noise on.
@@ -143,11 +157,19 @@ export function normalizeGanttSpans(rawItems = [], {
     const isLongWait = waitMs > GANTT_LONG_WAIT_MS && waitMs >= workMs;
     const chain = raw.chain || (raw.slice ? `slice:${raw.slice}` : `q:${raw.id || created}`);
     const label = raw.slice || (raw.summary || '').slice(0, 42) || chain;
+    const rigId = extractGanttRigId(raw.to || raw.from, raw.rigId);
+    const isSwarm = rigId.startsWith('swarm-');
+    const startedBeforeWindow = created < t0;
+    const isFullWindowOpen = Boolean(isOpen && startedBeforeWindow);
 
     inWindow.push({
       ...raw,
       chain,
       label,
+      rigId,
+      isSwarm,
+      startedBeforeWindow,
+      isFullWindowOpen,
       color: ganttChainColor(chain),
       created,
       claimed,
@@ -411,11 +433,17 @@ export function buildGanttLanes(spans = [], { groupBy = 'agent', minGapMs = 60_0
     const label = mode === 'chain'
       ? (group.find(x => x.slice)?.slice || group[0]?.label || key)
       : key;
+    const rigId = group[0]?.rigId || extractGanttRigId(group[0]?.to || key);
+    const isSwarm = Boolean(group[0]?.isSwarm || String(rigId).startsWith('swarm-'));
+    const allFullWindowOpen = group.length > 0 && group.every(x => x.isFullWindowOpen);
 
     return {
       key,
       mode,
       label,
+      rigId,
+      isSwarm,
+      allFullWindowOpen,
       color: mode === 'chain' ? ganttChainColor(key) : null,
       spans: packedSpans,
       trackCount,
@@ -427,6 +455,48 @@ export function buildGanttLanes(spans = [], { groupBy = 'agent', minGapMs = 60_0
       hasOpen
     };
   });
+}
+
+/**
+ * Groups Gantt lanes by rig when spans come from multiple rigs (e.g. ALL RIGS view),
+ * putting active OpenRig work rigs first and Swarm clusters neatly below.
+ */
+export function groupGanttLanesByRig(lanes = []) {
+  const list = Array.isArray(lanes) ? lanes : [];
+  const byRig = new Map();
+  for (const lane of list) {
+    const rigId = lane.rigId || 'local';
+    if (!byRig.has(rigId)) {
+      byRig.set(rigId, {
+        rigId,
+        isSwarm: Boolean(lane.isSwarm || String(rigId).startsWith('swarm-')),
+        lanes: [],
+        spanCount: 0,
+        openCount: 0
+      });
+    }
+    const g = byRig.get(rigId);
+    g.lanes.push(lane);
+    g.spanCount += lane.spanCount || (lane.spans ? lane.spans.length : 0);
+    if (lane.hasOpen) g.openCount += 1;
+  }
+  const groups = [...byRig.values()].sort((a, b) => {
+    if (a.isSwarm !== b.isSwarm) return a.isSwarm ? 1 : -1;
+    // Place project delivery rigs ahead of system @kernel infrastructure rig
+    const aKernel = a.rigId === 'kernel' ? 1 : 0;
+    const bKernel = b.rigId === 'kernel' ? 1 : 0;
+    if (aKernel !== bKernel) return aKernel - bKernel;
+    // Prefer rigs with bounded recent activity over purely stale full-window open items
+    const aBounded = a.lanes.some(l => !l.allFullWindowOpen) ? 0 : 1;
+    const bBounded = b.lanes.some(l => !l.allFullWindowOpen) ? 0 : 1;
+    if (aBounded !== bBounded) return aBounded - bBounded;
+    if (a.openCount !== b.openCount) return b.openCount - a.openCount;
+    return b.spanCount - a.spanCount || a.rigId.localeCompare(b.rigId);
+  });
+  return {
+    multiRig: groups.length >= 2,
+    groups
+  };
 }
 
 /**

@@ -1958,7 +1958,19 @@
     .gantt-body .g-chain[data-span-state="done"].is-selected .g-work-bar {
       fill-opacity: 0.88 !important;
     }
+    .gantt-body .g-chain[data-full-window="1"]:hover .g-work-bar,
+    .gantt-body .g-chain[data-full-window="1"].is-selected .g-work-bar {
+      fill-opacity: 0.44 !important;
+    }
     .gantt-body .g-chain.is-selected rect { stroke: #fff !important; stroke-width: 2 !important; }
+    .gantt-body .g-bar-label {
+      paint-order: stroke;
+      stroke: rgba(4, 9, 20, 0.9);
+      stroke-width: 2.6px;
+      stroke-linejoin: round;
+    }
+    .gantt-body .gantt-rig-header { cursor: pointer; }
+    .gantt-body .gantt-rig-header:hover .gantt-rig-header-bg { fill: rgba(30, 41, 59, 0.96); }
     .gantt-empty { font-family: var(--font-mono); font-size: 12px; color: #64748b; padding: 30px 10px; text-align: center; }
 
     /* Instant Rich Hover Popover for Gantt Spans */

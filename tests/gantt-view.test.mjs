@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
-import { normalizeGanttSpans } from '../openrig/assets/domain/gantt-model.js';
+import { normalizeGanttSpans, buildGanttLanes, groupGanttLanesByRig } from '../openrig/assets/domain/gantt-model.js';
 import {
   renderGantt, renderHandoffSequenceView, renderGanttKpiStrip, renderGanttSpanDetail,
   renderGanttTooltipHtml, syncGanttControlsUi, applyGanttFocus, positionGanttTooltip,
@@ -269,4 +269,41 @@ test('Slice 11 Gantt 2.0 supports search/slice filter, active-only collapse, cri
   assert.equal(extraNodes.btnGanttScrollNow.style.display, '');
   assert.equal(extraNodes.ganttSearchInput.value, 'alpha');
   assert.equal(extraNodes.btnGanttSearchClear.style.display, '');
+});
+
+test('Slice 11b Multi-Rig Gantt groups by rig, folds Swarm by default, calms pre-window open spans, and avoids label/badge overlap', () => {
+  const multiRows = [
+    { id: 'sw-1', from: 'coordinator@swarm-abc123', to: 'verifier@swarm-abc123', chain: 'slice:Live Studio & Docs (Long)', slice: 'Live Studio & Docs (Long)', state: 'in-progress', summary: 'Swarm check', createdAt: at(1800), claimedAt: at(1799), endAt: null },
+    { id: 'sw-2', from: 'verifier@swarm-abc123', to: 'qa@swarm-abc123', chain: 'slice:Live Studio & Docs (Long)', slice: 'Live Studio & Docs (Long)', state: 'in-progress', summary: 'Swarm QA', createdAt: at(1700), claimedAt: at(1699), endAt: null },
+    { id: 'op-1', from: 'owner@streamdonation-pwa', to: 'coder@streamdonation-pwa', chain: 'slice:trex-pay', slice: 'trex-pay', state: 'done', summary: 'Code', createdAt: at(120), claimedAt: at(115), endAt: at(30) },
+    { id: 'op-2', from: 'coder@streamdonation-pwa', to: 'qa@streamdonation-pwa', chain: 'slice:trex-pay', slice: 'trex-pay', state: 'in-progress', summary: 'QA', createdAt: at(28), claimedAt: at(25), endAt: null },
+    { id: 'kr-1', from: 'hermes@kernel', to: 'operator-agent@kernel', chain: 'slice:op-task', slice: 'op-task', state: 'in-progress', summary: 'Pre-window open kernel op', createdAt: at(2000), claimedAt: at(1999), endAt: null }
+  ];
+  const m = model(multiRows, { windowH: 24 });
+  const lanes = buildGanttLanes(m.spans, { groupBy: 'chain' });
+  const grouped = groupGanttLanesByRig(lanes);
+  assert.equal(grouped.multiRig, true);
+  assert.equal(grouped.groups[0].rigId, 'streamdonation-pwa', 'bounded active OpenRig should appear first');
+  assert.equal(grouped.groups[grouped.groups.length - 1].rigId, 'swarm-abc123', 'Swarm group should appear last');
+  assert.equal(grouped.groups[grouped.groups.length - 1].isSwarm, true);
+
+  const d = deps('ru', { ganttGroupBy: 'chain', ganttWindowH: 24, ganttSelectedSpanId: null, shortSeat: s => String(s || '?') });
+  const html = renderGantt(m, d);
+  assert.ok(html.includes('class="gantt-rig-header "') || html.includes('data-gantt-rig="streamdonation-pwa"'));
+  assert.ok(html.includes('data-gantt-rig="swarm-abc123"'));
+  assert.ok(html.includes('class="gantt-rig-header is-collapsed" data-gantt-rig="swarm-abc123"'), 'Swarm group folds by default when OpenRig rigs exist');
+  assert.ok(!html.includes('data-span-id="sw-1"'), 'collapsed Swarm spans should be omitted until expanded');
+  assert.ok(html.includes('data-span-id="op-1"'), 'OpenRig spans remain visible');
+  assert.ok(html.includes('data-full-window="1"'), 'pre-window open kernel span renders with full-window marker');
+  assert.ok(html.includes('stroke-dasharray="4 3"'), 'pre-window open span uses dashed glass styling');
+  assert.ok(html.includes('class="g-bar-label"'), 'bar labels use high-contrast halo class');
+  assert.ok(html.includes('← operator-agent'), 'pre-window open span prefixes ← and strips @kernel inside group');
+
+  // Explicit user expand override reveals Swarm spans
+  const expandedHtml = renderGantt(m, { ...d, ganttRigCollapseOverrides: { 'swarm-abc123': false } });
+  assert.ok(expandedHtml.includes('data-span-id="sw-1"'));
+  assert.ok(!expandedHtml.includes('verifier@swarm-abc123<'), 'inner bar label strips redundant @swarm suffix inside group');
+  assert.ok(expandedHtml.includes('🪃2'), 'QA bounce badge renders cleanly');
+  const tipHtml = renderGanttTooltipHtml(m.spans.find(s => s.id === 'kr-1'), d);
+  assert.ok(tipHtml.includes(d.td('gantt.preWindowBadge')));
 });

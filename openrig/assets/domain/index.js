@@ -28,11 +28,13 @@ export {
   ganttChainColor,
   ganttRoleRank,
   isQaSeatId,
+  extractGanttRigId,
   isGanttItemNoise,
   formatGanttDuration,
   normalizeGanttSpans,
   packLaneIntervals,
   buildGanttLanes,
+  groupGanttLanesByRig,
   buildHandoffSequenceModel
 } from './gantt-model.js';
 export { EDGE_STATUS_META, classifyEdgeQueueStatus } from './edge-state.js';
