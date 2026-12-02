@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.19.1] - 2026-12-02
+
+### Security & Accuracy Fixes
+- **Strict `--read-only` Zero-Network Guarantee for `SelfUpdater`:**
+  - Passed `readOnly: READ_ONLY_MODE` to `SelfUpdater` and gated background `selfUpdater.check()` timers in `openrig/server.mjs` behind `if (!READ_ONLY_MODE)`. In `--read-only` mode, `SelfUpdater.check()` now performs **0** outbound `fetch()` calls to `registry.npmjs.org` and `applyUpdate()` returns `READ_ONLY_MODE`.
+- **Fleet Advisor XSS Hardening, Honest WWR Metrics & EN/RU Parity:**
+  - Eliminated inline JS string interpolation (`selectAgent('${id}')`, `setFleetCategoryFilter`, `setPoolBillingPlan`) in favor of escaped `data-*` attributes and wrapped all telemetry fields (`shortName`, `harness`, `model`, `role`, `firstPassPct`) in `escapeHtml()`.
+  - Replaced synthetic hardcoded Topology WWR estimates (`1.9` / `~18m`) with real wait/work latency measurements computed from Gantt spans and open queue timestamps (or honest `—` / `NO SAMPLES` when unmeasured), and localized Quality, Topology, and dynamic seat role labels across EN & RU (`1 148 = 1 148` keys).
+
+### Architectural Refactoring & Test Coverage
+- **Shared Domain Utilities:** Consolidated `escapeHtml`, `shortSeat`, `rigFromSeat`, and `toMs` into zero-DOM `openrig/assets/domain/format.js`, removing duplicate definitions across domain, UI, and backend modules.
+- **Modularized Frontend & Demo Fixtures (`openrig/index.html` −1 620 lines):** Extracted `openrig/assets/ui/fleet-advisor-view.js`, `openrig/assets/ui/shift-digest-view.js`, and `openrig/assets/demo/demo-fixtures.js` with direct unit tests (`tests/extracted-views.test.mjs`).
+- **Modularized Zero-Build CSS (`openrig/assets/styles/deck.css` −2 929 lines):** Split auxiliary modal styles into `modals.css` and all `≤ 768px` mobile PWA breakpoints into `mobile.css` (precached in `sw.js`), removing `15` dead duplicate selector blocks, `109` overridden declarations, and `44` redundant `!important` flags with pixel-diff verification.
+- **Modularized Backend (`openrig/server.mjs` −928 lines):** Extracted `openrig/lib/usage-reader.mjs`, `openrig/lib/history-builder.mjs`, `openrig/lib/seat-guidance.mjs`, and `openrig/lib/tmux-dispatcher.mjs` while preserving 100% public re-export compatibility, expanding automated test coverage to **`525 / 525 PASS`** across `67` test suites (`tests/inspector-model.test.mjs`, `tests/extracted-views.test.mjs`, `tests/server-modules.test.mjs`).
+
+---
+
 ## [3.19.0] - 2026-12-02
 
 ### Added & Improved
