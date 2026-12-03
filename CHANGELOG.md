@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.22.0] - 2026-12-03
+
+### Added
+- **Proactive QA-Tax & Stalled-Epic Detectors (`EpicFinOpsDetector`, Slice 21):**
+  - Added `openrig/lib/fleet-intelligence/detectors/epic-finops.mjs` registered in `FleetIntelligenceEngine` (`finops.qa_tax` for active slices burning `≥ $0.50 & ≥ 30%` QA rework tax or `≥ 2` rework loops, with retrospective closed slices capped at `p3_info`, and `epics.stalled_shift` for epics showing zero progress across `2+` / `3+` shifts).
+  - Wired `open_shift_digest` ontology action (`openrig/assets/ontology/actions.js`, `openrig/assets/app/gantt-inspector.js`) and real-math demo QA-tax detection in `/demo` (`openrig/assets/app/demo-bootstrap.js`).
+- **Telegram `/shift`, `/epics`, `/finops` Commands & One-Click Shift Digest Delivery:**
+  - Extended `TelegramHitlBridge` (`openrig/lib/telegram-bridge.mjs`) with Markdown-safe formatters (`formatTelegramShiftSummary`, `formatTelegramEpicsSummary`, `formatTelegramFinopsSummary`), authorized `/shift`, `/epics`, `/finops` commands, and 60-minute deduplicated `notifyEpicAlert()` for `p1_high` stalled-epic and QA-tax alerts (disabled in `--read-only`).
+  - Added `POST /api/digest/telegram` (`openrig/lib/routes/git-shift.mjs`, `403 READ_ONLY_MODE` guarded) and the `✈️ Telegram` button in the Shift Digest modal (`1 193 = 1 193` EN/RU i18n keys, **`538 / 538 PASS`** across `70` test suites).
+
+### Fixed
+- Escaped `<seat>` in `guard.tgCommands` inside `openrig/assets/ui/guardrails-view.js` so `/stop <seat>` renders intact.
+
+---
+
 ## [3.21.0] - 2026-12-02
 
 ### Added
