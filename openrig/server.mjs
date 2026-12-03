@@ -5,6 +5,13 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
+
+// Ensure child CLI tools using `#!/usr/bin/env node` (e.g. `rig`) find the active Node binary
+// even when RigCommander is started via absolute nvm/homebrew path (launchd, systemd, IDE).
+const ACTIVE_NODE_BIN_DIR = path.dirname(process.execPath);
+if (ACTIVE_NODE_BIN_DIR && !(process.env.PATH || '').split(path.delimiter).includes(ACTIVE_NODE_BIN_DIR)) {
+  process.env.PATH = process.env.PATH ? `${ACTIVE_NODE_BIN_DIR}${path.delimiter}${process.env.PATH}` : ACTIVE_NODE_BIN_DIR;
+}
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
@@ -2467,16 +2474,19 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   const { resolved: filePath, rel: safeRel, ext } = staticTarget;
+  const isDemoRoute = url.pathname === '/demo' || url.pathname === '/demo/';
   try {
     const stat = await fs.stat(filePath);
-    const cacheKey = safeRel === 'index.html' ? `${filePath}:${DECK_TOKEN}` : filePath;
+    const cacheKey = safeRel === 'index.html' ? `${filePath}:${isDemoRoute ? 'demo' : DECK_TOKEN}` : filePath;
     let entry = staticAssetCache.get(cacheKey);
     if (!entry || entry.mtimeMs !== stat.mtimeMs) {
       let raw = await fs.readFile(filePath);
       if (safeRel === 'index.html') {
         let html = raw.toString('utf-8');
         html = html.replace(/<meta\s+name="app-version"\s+content="[^"]*"\s*\/?>/i, `<meta name="app-version" content="${APP_VERSION}" />`);
-        html = html.replace('<head>', `<head>\n  <meta name="deck-token" content="${DECK_TOKEN}">`);
+        if (!isDemoRoute) {
+          html = html.replace('<head>', `<head>\n  <meta name="deck-token" content="${DECK_TOKEN}">`);
+        }
         raw = Buffer.from(html);
       }
       const gzip = STATIC_GZIP_EXTS.has(ext) && raw.length >= 1024
@@ -2520,7 +2530,7 @@ function resolveSafeStaticPath(baseDir, pathname) {
   }
   if (decoded.includes('\0')) return null;
   const rel =
-    decoded === '/' ? 'index.html' :
+    (decoded === '/' || decoded === '/demo' || decoded === '/demo/') ? 'index.html' :
     (decoded === '/passport' || decoded === '/passport/') ? 'passport.html' :
     (decoded === '/guide' || decoded === '/guide/') ? 'guide.html' :
     decoded.replace(/^\/+/, '');

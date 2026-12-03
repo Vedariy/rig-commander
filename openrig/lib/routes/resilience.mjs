@@ -12,6 +12,8 @@ export function registerResilienceRoutes({ get, post }, service) {
   };
   get('/api/resilience/status', wrap(async ({ url, json }) =>
     json(200, await service.getStatus({ refresh: url.searchParams.get('refresh') === '1' }))));
+  get('/api/resilience/vault', wrap(async ({ json }) =>
+    json(200, { ok: true, vault: await service.getVaultStatus() })));
   get('/api/resilience/receipt', wrap(async ({ url, json }) => json(200, { receipt: await service.reconcileReceipt({ providerId: url.searchParams.get('providerId'), target: url.searchParams.get('target'), attemptId: url.searchParams.get('attemptId') }) })));
   post('/api/resilience/plan', wrap(async ({ body, json }) => json(200, await service.gate.createPlan(body))));
   post('/api/resilience/dismiss', wrap(async ({ body, json }) => json(200, await service.dismissRig(body?.target))));

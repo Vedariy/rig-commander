@@ -669,7 +669,8 @@ function restoreDeckPreferences() {
     if (typeof stored.hideIdleNodes !== 'boolean') prefs.hideIdleNodes = true;
     if (!AGENTS.some(a => a.id === prefs.selectedAgentId)) prefs.selectedAgentId = 'dev-check@core-platform';
   }
-  rigSelection = prefs.rigFilter;
+  savedRigSelection = IS_OFFLINE_DEMO ? 'all' : prefs.rigFilter;
+  rigSelection = savedRigSelection;
   currentRigFilter = buildRigScope(rigSelection === 'all' ? 'all' : [].concat(rigSelection), []);
   calmMode = prefs.calmMode;
   hideIdleNodes = prefs.hideIdleNodes;

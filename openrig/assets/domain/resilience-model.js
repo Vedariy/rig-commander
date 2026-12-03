@@ -5,6 +5,8 @@ export const SAFE_RIG_NAME_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 export const SAFE_SEAT_ID_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/;
 export const SAFE_ATTEMPT_ID_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 export const SAFE_PROVIDER_ID_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const VAULT_HOST_ONLINE_MS = 15 * 60_000;
+export const VAULT_HOST_RECENT_MS = 24 * 3600_000;
 const list = value => Array.isArray(value) ? value : [];
 const text = value => typeof value === 'string' ? value : '';
 const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
@@ -98,6 +100,158 @@ export function mergeHostManifestEnvelopes(envelopes = []) {
   return { hosts: partitions, rigs };
 }
 
+/**
+ * Pure multi-host vault inventory summarizer (ADR-0018 Port 2).
+ * Accepts either merged StateBundleEnvelope[] (`hostManifests`) or pre-summarized `vault.hosts[]`.
+ * Strips raw paths/secrets and classifies host sync freshness deterministically.
+ */
+export function summarizeVaultHosts({ vault = null, hostManifests = null, localHostId = '', nowMs = Date.now() } = {}) {
+  const v = vault && typeof vault === 'object' ? vault : {};
+  const myHostId = text(localHostId || v.hostId).slice(0, 64);
+  const rawList = Array.isArray(hostManifests)
+    ? hostManifests
+    : (Array.isArray(v.hosts) ? v.hosts : []);
+
+  const byHost = new Map();
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const hId = text(item.hostId).slice(0, 64);
+    if (!hId || !SAFE_RIG_NAME_RE.test(hId)) continue;
+    const rawRigs = Array.isArray(item.payload?.rigs)
+      ? item.payload.rigs
+      : (Array.isArray(item.rigs) ? item.rigs : []);
+    const rigs = rawRigs.slice(0, 64).map(r => {
+      const rId = rigId(r).slice(0, 64);
+      if (!rId || !SAFE_RIG_NAME_RE.test(rId)) return null;
+      const seatCount = Array.isArray(r?.seats)
+        ? r.seats.length
+        : (Number.isFinite(Number(r?.seatCount)) ? Math.max(0, Math.round(Number(r.seatCount))) : 0);
+      return {
+        rigId: rId,
+        rigName: text(r?.rigName || rId).slice(0, 64),
+        seatCount,
+        intentionallyStopped: r?.intentionallyStopped === true,
+        lastSeenAt: Number.isFinite(dateMs(r?.lastSeenAt)) ? new Date(dateMs(r.lastSeenAt)).toISOString() : null
+      };
+    }).filter(Boolean).sort((a, b) => cmp(a.rigId, b.rigId));
+
+    const updatedMs = dateMs(item.updatedAt);
+    const updatedAt = Number.isFinite(updatedMs) ? new Date(updatedMs).toISOString() : null;
+    const ageMs = updatedAt && Number.isFinite(nowMs) ? Math.max(0, nowMs - updatedMs) : null;
+    const status = ageMs == null
+      ? 'unknown'
+      : ageMs <= VAULT_HOST_ONLINE_MS
+        ? 'online'
+        : ageMs <= VAULT_HOST_RECENT_MS
+          ? 'recent'
+          : 'stale';
+    const lamportClock = Number.isSafeInteger(item.lamportClock) && item.lamportClock >= 0 ? item.lamportClock : 0;
+    const seatCount = rigs.reduce((sum, r) => sum + r.seatCount, 0);
+    const stoppedRigCount = rigs.filter(r => r.intentionallyStopped).length;
+
+    const prior = byHost.get(hId);
+    if (!prior || lamportClock > prior.lamportClock || (lamportClock === prior.lamportClock && (updatedMs || 0) >= (dateMs(prior.updatedAt) || 0))) {
+      byHost.set(hId, {
+        hostId: hId,
+        hostLabel: text(item.hostLabel || hId).slice(0, 64),
+        isLocal: Boolean(myHostId && hId === myHostId),
+        lamportClock,
+        updatedAt,
+        ageMs,
+        status,
+        rigCount: rigs.length,
+        seatCount,
+        stoppedRigCount,
+        rigs
+      });
+    }
+  }
+
+  const hosts = [...byHost.values()].sort((a, b) => {
+    if (a.isLocal !== b.isLocal) return a.isLocal ? -1 : 1;
+    const aMs = dateMs(a.updatedAt) || 0;
+    const bMs = dateMs(b.updatedAt) || 0;
+    if (aMs !== bMs) return bMs - aMs;
+    return cmp(a.hostId, b.hostId);
+  });
+
+  const encrypted = v.encrypted === true;
+  const adapterId = text(v.adapterId || (encrypted ? 'sync-folder-e2ee' : 'local-fs')).slice(0, 64);
+  const cipher = encrypted ? (text(v.cipher) || 'aes-256-gcm') : null;
+  const hostCount = hosts.length;
+  const remoteHostCount = hosts.filter(h => !h.isLocal).length;
+  const totalRigs = hosts.reduce((sum, h) => sum + h.rigCount, 0);
+  const totalSeats = hosts.reduce((sum, h) => sum + h.seatCount, 0);
+  const skippedPartitionsCount = Number.isFinite(Number(v.skippedPartitionsCount))
+    ? Math.max(0, Math.round(Number(v.skippedPartitionsCount)))
+    : 0;
+
+  return {
+    adapterId,
+    encrypted,
+    cipher,
+    healthy: v.healthy !== false,
+    hostId: myHostId || (hosts.find(h => h.isLocal)?.hostId || ''),
+    hostLabel: text(v.hostLabel || hosts.find(h => h.isLocal)?.hostLabel || '').slice(0, 64),
+    lastUpdatedAt: Number.isFinite(dateMs(v.lastUpdatedAt))
+      ? new Date(dateMs(v.lastUpdatedAt)).toISOString()
+      : (hosts[0]?.updatedAt || null),
+    lamportClock: Number.isSafeInteger(v.lamportClock) && v.lamportClock >= 0
+      ? v.lamportClock
+      : (hosts.find(h => h.isLocal)?.lamportClock || 0),
+    warning: text(v.warning).slice(0, 64) || null,
+    skippedPartitionsCount,
+    hostCount,
+    remoteHostCount,
+    totalRigs,
+    totalSeats,
+    hosts
+  };
+}
+
+export function buildDemoVaultSummary(nowMs = Date.now()) {
+  const localTs = new Date(nowMs - 2 * 60_000).toISOString();
+  const peerTs = new Date(nowMs - 9 * 60_000).toISOString();
+  return summarizeVaultHosts({
+    nowMs,
+    localHostId: 'h-workstation-mac',
+    vault: {
+      adapterId: 'sync-folder-e2ee',
+      encrypted: true,
+      cipher: 'aes-256-gcm',
+      healthy: true,
+      hostId: 'h-workstation-mac',
+      hostLabel: 'workstation-mac',
+      lastUpdatedAt: localTs,
+      lamportClock: 18,
+      warning: null,
+      skippedPartitionsCount: 0,
+      hosts: [
+        {
+          hostId: 'h-workstation-mac',
+          hostLabel: 'workstation-mac',
+          lamportClock: 18,
+          updatedAt: localTs,
+          rigs: [
+            { rigId: 'core-platform', rigName: 'core-platform', seatCount: 6, intentionallyStopped: false, lastSeenAt: localTs },
+            { rigId: 'api-edge', rigName: 'api-edge', seatCount: 3, intentionallyStopped: false, lastSeenAt: localTs }
+          ]
+        },
+        {
+          hostId: 'h-studio-linux',
+          hostLabel: 'studio-linux',
+          lamportClock: 11,
+          updatedAt: peerTs,
+          rigs: [
+            { rigId: 'ml-eval-rig', rigName: 'ml-eval-rig', seatCount: 4, intentionallyStopped: false, lastSeenAt: peerTs },
+            { rigId: 'nightly-bench', rigName: 'nightly-bench', seatCount: 2, intentionallyStopped: true, lastSeenAt: peerTs }
+          ]
+        }
+      ]
+    }
+  });
+}
+
 export function buildResurrectPlanPreview({ providerId = 'openrig', scope = 'fleet', target = null, report = {}, capabilities = {}, commandPreview = '', warnings = [] } = {}) {
   if (!validateResilienceTarget({ providerId, scope, target })) throw new TypeError('Invalid resilience target');
   const required = scope === 'fleet' ? 'fleetRecover' : 'unitRecover';
@@ -134,7 +288,28 @@ export function buildDemoResilienceScenario(step = 'blackout') {
   const report = classifyFleetResilience({ daemonUp: selected === 'recovered', manifestRigs: [{ rigId: 'demo-fleet' }],
     liveRigs: selected === 'recovered' ? ['demo-fleet'] : [], nowMs: 1_800_000_000_000,
     snapshotsByRig: { 'demo-fleet': [{ id: 'demo-checkpoint', status: 'complete', createdAt: new Date(1_800_000_000_000 - 240_000).toISOString() }] } });
-  return { step: selected, providers: [{ id: 'openrig', capabilities }], vault: { adapterId: 'local-fs', encrypted: false, hostId: 'demo-host', lamportClock: 1 }, report,
+  return { step: selected, providers: [{ id: 'openrig', capabilities }],
+    vault: summarizeVaultHosts({
+      nowMs: 1_800_000_000_000,
+      localHostId: 'demo-host',
+      vault: {
+        adapterId: 'local-fs',
+        encrypted: false,
+        healthy: true,
+        hostId: 'demo-host',
+        hostLabel: 'demo-workstation',
+        lastUpdatedAt: new Date(1_800_000_000_000 - 240_000).toISOString(),
+        lamportClock: 1,
+        hosts: [{
+          hostId: 'demo-host',
+          hostLabel: 'demo-workstation',
+          lamportClock: 1,
+          updatedAt: new Date(1_800_000_000_000 - 240_000).toISOString(),
+          rigs: [{ rigId: 'demo-fleet', rigName: 'demo-fleet', seatCount: 4, intentionallyStopped: false, lastSeenAt: new Date(1_800_000_000_000 - 240_000).toISOString() }]
+        }]
+      }
+    }),
+    report,
     activeRecoveries: [], history: [], plan: selected === 'blackout' ? null : buildResurrectPlanPreview({ report, capabilities, commandPreview: 'rig start --last --json' }),
     receipt: selected === 'recovered' ? normalizeRestoreReceipt({ attemptId: 'demo-attempt', status: 'restored', rigs: [{ target: 'demo-fleet', status: 'restored' }] }) : null };
 }

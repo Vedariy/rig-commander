@@ -374,7 +374,15 @@ function initResilienceUi() {
     pillRoot: document.getElementById('topbarResiliencePillRoot'),
     modalRoot: document.getElementById('resilienceModalRoot'),
     td, lang: () => deckLang, demo, demoOutage, isLive: () => !IS_OFFLINE_DEMO,
-    onStatus: value => { startupUi?.recovery(value); updateStartupPresentation(); },
+    onStatus: value => {
+      window.LIVE_RESILIENCE_STATUS = value || null;
+      startupUi?.recovery(value);
+      updateStartupPresentation();
+      const adv = document.getElementById('fleetAdvisorModal');
+      if (adv && adv.classList.contains('open') && typeof activeFleetView !== 'undefined' && activeFleetView === 'health' && typeof renderFleetAdvisorModal === 'function') {
+        renderFleetAdvisorModal();
+      }
+    },
     onError: () => startupUi?.recoveryError(),
     pendingStorage: (() => { try { return sessionStorage; } catch { return null; } })(),
     copyCommand: text => navigator.clipboard.writeText(text),
@@ -518,6 +526,7 @@ let hoveredAgentId = null;
 let currentSliceFilter = 'all';
 let currentRigFilter = 'all';
 let rigSelection = 'all';
+let savedRigSelection = 'all';
 let rigCatalog = [];
 let renderRigPicker;
 const inCurrentRig = id => seatInRigScope(currentRigFilter, id);
@@ -529,11 +538,29 @@ function updateRigPicker() {
 }
 
 function applyRigCatalog(rigs, seats = []) {
-  rigCatalog = rigs;
-  const next = reconcileRigSelection(rigSelection, rigs);
-  if (JSON.stringify(next) !== JSON.stringify(rigSelection)) persistDeckPref({ rigFilter: next });
+  const nextRigs = Array.isArray(rigs) ? rigs : [];
+  rigCatalog = nextRigs;
+  if (nextRigs.length === 0) {
+    // Never wipe the operator's saved rig selection during a transient empty/reconnect poll.
+    rigSelection = savedRigSelection;
+    currentRigFilter = buildRigScope(savedRigSelection === 'all' ? 'all' : [].concat(savedRigSelection), [], seats);
+    paletteIndexCache = null;
+    updateRigPicker();
+    return;
+  }
+  // One-time legacy display-name migration (e.g. 'East' -> ['id-0']) without pruning transient misses.
+  if (typeof savedRigSelection === 'string' && savedRigSelection !== 'all') {
+    const migrated = reconcileRigSelection(savedRigSelection, nextRigs);
+    if (migrated.length > 0) {
+      savedRigSelection = migrated;
+      if (!IS_OFFLINE_DEMO) persistDeckPref({ rigFilter: savedRigSelection });
+    }
+  }
+  // Reconcile for the current catalog view ONLY — never destructively overwrite localStorage
+  // on transient daemon hiccups, fallback universal polls, or stopped/restarting rigs.
+  const next = reconcileRigSelection(savedRigSelection, nextRigs);
   rigSelection = next;
-  currentRigFilter = buildRigScope(next, rigs, seats);
+  currentRigFilter = buildRigScope(next, nextRigs, seats);
   if (hoveredAgentId && !inCurrentRig(hoveredAgentId)) hoveredAgentId = null;
   if (!inCurrentRig(selectedAgentId)) {
     selectedAgentId = '';
@@ -586,9 +613,18 @@ function persistDeckPref(patch) {
 
 function onRigFilterChange(val) {
   resilienceUi?.cancel();
-  rigSelection = val;
+  if (val === 'all' || (Array.isArray(val) && val.length === 0)) {
+    savedRigSelection = val;
+  } else {
+    const picked = Array.isArray(val) ? val : [val];
+    const catalogIds = new Set(rigCatalog.map(r => r.rigId));
+    const preservedOffline = Array.isArray(savedRigSelection)
+      ? savedRigSelection.filter(id => !catalogIds.has(id))
+      : [];
+    savedRigSelection = [...new Set([...preservedOffline, ...picked])];
+  }
   applyRigCatalog(rigCatalog, window.ONTOLOGY_SNAPSHOT?.seats);
-  persistDeckPref({ rigFilter: rigSelection });
+  if (!IS_OFFLINE_DEMO) persistDeckPref({ rigFilter: savedRigSelection });
   if (IS_LIVE) syncTmuxStream();
   renderTriageStrip();
   renderReservoirs();

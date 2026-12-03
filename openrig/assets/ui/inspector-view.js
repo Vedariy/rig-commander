@@ -337,11 +337,15 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       })
     : { stale: false, shiftGuardRemainingSec: 0, ageSec: 0 };
   const guardBlocked = Boolean(hitlGuard.stale || hitlGuard.shiftGuardRemainingSec > 0 || ctx.readOnlyMode || ctx.telemetryOffline);
-  const guardBannerHtml = hitlGuard.stale
-    ? `<div class="hitl-guard-banner is-stale"><span>${escapeHtml(td('insp.hitlStaleWarn', { sec: hitlGuard.ageSec || 30 }))}</span><button type="button" class="action-pill" style="padding:2px 8px; font-size:10px;" data-seat="${escapeHtml(seatId)}" onclick="fetchTerminalCapture(this.getAttribute('data-seat'), false)">${escapeHtml(td('insp.hitlRefreshBtn'))}</button></div>`
-    : hitlGuard.shiftGuardRemainingSec > 0
-      ? `<div class="hitl-guard-banner is-shift">${escapeHtml(td('insp.hitlShiftWarn', { sec: hitlGuard.shiftGuardRemainingSec }))}</div>`
-      : '';
+  const guardBannerHtml = ctx.readOnlyMode
+    ? `<div class="hitl-guard-banner is-readonly" role="status">${escapeHtml(td('insp.hitlReadOnlyWarn'))}</div>`
+    : ctx.telemetryOffline
+      ? `<div class="hitl-guard-banner is-stale" role="status">${escapeHtml(td('insp.hitlOfflineWarn'))}</div>`
+      : hitlGuard.stale
+        ? `<div class="hitl-guard-banner is-stale"><span>${escapeHtml(td('insp.hitlStaleWarn', { sec: hitlGuard.ageSec || 30 }))}</span><button type="button" class="action-pill" style="padding:2px 8px; font-size:10px;" data-seat="${escapeHtml(seatId)}" onclick="fetchTerminalCapture(this.getAttribute('data-seat'), false)">${escapeHtml(td('insp.hitlRefreshBtn'))}</button></div>`
+        : hitlGuard.shiftGuardRemainingSec > 0
+          ? `<div class="hitl-guard-banner is-shift">${escapeHtml(td('insp.hitlShiftWarn', { sec: hitlGuard.shiftGuardRemainingSec }))}</div>`
+          : '';
   const primaryOpt = options.find(opt => opt.isPrimary && !opt.isCancel) || (!options[0].isCancel ? options[0] : null);
   const isAlwaysOption = (opt) => !opt.isCancel && /always|всегда|persist|settings\.json|config\.json|remember|запомнить|don'?t ask again|не спрашивать|allow.*(?:dir|folder|session|all|project)/i.test(opt.fullText || '');
   const renderOptBtn = (opt, isPrimarySlot) => {
@@ -351,7 +355,9 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       : (opt.isCancel ? 'action-pill key-pill key-cancel hitl-btn-secondary' : 'action-pill key-pill key-neutral hitl-btn-secondary hitl-btn-always');
     const fp = buildSeatSendKey(seatId, 'key', opt.keyStroke);
     const rawLock = getControlLockAttrs(scopeKey, fp);
-    const lockAttrs = guardBlocked && !/\bdisabled\b/.test(rawLock) ? `${rawLock} disabled` : rawLock;
+    const lockAttrs = guardBlocked
+      ? `${rawLock}${/\bdisabled\b/.test(rawLock) ? '' : ' disabled'} data-guard-blocked="1"`
+      : rawLock;
     const confirmAttrs = isAlways
       ? ` data-confirm-always="true" data-confirm-label="${escapeHtml(td('insp.hitlConfirmAlways') + ' ' + opt.fullText)}"`
       : '';
@@ -370,7 +376,9 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     const renderScopeBtn = (keyStr, labelKey) => {
       const fp = buildSeatSendKey(seatId, 'key', keyStr);
       const rawLock = getControlLockAttrs(scopeKey, fp);
-      const lockAttrs = guardBlocked && !/\bdisabled\b/.test(rawLock) ? `${rawLock} disabled` : rawLock;
+      const lockAttrs = guardBlocked
+        ? `${rawLock}${/\bdisabled\b/.test(rawLock) ? '' : ' disabled'} data-guard-blocked="1"`
+        : rawLock;
       return `<button type="button" class="action-pill key-pill key-neutral hitl-scope-btn" title="${escapeHtml(td('insp.hitlScopeTip'))}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(keyStr)}" data-action-override="adjust_prompt_scope" data-status="${escapeHtml(statusElId)}"${lockAttrs} onclick="triggerPromptOption(this)">${escapeHtml(td(labelKey))}</button>`;
     };
     const sliderHtml = scopeControl.slider ? `<span class="hitl-scope-slider">${escapeHtml(scopeControl.slider)}</span>` : '';

@@ -156,7 +156,8 @@ function syncMutatingControlsDom() {
     const scopeKey = el.getAttribute('data-lock-scope') || '';
     const fp = el.getAttribute('data-lock-fp') || '';
     const locked = guard.isLocked(scopeKey, fp);
-    el.disabled = locked;
+    const guardBlocked = el.getAttribute('data-guard-blocked') === '1';
+    el.disabled = locked || guardBlocked;
     if (locked) {
       el.setAttribute('aria-busy', 'true');
       el.setAttribute('data-ctrl-busy', '1');

@@ -623,7 +623,7 @@ export function buildPaletteIndex({
     ['view:epics_finops', '📦', T('Epic & Slice economics (QA rework tax)', 'Экономика эпиков и QA-налог'), 'finops_epics', ['epic', 'qa', 'tax', 'rework', 'finops', 'эпик', 'налог']],
     ['view:share_epics', '📸', T('Share Card: Epics & 1st-Pass QA (1200×630)', 'Карточка смены: Эпики и QA (1200×630)'), 'share_epics', ['share', 'card', 'png', 'epic', 'карточка', 'эпик']],
     ['view:advisor', '💡', T('Fleet Advisor findings', 'Советник флота: находки'), 'advisor', ['advisor', 'findings', 'советник']],
-    ['view:health', '🩺', T('Fleet health & action plan', 'Здоровье флота и план действий'), 'health', ['health', 'plan', 'здоровье']],
+    ['view:health', '🩺', T('Fleet health, E2EE vault & action plan', 'Здоровье флота, E2EE-хранилище и план действий'), 'health', ['health', 'plan', 'vault', 'e2ee', 'hosts', 'sync', 'здоровье', 'хранилище', 'шифрование']],
     ['view:worktrees', '🌿', T('Git worktrees & conflicts', 'Git worktree и конфликты'), 'worktrees', ['git', 'worktree', 'conflict', 'конфликт']],
     ['view:budget', '💰', T('Budget & model pools (FinOps)', 'Бюджет и пулы моделей (FinOps)'), 'budget', ['budget', 'finops', 'cost', 'бюджет']],
     ['view:gantt', '📊', T('Toggle Task Gantt (G)', 'Переключить Гант задач (G)'), 'gantt', ['gantt', 'timeline', 'гант']],

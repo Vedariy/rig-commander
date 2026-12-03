@@ -47,6 +47,7 @@ export class FleetManifestStore {
       const envelope = await this.vault.read(this.key);
       if (envelope === null) return null;
       if (!validEnvelope(envelope) || envelope.hostId !== this.hostId) { this.lastWarning = 'invalid_manifest'; return null; }
+      this.lastWarning = null;
       this.lamportClock = Math.max(this.lamportClock, envelope.lamportClock);
       return envelope;
     } catch (error) {
@@ -111,12 +112,23 @@ export class FleetManifestStore {
   }
   async listAllHostManifests() {
     const envelopes = [];
+    let skippedPartitionsCount = 0;
+    let lastPartitionWarning = null;
     for (const key of await this.vault.list('hosts/')) {
       try {
         const envelope = await this.vault.read(key);
-        if (validEnvelope(envelope) && key === `hosts/${envelope.hostId}/fleet-manifest.v1.json`) envelopes.push(envelope);
-      } catch (error) { if (!corruptRead(error)) throw error; }
+        if (validEnvelope(envelope) && key === `hosts/${envelope.hostId}/fleet-manifest.v1.json`) {
+          envelopes.push(envelope);
+        } else {
+          skippedPartitionsCount++;
+          lastPartitionWarning = lastPartitionWarning || 'invalid_manifest';
+        }
+      } catch (error) {
+        if (!corruptRead(error)) throw error;
+        skippedPartitionsCount++;
+        lastPartitionWarning = error?.name === 'StateCryptoError' ? (error.code || 'vault_decryption_failed') : 'corrupt_manifest';
+      }
     }
-    return mergeHostManifestEnvelopes(envelopes);
+    return { ...mergeHostManifestEnvelopes(envelopes), skippedPartitionsCount, lastPartitionWarning };
   }
 }

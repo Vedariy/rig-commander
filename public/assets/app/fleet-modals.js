@@ -92,6 +92,7 @@ function renderFleetAdvisorModal() {
     contextCritPct: CONTEXT_CRIT_PCT,
     isOfflineDemo: IS_OFFLINE_DEMO,
     liveProviderDrift: window.LIVE_PROVIDER_DRIFT || null,
+    liveResilienceStatus: window.LIVE_RESILIENCE_STATUS || null,
     liveGitRadar: window.LIVE_GIT_RADAR || (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.gitRadar) || null,
     ganttSpans: typeof getGanttItems === 'function' ? getGanttItems() : [],
     openQueueItems,

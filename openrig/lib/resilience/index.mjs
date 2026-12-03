@@ -1,4 +1,4 @@
-import { classifyFleetResilience, detectSleepWakeJump, SAFE_RIG_NAME_RE, SAFE_ATTEMPT_ID_RE, normalizeRestoreReceipt, validateResilienceTarget } from '../../assets/domain/resilience-model.js';
+import { classifyFleetResilience, detectSleepWakeJump, SAFE_RIG_NAME_RE, SAFE_ATTEMPT_ID_RE, normalizeRestoreReceipt, validateResilienceTarget, summarizeVaultHosts } from '../../assets/domain/resilience-model.js';
 import { ActionAuditLog } from '../action-audit.mjs';
 import { ShiftHistoryStore } from '../shift-history.mjs';
 import { FleetManifestStore } from './manifest-store.mjs';
@@ -160,6 +160,44 @@ export class FleetResilienceService {
     return this.loading;
   }
 
+  async getVaultStatus(localEnvelope = undefined) {
+    const envelope = localEnvelope === undefined ? await this.store.read() : localEnvelope;
+    let vaultHealth = null;
+    try {
+      if (typeof this.store.vault.health === 'function') {
+        vaultHealth = await this.store.vault.health();
+      }
+    } catch {
+      vaultHealth = { healthy: false };
+    }
+    let merged = { hosts: [], rigs: [], skippedPartitionsCount: 0, lastPartitionWarning: null };
+    try {
+      if (typeof this.store.listAllHostManifests === 'function') {
+        merged = await this.store.listAllHostManifests();
+      }
+    } catch {
+      merged = { hosts: envelope ? [envelope] : [], rigs: [], skippedPartitionsCount: 0, lastPartitionWarning: 'vault_list_failed' };
+    }
+    const hostManifests = Array.isArray(merged?.hosts) ? merged.hosts : [];
+    return summarizeVaultHosts({
+      nowMs: this.now(),
+      localHostId: this.store.hostId,
+      hostManifests,
+      vault: {
+        adapterId: this.store.vault.id,
+        encrypted: Boolean(this.store.vault.capabilities.encrypted),
+        cipher: vaultHealth?.cipher || null,
+        healthy: vaultHealth ? vaultHealth.healthy !== false : true,
+        hostId: this.store.hostId,
+        hostLabel: this.store.hostLabel || '',
+        lastUpdatedAt: envelope?.updatedAt || null,
+        lamportClock: envelope?.lamportClock || 0,
+        warning: this.store.lastWarning || merged?.lastPartitionWarning || null,
+        skippedPartitionsCount: merged?.skippedPartitionsCount || 0
+      }
+    });
+  }
+
   async loadStatus(refresh) {
     const envelope = await this.store.read();
     const providers = [];
@@ -171,8 +209,8 @@ export class FleetResilienceService {
       }
     }
     const report = providers.find(p => p.id === this.registry.resolveDefault()?.id)?.report || null;
-    return { providers, report, vault: { adapterId: this.store.vault.id, encrypted: this.store.vault.capabilities.encrypted,
-      hostId: this.store.hostId, lastUpdatedAt: envelope?.updatedAt || null, lamportClock: envelope?.lamportClock || 0 },
+    const vault = await this.getVaultStatus(envelope);
+    return { providers, report, vault,
       activeRecoveries: [...this.gate.active.values()], history: envelope?.payload.history || [], lastWakeAdvisory: this.lastWakeAdvisory };
   }
 

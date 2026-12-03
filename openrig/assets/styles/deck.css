@@ -5503,6 +5503,14 @@ body.demo-mode .agent-node.state-urgent .status-led,
   border-color: #34d399 !important;
   color: #ffffff !important;
 }
+.hitl-btn-primary:disabled,
+.hitl-btn-secondary:disabled,
+.hitl-scope-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.35);
+  box-shadow: none !important;
+}
 .hitl-secondary-row {
   width: 100%;
   grid-template-columns: 1fr 1fr;

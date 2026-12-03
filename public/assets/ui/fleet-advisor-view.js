@@ -7,6 +7,8 @@ import { getContextThermal, formatTokensShort } from '../domain/thermal.js';
 import { tDeck } from '../domain/i18n.js';
 import { computeEpicSliceFinOps as defaultComputeEpicSliceFinOps } from '../domain/finops.js';
 import { localizeFindingForLang } from '../domain/epics.js';
+import { buildDemoVaultSummary } from '../domain/resilience-model.js';
+import { renderVaultInventoryCardHtml } from './resilience-view.js';
 
 export function renderFleetWorktreesTabHtml(radar, ctx = {}) {
   const {
@@ -183,6 +185,7 @@ export function renderFleetAdvisorModalView(ctx = {}) {
     contextCritPct = 85,
     isOfflineDemo = false,
     liveProviderDrift = null,
+    liveResilienceStatus = null,
     liveGitRadar = null,
     ganttSpans = [],
     openQueueItems = [],
@@ -416,6 +419,13 @@ export function renderFleetAdvisorModalView(ctx = {}) {
         </summary>
         <div class="provider-contracts-list">${rowsHtml}</div>
       </details>`;
+  }
+
+  const vaultObj = isOfflineDemo
+    ? ((liveResilienceStatus && liveResilienceStatus.vault && liveResilienceStatus.vault.encrypted) ? liveResilienceStatus.vault : buildDemoVaultSummary(nowMs))
+    : ((liveResilienceStatus && liveResilienceStatus.vault) || null);
+  if (isHealthView && vaultObj) {
+    summaryHtml += renderVaultInventoryCardHtml(vaultObj, { td, lang, nowMs });
   }
 
   const gitConflictBadge = ((liveGitRadar && liveGitRadar.conflicts && liveGitRadar.conflicts.length) || 0)

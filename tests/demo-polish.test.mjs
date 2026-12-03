@@ -179,3 +179,36 @@ test('Slice 22 /demo controllers: ⌘K ! scope jumps to By Epic Gantt and Share 
  assert.match(dom.shareCardModalBody.innerHTML, /btnShareModeEpics/);
  assert.equal(f.calls.length, 0, 'simulated /demo palette and share card controls must issue 0 live fetch requests');
 });
+
+test('selected rigs survive transient empty/fallback telemetry polls and same-origin /demo visits without localStorage wipe',()=>{
+ // 1. Live mode: saved selection survives empty poll and transient fallback catalog, then auto-restores
+ const live = fixture('/', { rigFilter: ['streamdonation-pwa', 'rig-commander', 'kernel'] });
+ live.run(`restoreDeckPreferences(); renderTriageStrip=renderReservoirs=renderWaitRadarAndDecisions=renderTopology=renderSwimlanes=renderInspectorAndScorecards=renderEdgeXray=updatePaletteTriageBadge=syncTmuxStream=()=>{} `);
+ const fullRigs = [
+  { rigId: 'streamdonation-pwa', name: 'streamdonation-pwa' },
+  { rigId: 'rig-commander', name: 'rig-commander' },
+  { rigId: 'kernel', name: 'kernel' },
+  { rigId: 'stand-qwen', name: 'stand-qwen' }
+ ];
+ live.context.__fullRigs = fullRigs;
+ live.run(`applyRigCatalog(__fullRigs, [])`);
+ assert.deepEqual(JSON.parse(live.run('JSON.stringify(rigSelection)')), ['streamdonation-pwa', 'rig-commander', 'kernel']);
+
+ // Transient empty poll (daemon reconnect)
+ live.run(`applyRigCatalog([], [])`);
+ assert.deepEqual(JSON.parse(live.context.localStorage.getItem(PREFS_STORAGE_KEY)).rigFilter, ['streamdonation-pwa', 'rig-commander', 'kernel']);
+
+ // Transient universal fallback poll (none of the OpenRig rigs present)
+ live.run(`applyRigCatalog([{ rigId: 'standalone-tmux', name: 'standalone-tmux' }], [])`);
+ assert.deepEqual(JSON.parse(live.context.localStorage.getItem(PREFS_STORAGE_KEY)).rigFilter, ['streamdonation-pwa', 'rig-commander', 'kernel'], 'transient fallback poll must never overwrite saved rigFilter');
+
+ // Real rigs return -> exact 3 selected rigs automatically restored
+ live.run(`applyRigCatalog(__fullRigs, [])`);
+ assert.deepEqual(JSON.parse(live.run('JSON.stringify(rigSelection)')), ['streamdonation-pwa', 'rig-commander', 'kernel']);
+
+ // 2. Same-origin /demo visit must NEVER wipe live rigFilter in localStorage and must show demo rigs cleanly
+ const demo = fixture('/demo', { rigFilter: ['streamdonation-pwa', 'rig-commander', 'kernel'] });
+ demo.run(`restoreDeckPreferences(); applyRigCatalog([{ rigId: 'core-platform', name: 'core-platform' }], [])`);
+ assert.equal(demo.run('rigSelection'), 'all', '/demo starts with all demo rigs visible instead of blank []');
+ assert.deepEqual(JSON.parse(demo.context.localStorage.getItem(PREFS_STORAGE_KEY)).rigFilter, ['streamdonation-pwa', 'rig-commander', 'kernel'], '/demo must not wipe live rigFilter in localStorage');
+});

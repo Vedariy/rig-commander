@@ -1,6 +1,6 @@
 import { ActionFlightGuard } from '../domain/action-guard.js';
 import { evaluateControlPlaneHealth } from '../domain/control-plane-model.js';
-import { buildDemoResilienceScenario, normalizeRestoreReceipt, validateResilienceTarget } from '../domain/resilience-model.js';
+import { buildDemoResilienceScenario, normalizeRestoreReceipt, summarizeVaultHosts, validateResilienceTarget } from '../domain/resilience-model.js';
 
 const array = value => Array.isArray(value) ? value : [];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,6 +29,97 @@ function formatRelativeSnapshotAge(ageMs, lang) {
   if (minutes >= 1440) return rtf.format(-Math.round(minutes / 1440), 'day');
   if (minutes >= 60) return rtf.format(-Math.round(minutes / 60), 'hour');
   return rtf.format(-minutes, 'minute');
+}
+
+function vaultWarningText(code, td) {
+  if (!code) return '';
+  const map = {
+    plaintext_downgrade_blocked: 'vault.warnPlaintextBlocked',
+    vault_decryption_failed: 'vault.warnDecryptFailed',
+    decryption_failed: 'vault.warnDecryptFailed',
+    invalid_manifest: 'vault.warnInvalidManifest',
+    corrupt_manifest: 'vault.warnCorruptManifest',
+    vault_list_failed: 'vault.warnListFailed'
+  };
+  const key = map[code];
+  return key ? td(key) : code;
+}
+
+/**
+ * Pure Dark Cockpit E2EE Vault & Multi-Host Sync card renderer (ADR-0018 Port 2).
+ * Shared between Fleet Health modal and Crash-Cart Recovery Probe dialog.
+ */
+export function renderVaultInventoryCardHtml(rawVault, { td, lang = 'en', nowMs = Date.now(), compact = false } = {}) {
+  if (!rawVault || typeof rawVault !== 'object') return '';
+  const summary = summarizeVaultHosts({ vault: rawVault, nowMs });
+  const hasWarning = Boolean(summary.warning || summary.skippedPartitionsCount > 0 || summary.healthy === false);
+  const openByDefault = compact || hasWarning || summary.remoteHostCount > 0;
+  const modeTone = hasWarning ? 'is-warn' : (summary.encrypted ? 'is-ok' : 'is-absent');
+  const modeLabel = summary.encrypted
+    ? td('vault.modeE2ee', { cipher: String(summary.cipher || 'AES-256-GCM').toUpperCase() })
+    : td('vault.modeLocal');
+  const metaText = td('vault.metaSummary', { hosts: summary.hostCount, rigs: summary.totalRigs });
+
+  const warningHtml = hasWarning
+    ? `<div class="vault-warning-banner" role="alert">⚠️ ${esc(vaultWarningText(summary.warning || (summary.healthy === false ? 'vault_list_failed' : 'invalid_manifest'), td))}${summary.skippedPartitionsCount > 0 ? ` · ${esc(td('vault.skippedPartitions', { n: summary.skippedPartitionsCount }))}` : ''}</div>`
+    : '';
+
+  const hostsHtml = summary.hosts.length === 0
+    ? `<div class="vault-empty">${esc(td('vault.emptyHosts'))}</div>`
+    : summary.hosts.map(h => {
+        const statusKey = {
+          online: 'vault.statusOnline',
+          recent: 'vault.statusRecent',
+          stale: 'vault.statusStale',
+          unknown: 'vault.statusUnknown'
+        }[h.status] || 'vault.statusUnknown';
+        const ageTxt = h.ageMs != null ? formatRelativeSnapshotAge(h.ageMs, lang) : '';
+        const roleBadge = h.isLocal
+          ? `<span class="vault-host-role is-local">${esc(td('vault.localHostBadge'))}</span>`
+          : `<span class="vault-host-role is-peer">${esc(td('vault.peerHostBadge'))}</span>`;
+        const showIdSuffix = h.hostLabel && h.hostLabel !== h.hostId
+          ? `<span class="vault-host-id">${esc(h.hostId)}</span>`
+          : '';
+        const rigsHtml = h.rigs.length === 0
+          ? `<span class="vault-host-norings">${esc(td('vault.noRigsOnHost'))}</span>`
+          : h.rigs.map(r => `<span class="vault-host-rig-chip${r.intentionallyStopped ? ' is-stopped' : ''}">${esc(r.rigName || r.rigId)}${r.seatCount > 0 ? ` <b>${r.seatCount}</b>` : ''}${r.intentionallyStopped ? ` · ${esc(td('vault.rigStopped'))}` : ''}</span>`).join('');
+        return `
+          <div class="vault-host-row${h.isLocal ? ' is-local' : ''}">
+            <div class="vault-host-top">
+              <div class="vault-host-ident">
+                <span class="vault-host-label">${esc(h.hostLabel || h.hostId)}</span>
+                ${showIdSuffix}
+                ${roleBadge}
+              </div>
+              <div class="vault-host-meta">
+                <span class="vault-host-status is-${esc(h.status)}">${esc(td(statusKey))}</span>
+                ${ageTxt ? `<span class="vault-host-age">${esc(ageTxt)}</span>` : ''}
+                <span class="vault-host-clock" title="Lamport Clock">L#${h.lamportClock}</span>
+              </div>
+            </div>
+            <div class="vault-host-rigs">${rigsHtml}</div>
+          </div>`;
+      }).join('');
+
+  const footnoteHtml = summary.encrypted
+    ? `<div class="vault-footnote">${esc(td('vault.e2eeFootnote'))}</div>`
+    : `<div class="vault-footnote">${esc(td('vault.enableE2eeHint'))}</div>`;
+
+  return `
+    <details class="provider-contracts-card vault-sync-card"${openByDefault ? ' open' : ''}>
+      <summary class="provider-contracts-summary">
+        <span style="display:inline-flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <span>${esc(td('vault.title'))}</span>
+          <span class="provider-contract-badge ${modeTone}">${esc(modeLabel)}</span>
+        </span>
+        <span class="provider-contracts-meta">${esc(metaText)}</span>
+      </summary>
+      <div class="vault-sync-body">
+        ${warningHtml}
+        <div class="vault-hosts-list">${hostsHtml}</div>
+        ${footnoteHtml}
+      </div>
+    </details>`;
 }
 
 function analyzeResilienceSignals(status, controlPlane = null) {
@@ -186,11 +277,14 @@ export function renderCrashCartBannerHtml(status, { td, lang = 'en', demo = fals
     ${button('refresh', td('triage.refresh'), '', busy)}${toggleBtn}</div>${demo && !isCollapsed ? `<p class="resilience-demo">${esc(td('resilience.demoNotice'))}</p>` : ''}${content}${isCollapsed ? '' : hygieneSectionHtml}</aside>`;
 }
 
-export function renderResilienceModalHtml(state, { td, demo = false, now = Date.now() } = {}) {
+export function renderResilienceModalHtml(state, { td, lang = 'en', demo = false, now = Date.now() } = {}) {
   if (!state || state.phase === 'closed') return '';
   const list = (key, values) => array(values).length ? `<h3>${esc(td(key))}</h3><ul>${values.map(value => `<li>${esc(value)}</li>`).join('')}</ul>` : '';
   if (state.phase === 'probe') {
     const providers = array(state.probeStatus?.providers);
+    const vaultCardHtml = state.probeStatus?.vault
+      ? renderVaultInventoryCardHtml(state.probeStatus.vault, { td, lang, nowMs: now, compact: true })
+      : '';
     return `<div class="resilience-backdrop"><section class="resilience-modal" role="dialog" aria-modal="true" aria-labelledby="resilienceModalTitle" tabindex="-1"><header><h2 id="resilienceModalTitle">${esc(td('startup.probeTitle'))}</h2>${button('cancel', td('resilience.cancelBtn'))}</header>
       ${state.probeBusy ? `<p role="status">${esc(td('startup.checking'))}</p>` : ''}
       ${state.probeError ? `<p role="alert">${esc(td('startup.probeUnknown'))}</p>` : ''}
@@ -204,6 +298,7 @@ export function renderResilienceModalHtml(state, { td, demo = false, now = Date.
         ${r.recoverable === true && !r.intentionallyStopped && p.capabilities?.unitRecover && p.capabilities?.planPreview ? button('plan',td('resilience.wakeupBtn',{rig:r.rigId}),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}
         ${r.recoverable === true && !r.intentionallyStopped ? button('dismiss',td('resilience.dismissBtn'),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}</li>`).join('')}</ul></section>`;
       }).join('')}
+      ${vaultCardHtml}
       ${button('probe-refresh', td('triage.refresh'))}<p>${esc(td('startup.continuityUnknown'))}</p></section></div>`;
   }
   const confirming = state.phase === 'preview';
