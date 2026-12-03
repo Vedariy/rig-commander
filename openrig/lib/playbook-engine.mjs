@@ -196,10 +196,12 @@ export class SafePlaybookEngine {
             const r = await this.onNudge(cand);
             ok = r !== false && (!r || r.ok !== false);
             detail = (r && r.detail) || (ok ? 'Dispatched queue review prompt' : 'Dispatch rejected');
-          } else if (cand.ruleId === 'auto_notify_critical_sa' && this.onNotify) {
+          } else if ((cand.ruleId === 'auto_notify_critical_sa' || cand.ruleId === 'auto_notify_epic_qa_tax') && this.onNotify) {
             const r = await this.onNotify(cand);
             ok = r !== false && (!r || r.ok !== false);
-            detail = (r && r.detail) || (ok ? 'Critical SA escalation sent' : 'Notify skipped');
+            detail = (r && r.detail) || (ok
+              ? (cand.ruleId === 'auto_notify_epic_qa_tax' ? 'Epic/QA alert escalated' : 'Critical SA escalation sent')
+              : 'Notify skipped');
           } else {
             ok = false;
             detail = 'No dispatcher bound';

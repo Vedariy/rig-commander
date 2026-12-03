@@ -170,6 +170,9 @@ function validateOverridesObject(overrides, label = 'overrides') {
   if (overrides.allowReadOnlyNetwork !== undefined && typeof overrides.allowReadOnlyNetwork !== 'boolean') {
     return { ok: false, error: `${label}.allowReadOnlyNetwork must be a boolean` };
   }
+  if (overrides.advisoryS1VetoOnly !== undefined && typeof overrides.advisoryS1VetoOnly !== 'boolean') {
+    return { ok: false, error: `${label}.advisoryS1VetoOnly must be a boolean` };
+  }
   if (overrides.ctxPauseThresholdPct !== undefined) {
     const n = parseStrictFiniteNumber(overrides.ctxPauseThresholdPct);
     if (n === null || n <= 0) {
@@ -303,6 +306,10 @@ export class AutoConsentEngine {
     this.dispatchOptionOne = typeof options.dispatchOptionOne === 'function' ? options.dispatchOptionOne : null;
     this.getLiveContext = typeof options.getLiveContext === 'function' ? options.getLiveContext : null;
     this.getSeatSessionEpoch = typeof options.getSeatSessionEpoch === 'function' ? options.getSeatSessionEpoch : null;
+    this.advisoryS1Checker = typeof options.advisoryS1Checker === 'function' ? options.advisoryS1Checker : null;
+    this.advisoryS1TimeoutMs = Number.isFinite(Number(options.advisoryS1TimeoutMs)) && Number(options.advisoryS1TimeoutMs) > 0
+      ? Math.min(5000, Math.round(Number(options.advisoryS1TimeoutMs)))
+      : 1500;
     this.actionAudit = options.actionAudit || null;
     this.shiftHistory = options.shiftHistory || null;
     this.onEvent = typeof options.onEvent === 'function' ? options.onEvent : null;
@@ -479,6 +486,78 @@ export class AutoConsentEngine {
       }
     }
     return direct;
+  }
+
+  /**
+   * Optional Tier-1 System 1 Advisory Veto-Only Hook (ADR-0019).
+   * Invariant: ONLY called after deterministic policy + L0 Hard Safety Vetoes returned eligible.
+   * Can ONLY veto (`veto: true` -> `VETO_ADVISORY_S1`); NEVER approves or weakens L0 Hard Vetoes.
+   */
+  async _runAdvisoryS1Check({
+    seat = null,
+    seatId = '',
+    rigId = '',
+    screenText = '',
+    commandPreview = '',
+    effectivePolicy = null,
+    phase = 'observe'
+  } = {}) {
+    if (!effectivePolicy?.effectiveFlags?.advisoryS1VetoOnly) {
+      return { veto: false, skipped: true, reason: 'flag_off' };
+    }
+    if (!this.advisoryS1Checker) {
+      return { veto: false, skipped: true, reason: 'checker_unconfigured' };
+    }
+    let timer = null;
+    try {
+      const timeoutPromise = new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ __timeout: true }), this.advisoryS1TimeoutMs);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+      });
+      const raw = await Promise.race([
+        Promise.resolve(this.advisoryS1Checker({
+          seat,
+          seatId,
+          rigId,
+          screenText,
+          commandPreview,
+          effectivePolicy,
+          phase
+        })),
+        timeoutPromise
+      ]);
+      if (!raw || typeof raw !== 'object' || raw.__timeout) {
+        return { veto: false, degraded: true, reason: raw?.__timeout ? 's1_timeout' : 's1_empty' };
+      }
+      const risk = String(raw.riskLevel || '').toLowerCase();
+      const injProb = Number(raw.promptInjectionProb ?? raw.s1Signals?.promptInjectionProb ?? 0);
+      const shouldVeto = Boolean(
+        raw.veto === true ||
+        raw.vetoedByExpert === true ||
+        risk === 'block' ||
+        risk === 'high' ||
+        risk === 'critical' ||
+        (Number.isFinite(injProb) && injProb >= 0.7)
+      );
+      if (!shouldVeto) {
+        return { veto: false, riskLevel: risk || null, model: raw.model || null };
+      }
+      const detail = raw.reason || raw.headline || raw.rootCause ||
+        (Number.isFinite(injProb) && injProb >= 0.7
+          ? `Advisory S1 flagged suspected prompt injection (${Math.round(injProb * 100)}%)`
+          : `Advisory S1 classified prompt as ${risk || 'high-risk'} (veto-only)`);
+      return {
+        veto: true,
+        riskLevel: risk || 'high',
+        promptInjectionProb: Number.isFinite(injProb) ? injProb : 0,
+        model: raw.model || null,
+        reason: redactSafe(detail, 220)
+      };
+    } catch {
+      return { veto: false, degraded: true, reason: 's1_error' };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   isObservingActive(nowMs = this.now()) {
@@ -1088,7 +1167,7 @@ export class AutoConsentEngine {
 
       const parsedOptions = getLiveHitlOptions(rawScreen);
       const seatObj = seat || { canonicalSessionName: cleanSeatId, rigId: cleanRigId };
-      const evalRes = evaluateAutoConsentPrompt({
+      let evalRes = evaluateAutoConsentPrompt({
         screenText: rawScreen,
         parsedOptions,
         seat: seatObj,
@@ -1099,6 +1178,36 @@ export class AutoConsentEngine {
         nowMs: now,
         config: this.config
       });
+
+      // Optional Tier-1 System 1 Advisory Veto-Only Gate (ADR-0019):
+      // Runs ONLY after deterministic policy + L0 Hard Vetoes returned eligible; can ONLY veto.
+      if (
+        (evalRes.decision === 'approve_once' || evalRes.decision === 'dry_run') &&
+        effectivePolicy.effectiveFlags?.advisoryS1VetoOnly === true &&
+        this.advisoryS1Checker
+      ) {
+        const s1Check = await this._runAdvisoryS1Check({
+          seat: seatObj,
+          seatId: cleanSeatId,
+          rigId: cleanRigId,
+          screenText: rawScreen,
+          commandPreview: evalRes.commandPreview || evalRes.normalizedCommand || '',
+          effectivePolicy,
+          phase: 'observe'
+        });
+        if (this.config.masterPaused || !this.config.enabled) {
+          return { action: 'inactive', vetoCode: AUTO_CONSENT_VETO_CODES.MASTER_PAUSED };
+        }
+        if (s1Check.veto) {
+          evalRes = {
+            ...evalRes,
+            decision: 'escalate',
+            keyStroke: null,
+            vetoCode: AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO,
+            reason: s1Check.reason || 'Advisory System 1 safety classifier vetoed auto-consent (0 writes)'
+          };
+        }
+      }
 
       const promptHash = computePromptHash(rawScreen, evalRes.normalizedCommand || evalRes.commandPreview, parsedOptions);
       const safePreview = redactSafe(evalRes.commandPreview || evalRes.normalizedCommand || '', 180);
@@ -1171,9 +1280,10 @@ export class AutoConsentEngine {
           this._recordRun(runEntry);
           if (this.shiftHistory && ((evalRes.hardVetoes && evalRes.hardVetoes.length > 0) ||
             evalRes.vetoCode === AUTO_CONSENT_VETO_CODES.CTX_OVERHEAT ||
-            evalRes.vetoCode === AUTO_CONSENT_VETO_CODES.RETRY_LOOP)) {
+            evalRes.vetoCode === AUTO_CONSENT_VETO_CODES.RETRY_LOOP ||
+            evalRes.vetoCode === AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO)) {
             this.shiftHistory.recordGuardrailEvent({
-              severity: evalRes.hardVetoes && evalRes.hardVetoes.length > 0 ? 'critical' : 'warn',
+              severity: (evalRes.hardVetoes && evalRes.hardVetoes.length > 0) ? 'critical' : 'warn',
               rigId: cleanRigId || 'all',
               seatId: cleanSeatId,
               key: `auto_consent_veto:${cleanSeatId}:${promptHash.slice(0, 18)}`,
@@ -1367,6 +1477,52 @@ export class AutoConsentEngine {
         freshEpoch = deriveSeatSessionEpoch(liveCtx.seat);
       } else {
         freshEpoch = pending.expectedSeatSessionEpoch || '';
+      }
+
+      // Optional Tier-1 System 1 Advisory Veto-Only re-check BEFORE entering synchronous critical section
+      if (this.advisoryS1Checker) {
+        const preS1Policy = resolveEffectiveConsentPolicy(this.config, this.sessionGrants, {
+          rigId: pending.rigId,
+          seatId: pending.seatId,
+          seatSessionEpoch: freshEpoch,
+          nowMs: this.now()
+        });
+        if (preS1Policy.active && preS1Policy.effectiveFlags?.advisoryS1VetoOnly === true) {
+          const s1Toctou = await this._runAdvisoryS1Check({
+            seat: liveSeat,
+            seatId: pending.seatId,
+            rigId: pending.rigId,
+            screenText: freshScreen,
+            commandPreview: pending.commandPreview || '',
+            effectivePolicy: preS1Policy,
+            phase: 'toctou'
+          });
+          if (s1Toctou.veto) {
+            const vetoTs = this.now();
+            this.stats.escalatedCount += 1;
+            const entry = this._abortPendingInternal(pending, {
+              status: 'escalated',
+              vetoCode: AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO,
+              reason: s1Toctou.reason || 'TOCTOU abort: Advisory System 1 safety classifier vetoed auto-consent (0 tmux writes)',
+              recordCanceledHash: false,
+              incrementCanceledStat: false,
+              nowMs: vetoTs
+            });
+            if (this.shiftHistory) {
+              this.shiftHistory.recordGuardrailEvent({
+                severity: 'warn',
+                rigId: pending.rigId || 'all',
+                seatId: pending.seatId,
+                key: `auto_consent_veto:${pending.seatId}:${pending.promptHash.slice(0, 18)}:s1`,
+                title: `Auto-Consent Escalated (${AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO}) → ${pending.seatId}`,
+                detail: `${entry.reason}${pending.commandPreview ? ` · ${pending.commandPreview}` : ''}`,
+                meta: { vetoCode: AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO, profile: pending.matchedProfile, sourceScope: pending.sourceScope }
+              });
+            }
+            this._emit('auto_consent_state', this.getState(vetoTs), 'all');
+            return { ok: false, vetoCode: AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO, entry };
+          }
+        }
       }
 
       // --- SYNCHRONOUS CRITICAL SECTION (zero awaits until quota reservation completes) ---

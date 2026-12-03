@@ -5,12 +5,16 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_PLAYBOOK_CONFIG,
+  PLAYBOOK_RULE_IDS,
+  PLAYBOOK_RULES_META,
   PLAYBOOK_VETO_CODES,
   sanitizePlaybookConfig,
   evaluatePlaybookCandidates,
   buildPlaybookFaviconDataUri
 } from '../openrig/assets/domain/playbooks-model.js';
 import { SafePlaybookEngine } from '../openrig/lib/playbook-engine.mjs';
+import { readPlaybooksFormPayload, renderPlaybooksSettingsHtml } from '../openrig/assets/ui/guardrails-view.js';
+import { tDeck } from '../openrig/assets/domain/i18n.js';
 
 test('SafePlaybook defaults are strictly non-destructive (disabled, dry_run, all write rules off)', () => {
   const cfg = sanitizePlaybookConfig({});
@@ -179,4 +183,110 @@ test('buildPlaybookFaviconDataUri builds valid SVG data URIs with critical and w
   assert.ok(decodeURIComponent(critUri).includes('#ff0055') && decodeURIComponent(critUri).includes('>3<'));
   assert.ok(decodeURIComponent(bigUri).includes('#fbbf24') && decodeURIComponent(bigUri).includes('>9+<'));
   assert.ok(!decodeURIComponent(okUri).includes('#ff0055'));
+});
+
+test('Slice 24: auto_notify_epic_qa_tax escalates QA rework tax & stalled epics read-only without consuming write quota', async () => {
+  assert.ok(PLAYBOOK_RULE_IDS.includes('auto_notify_epic_qa_tax'));
+  assert.equal(PLAYBOOK_RULES_META.auto_notify_epic_qa_tax.kind, 'notify');
+  const defCfg = sanitizePlaybookConfig({});
+  assert.equal(defCfg.rules.auto_notify_epic_qa_tax.enabled, false, 'Opt-in default OFF');
+  assert.equal(defCfg.rules.auto_notify_epic_qa_tax.minQaTaxPct, 30);
+  assert.equal(defCfg.rules.auto_notify_epic_qa_tax.cooldownMin, 30);
+
+  const now = 1_760_000_000_000;
+  const snapshot = {
+    nodes: [],
+    intelligence: {
+      allFindings: [
+        {
+          id: 'finops-qa-tax-slice-alpha',
+          detectorId: 'finops.qa_tax',
+          severity: 'p1_high',
+          metrics: { affectedSlices: ['slice-alpha'], qaTaxPct: 44, qaTaxUsd: 2.35, reworkLoops: 3, isActive: true }
+        },
+        {
+          id: 'finops-qa-tax-slice-low',
+          detectorId: 'finops.qa_tax',
+          severity: 'p2_medium',
+          metrics: { affectedSlices: ['slice-low'], qaTaxPct: 18, qaTaxUsd: 0.40, reworkLoops: 1, isActive: true }
+        },
+        {
+          id: 'finops-qa-tax-slice-done',
+          detectorId: 'finops.qa_tax',
+          severity: 'p3_info',
+          metrics: { affectedSlices: ['slice-done'], qaTaxPct: 55, qaTaxUsd: 1.10, reworkLoops: 2, isActive: false }
+        },
+        {
+          id: 'epic-stalled-auth',
+          detectorId: 'epics.stalled_shift',
+          severity: 'p1_high',
+          metrics: { epic: 'Auth Hardening', shiftsSpan: 3, progressPct: 40 }
+        }
+      ]
+    }
+  };
+
+  const notified = [];
+  const engine = new SafePlaybookEngine({
+    configPath: null,
+    initialConfig: {
+      enabled: true,
+      mode: 'dry_run',
+      maxActionsPerHour: 2,
+      rules: {
+        auto_notify_critical_sa: { enabled: false },
+        auto_notify_epic_qa_tax: { enabled: true, minQaTaxPct: 30, cooldownMin: 30, notifyTelegram: true }
+      }
+    },
+    onNotify: async (cand) => {
+      notified.push(cand);
+      return { ok: true, detail: 'Epic/QA escalated' };
+    }
+  });
+
+  const runs = await engine.evaluateAndRun(snapshot, now);
+  assert.equal(runs.length, 2, 'Should fire for active high-tax slice-alpha + stalled Auth Hardening (skipping low & completed)');
+  assert.ok(runs.every((r) => r.ruleId === 'auto_notify_epic_qa_tax' && r.kind === 'notify' && r.status === 'executed'));
+  assert.equal(notified.length, 2);
+  assert.equal(engine.getState(now).actionsLastHour, 0, 'Read-only notify must NEVER consume hourly write quota');
+
+  // Cooldown suppresses duplicate alerts within 30m
+  const second = await engine.evaluateAndRun(snapshot, now + 5 * 60_000);
+  assert.equal(second.length, 0);
+
+  // Guardrails UI renders & reads 5th rule cleanly in EN & RU
+  for (const lang of ['en', 'ru']) {
+    const html = renderPlaybooksSettingsHtml({
+      playbooks: engine.getState(now),
+      deckLang: lang,
+      td: (k, v) => tDeck(lang, k, v),
+      escapeHtml: (s) => String(s ?? ''),
+      shortSeat: (s) => s
+    });
+    assert.ok(html.includes('pbRule_auto_notify_epic_qa_tax'));
+    assert.ok(html.includes('pbParam_auto_notify_epic_qa_tax'));
+    assert.ok(html.includes('pbNotifyTg_auto_notify_epic_qa_tax'));
+  }
+
+  const fakeDoc = {
+    getElementById(id) {
+      const m = {
+        pbMasterEnable: { checked: true },
+        pbModeSelect: { value: 'dry_run' },
+        pbMaxActionsPerHour: { value: '6' },
+        pbRule_auto_notify_epic_qa_tax: { checked: true },
+        pbParam_auto_notify_epic_qa_tax: { value: '35' },
+        pbCooldown_auto_notify_epic_qa_tax: { value: '45' },
+        pbNotifyTg_auto_notify_epic_qa_tax: { checked: false }
+      };
+      return m[id] || null;
+    }
+  };
+  const formPayload = readPlaybooksFormPayload(fakeDoc);
+  assert.deepEqual(formPayload.rules.auto_notify_epic_qa_tax, {
+    enabled: true,
+    minQaTaxPct: 35,
+    cooldownMin: 45,
+    notifyTelegram: false
+  });
 });

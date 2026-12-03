@@ -75,14 +75,16 @@ export const AUTO_CONSENT_VETO_CODES = Object.freeze({
   SESSION_EXPIRED: 'VETO_SESSION_EXPIRED',
   SESSION_EXHAUSTED: 'VETO_SESSION_EXHAUSTED',
   SESSION_EPOCH_MISMATCH: 'VETO_SESSION_EPOCH_MISMATCH',
-  OPERATOR_CANCELED: 'VETO_OPERATOR_CANCELED'
+  OPERATOR_CANCELED: 'VETO_OPERATOR_CANCELED',
+  ADVISORY_S1_VETO: 'VETO_ADVISORY_S1'
 });
 
 export const DEFAULT_AUTO_CONSENT_FLAGS = Object.freeze({
   pauseOnCtxOverheat: true,
   ctxPauseThresholdPct: AUTO_CONSENT_LIMITS.DEFAULT_CTX_THRESHOLD_PCT,
   allowPackageInstall: false,
-  allowReadOnlyNetwork: false
+  allowReadOnlyNetwork: false,
+  advisoryS1VetoOnly: false
 });
 
 export const DEFAULT_AUTO_CONSENT_CONFIG = Object.freeze({
@@ -677,7 +679,10 @@ export function sanitizeAutoConsentFlags(patch = {}, base = DEFAULT_AUTO_CONSENT
       : Boolean(b.allowPackageInstall),
     allowReadOnlyNetwork: typeof src.allowReadOnlyNetwork === 'boolean'
       ? src.allowReadOnlyNetwork
-      : Boolean(b.allowReadOnlyNetwork)
+      : Boolean(b.allowReadOnlyNetwork),
+    advisoryS1VetoOnly: typeof src.advisoryS1VetoOnly === 'boolean'
+      ? src.advisoryS1VetoOnly
+      : Boolean(b.advisoryS1VetoOnly)
   };
 }
 
@@ -700,6 +705,9 @@ function sanitizePartialOverrides(raw) {
   }
   if (typeof raw.allowReadOnlyNetwork === 'boolean') {
     out.allowReadOnlyNetwork = raw.allowReadOnlyNetwork;
+  }
+  if (typeof raw.advisoryS1VetoOnly === 'boolean') {
+    out.advisoryS1VetoOnly = raw.advisoryS1VetoOnly;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }

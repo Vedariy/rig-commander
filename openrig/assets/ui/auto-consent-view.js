@@ -83,6 +83,7 @@ export function getVetoLabel(vetoCode, fallbackReason = '', { td, ctxPct = null 
     [AUTO_CONSENT_VETO_CODES.RATE_CAP]: 'autoConsent.vetoRateCap',
     [AUTO_CONSENT_VETO_CODES.PROMPT_DRIFT]: 'autoConsent.vetoPromptDrift',
     [AUTO_CONSENT_VETO_CODES.MANUAL_ONLY]: 'autoConsent.vetoManualOnly',
+    [AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO]: 'autoConsent.vetoAdvisoryS1',
     [AUTO_CONSENT_VETO_CODES.OPERATOR_CANCELED]: 'autoConsent.toastCanceled',
     [AUTO_CONSENT_VETO_CODES.MASTER_PAUSED]: 'autoConsent.pausedBanner'
   };
@@ -353,7 +354,8 @@ export function readAutoConsentSettingsForm(root) {
       pauseOnCtxOverheat: chk('acPauseCtxCheck', true),
       ctxPauseThresholdPct: num('acCtxThresholdInput', AUTO_CONSENT_LIMITS.DEFAULT_CTX_THRESHOLD_PCT),
       allowPackageInstall: chk('acAllowPkgCheck', false),
-      allowReadOnlyNetwork: chk('acAllowNetCheck', false)
+      allowReadOnlyNetwork: chk('acAllowNetCheck', false),
+      advisoryS1VetoOnly: chk('acAdvisoryS1Check', false)
     }
   };
 }
@@ -628,6 +630,9 @@ export function renderAutoConsentTabHtml({
           `<div class="ac-setting-row">` +
             `${renderSwitch({ id: 'acAllowNetCheck', checked: cfg.defaults.allowReadOnlyNetwork, label: td('autoConsent.allowReadOnlyNetLabel'), subHint: td('autoConsent.defaultOffHint') })}` +
           `</div>` +
+          `<div class="ac-setting-row">` +
+            `${renderSwitch({ id: 'acAdvisoryS1Check', checked: cfg.defaults.advisoryS1VetoOnly, label: td('autoConsent.advisoryS1VetoLabel'), subHint: td('autoConsent.defaultOffHint') })}` +
+          `</div>` +
         `</section>` +
       `</div>` +
 
@@ -823,7 +828,8 @@ export function renderHitlTrustSessionBtnHtml({
         pauseOnCtxOverheat: false,
         ctxPauseThresholdPct: AUTO_CONSENT_LIMITS.DEFAULT_CTX_THRESHOLD_PCT,
         allowPackageInstall: false,
-        allowReadOnlyNetwork: false
+        allowReadOnlyNetwork: false,
+        advisoryS1VetoOnly: false
       }
     }
   });
@@ -1678,6 +1684,8 @@ export function createAutoConsentController({
         patch.defaults.allowPackageInstall = Boolean(immediateControl.checked);
       } else if (immediateControl.id === 'acAllowNetCheck') {
         patch.defaults.allowReadOnlyNetwork = Boolean(immediateControl.checked);
+      } else if (immediateControl.id === 'acAdvisoryS1Check') {
+        patch.defaults.advisoryS1VetoOnly = Boolean(immediateControl.checked);
       }
       return patch;
     }

@@ -16,6 +16,7 @@ export function registerPlaybookRoutes({ get, post }, {
       parkedSeats: snap.parkedSeats || {},
       activeQueue: snap.activeQueue || [],
       gitRadar: snap.gitRadar || null,
+      intelligence: snap.intelligence || null,
       actionAudit: actionAudit.list(40),
       breakerState: circuitBreaker.getState()
     });

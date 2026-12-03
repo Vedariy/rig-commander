@@ -42,6 +42,12 @@ export function readPlaybooksFormPayload(doc) {
         minHitlMin: num('pbParam_auto_notify_critical_sa', 3),
         cooldownMin: num('pbCooldown_auto_notify_critical_sa', 10),
         notifyTelegram: chk('pbNotifyTgCheck')
+      },
+      auto_notify_epic_qa_tax: {
+        enabled: chk('pbRule_auto_notify_epic_qa_tax'),
+        minQaTaxPct: num('pbParam_auto_notify_epic_qa_tax', 30),
+        cooldownMin: num('pbCooldown_auto_notify_epic_qa_tax', 30),
+        notifyTelegram: chk('pbNotifyTg_auto_notify_epic_qa_tax')
       }
     }
   };
@@ -111,11 +117,11 @@ export function renderPlaybooksSettingsHtml({
           </label>
           <label style="display:inline-flex; align-items:center; gap:6px;">
             <span>${escapeHtml(td('pb.cooldownLabel'))}:</span>
-            <input id="pbCooldown_${escapeHtml(ruleId)}" type="number" min="1" max="180" value="${r.cooldownMin || 15}" class="ctrl-input" style="width:62px; background:#020617; border:1px solid rgba(56,189,248,0.3); padding:3px 6px; border-radius:4px;" />
+            <input id="pbCooldown_${escapeHtml(ruleId)}" type="number" min="1" max="240" value="${r.cooldownMin || 15}" class="ctrl-input" style="width:62px; background:#020617; border:1px solid rgba(56,189,248,0.3); padding:3px 6px; border-radius:4px;" />
           </label>
-          ${ruleId === 'auto_notify_critical_sa' ? `
+          ${meta.kind === 'notify' ? `
             <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-              <input type="checkbox" id="pbNotifyTgCheck"${r.notifyTelegram !== false ? ' checked' : ''} />
+              <input type="checkbox" id="${ruleId === 'auto_notify_critical_sa' ? 'pbNotifyTgCheck' : `pbNotifyTg_${escapeHtml(ruleId)}`}"${r.notifyTelegram !== false ? ' checked' : ''} />
               <span>✈️ Telegram</span>
             </label>
           ` : ''}

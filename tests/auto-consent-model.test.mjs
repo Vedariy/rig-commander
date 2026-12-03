@@ -94,7 +94,8 @@ test('Fail-closed defaults and sanitizeAutoConsentConfig clamping & security val
     pauseOnCtxOverheat: true,
     ctxPauseThresholdPct: 75,
     allowPackageInstall: false,
-    allowReadOnlyNetwork: false
+    allowReadOnlyNetwork: false,
+    advisoryS1VetoOnly: false
   });
   assert.deepEqual(DEFAULT_AUTO_CONSENT_FLAGS, DEFAULT_AUTO_CONSENT_CONFIG.defaults);
 
@@ -1431,4 +1432,52 @@ test('v3.8.1: hasWorktreeConflictForSeat scopes gitRadar workspaces[].seatIds, i
     assert.equal(hardRes.decision, 'escalate');
     assert.equal(hardRes.vetoCode, AUTO_CONSENT_VETO_CODES.WORKTREE_CONFLICT);
   }
+});
+
+test('Slice 24: advisoryS1VetoOnly defaults OFF and inherits cleanly across Global -> Project -> Seat -> Session', () => {
+  const base = sanitizeAutoConsentConfig({});
+  assert.equal(base.defaults.advisoryS1VetoOnly, false);
+  assert.equal(AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO, 'VETO_ADVISORY_S1');
+
+  const cfg = sanitizeAutoConsentConfig({
+    enabled: true,
+    mode: 'armed',
+    defaults: { advisoryS1VetoOnly: false },
+    projects: {
+      'rig-a': { profile: 'trusted_dev', overrides: { advisoryS1VetoOnly: true } },
+      'rig-b': { profile: 'trusted_dev' }
+    },
+    seats: {
+      'dev-off@rig-a': { profile: 'inherit', overrides: { advisoryS1VetoOnly: false } }
+    }
+  });
+
+  const polProjectOn = resolveEffectiveConsentPolicy(cfg, [], { rigId: 'rig-a', seatId: 'dev-1@rig-a', nowMs: NOW });
+  assert.equal(polProjectOn.effectiveFlags.advisoryS1VetoOnly, true);
+
+  const polSeatOverrideOff = resolveEffectiveConsentPolicy(cfg, [], { rigId: 'rig-a', seatId: 'dev-off@rig-a', nowMs: NOW });
+  assert.equal(polSeatOverrideOff.effectiveFlags.advisoryS1VetoOnly, false);
+
+  const polRigB = resolveEffectiveConsentPolicy(cfg, [], { rigId: 'rig-b', seatId: 'dev-2@rig-b', nowMs: NOW });
+  assert.equal(polRigB.effectiveFlags.advisoryS1VetoOnly, false);
+
+  const grantRes = createSessionGrant({
+    scope: 'seat',
+    targetId: 'dev-2@rig-b',
+    profile: 'trusted_dev',
+    ttlMin: 30,
+    maxApprovals: 10,
+    seatSessionEpoch: 'ep-s1',
+    overrides: { advisoryS1VetoOnly: true },
+    nowMs: NOW
+  });
+  assert.equal(grantRes.ok, true);
+  assert.equal(grantRes.grant.overrides.advisoryS1VetoOnly, true);
+  const polSessionOn = resolveEffectiveConsentPolicy(cfg, [grantRes.grant], {
+    rigId: 'rig-b',
+    seatId: 'dev-2@rig-b',
+    seatSessionEpoch: 'ep-s1',
+    nowMs: NOW + 1000
+  });
+  assert.equal(polSessionOn.effectiveFlags.advisoryS1VetoOnly, true);
 });

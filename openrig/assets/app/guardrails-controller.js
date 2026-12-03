@@ -455,6 +455,7 @@ function buildCurrentPlaybookSnapshot() {
     parkedSeats: parkedMap,
     activeQueue: qList,
     gitRadar: window.LIVE_GIT_RADAR || null,
+    intelligence: window.LIVE_INTELLIGENCE || null,
     actionAudit: (window.ONTOLOGY_SNAPSHOT && Array.isArray(window.ONTOLOGY_SNAPSHOT.actionRecords))
       ? window.ONTOLOGY_SNAPSHOT.actionRecords
       : [],

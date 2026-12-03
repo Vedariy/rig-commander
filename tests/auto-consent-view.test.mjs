@@ -305,7 +305,8 @@ test('readAutoConsentSettingsForm reads populated values and preserves fail-clos
       pauseOnCtxOverheat: false,
       ctxPauseThresholdPct: 82,
       allowPackageInstall: true,
-      allowReadOnlyNetwork: true
+      allowReadOnlyNetwork: true,
+      advisoryS1VetoOnly: false
     }
   });
 
@@ -318,7 +319,8 @@ test('readAutoConsentSettingsForm reads populated values and preserves fail-clos
       pauseOnCtxOverheat: true,
       ctxPauseThresholdPct: 75,
       allowPackageInstall: false,
-      allowReadOnlyNetwork: false
+      allowReadOnlyNetwork: false,
+      advisoryS1VetoOnly: false
     }
   });
 });
@@ -1336,4 +1338,51 @@ test('v3.10 UX: Auto-Consent modal polish — seatsTitle key, Allowed vs Hard-Ve
     const pausedHtml = renderAutoConsentTabHtml({ state: pausedState, rigs: ['core-platform'], agents, td, deckLang: lang, nowMs: NOW });
     assert.match(pausedHtml, /<footer class="ac-modal-footer">[\s\S]*class="ac-footer-emergency">[\s\S]*class="action-pill key-proceed ac-resume-btn" data-auto-consent-action="resume-all"/);
   }
+});
+
+test('Slice 24: advisoryS1VetoOnly toggle & VETO_ADVISORY_S1 run label render cleanly in EN/RU', () => {
+  for (const lang of ['en', 'ru']) {
+    const td = tdFor(lang);
+    const state = {
+      ...makeActiveState(NOW),
+      config: sanitizeAutoConsentConfig({
+        enabled: true,
+        mode: 'armed',
+        defaults: { advisoryS1VetoOnly: true }
+      }, DEFAULT_AUTO_CONSENT_CONFIG),
+      recentRuns: [{
+        id: 'run-s1',
+        seatId: 'dev-check@core-platform',
+        outcome: 'escalated',
+        vetoCode: AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO,
+        sourceScope: 'project',
+        commandPreview: 'npm test',
+        reason: 'S1 flagged high risk',
+        at: new Date(NOW - 5000).toISOString()
+      }]
+    };
+    const html = renderAutoConsentTabHtml({ state, rigs: ['core-platform'], agents: [], td, deckLang: lang, nowMs: NOW });
+    assert.match(html, /id="acAdvisoryS1Check"[^>]*checked/);
+    assert.ok(html.includes(escapeHtml(tDeck(lang, 'autoConsent.advisoryS1VetoLabel'))));
+    assert.ok(html.includes('VETO_ADVISORY_S1'));
+    assert.ok(html.includes(escapeHtml(tDeck(lang, 'autoConsent.vetoAdvisoryS1'))));
+  }
+
+  const fakeRoot = {
+    getElementById(id) {
+      const map = {
+        acMasterEnable: { checked: true },
+        acModeSelect: { value: 'armed' },
+        acGraceWindowSelect: { value: '3000' },
+        acPauseCtxCheck: { checked: true },
+        acCtxThresholdInput: { value: '75' },
+        acAllowPkgCheck: { checked: false },
+        acAllowNetCheck: { checked: false },
+        acAdvisoryS1Check: { checked: true }
+      };
+      return map[id] || null;
+    }
+  };
+  const payload = readAutoConsentSettingsForm(fakeRoot);
+  assert.equal(payload.defaults.advisoryS1VetoOnly, true);
 });

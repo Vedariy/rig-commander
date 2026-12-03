@@ -955,3 +955,95 @@ test('v3.8.1: AutoConsentEngine honors safe test log redirection and scoped gitR
   const obs3 = await engine.observeSeat({ seat: unrelatedSeat, screenText: commitPrompt, gitConflicts: ctx.gitConflicts });
   assert.equal(obs3.action, 'pending');
 });
+
+test('Slice 24: advisoryS1VetoOnly can veto eligible prompts at observe/TOCTOU, NEVER weakens L0 Hard Vetoes, and degrades safely', async () => {
+  const clock = makeManualClock(1_760_000_000_000);
+  const dispatched = [];
+  const shiftEvents = [];
+  const s1Calls = [];
+  let s1NextResult = { veto: true, riskLevel: 'high', reason: 'Suspicious indirect script behavior' };
+
+  const safePrompt = [
+    'Do you want to proceed?',
+    '$ npm test',
+    '1. Yes',
+    '2. Yes, always allow',
+    '3. No'
+  ].join('\n');
+  const hardVetoPrompt = [
+    'Do you want to proceed?',
+    '$ git push origin main',
+    '1. Yes',
+    '2. No'
+  ].join('\n');
+
+  let liveScreen = safePrompt;
+  const engine = new AutoConsentEngine({
+    configPath: null,
+    now: () => clock.now(),
+    setTimeoutFn: clock.setTimeoutFn,
+    clearTimeoutFn: clock.clearTimeoutFn,
+    captureSeatScreen: async () => liveScreen,
+    dispatchOptionOne: async (args) => {
+      dispatched.push(args);
+      return { ok: true, execId: `exec-${dispatched.length}` };
+    },
+    advisoryS1Checker: async (arg) => {
+      s1Calls.push(arg.phase);
+      if (typeof s1NextResult === 'function') return s1NextResult(arg);
+      return s1NextResult;
+    },
+    shiftHistory: {
+      recordGuardrailEvent(ev) { shiftEvents.push(ev); }
+    }
+  });
+
+  // Policy validation rejects non-boolean advisoryS1VetoOnly
+  const badRes = engine.updatePolicy({ defaults: { advisoryS1VetoOnly: 'yes' } });
+  assert.equal(badRes.ok, false);
+
+  const okRes = engine.updatePolicy({
+    enabled: true,
+    mode: 'armed',
+    graceWindowMs: 3000,
+    defaults: { advisoryS1VetoOnly: true },
+    projects: { sandbox: { profile: 'trusted_dev' } }
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(engine.getConfig().defaults.advisoryS1VetoOnly, true);
+
+  const seat = { canonicalSessionName: 'dev-s1@sandbox', rigId: 'sandbox', contextUsage: { usedPercentage: 25 } };
+
+  // 1. Observe-time S1 veto blocks an otherwise eligible `npm test` with 0 writes
+  const obs1 = await engine.observeSeat({ seat, screenText: safePrompt });
+  assert.equal(obs1.action, 'escalated');
+  assert.equal(obs1.evaluation.vetoCode, AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO);
+  assert.equal(dispatched.length, 0);
+  assert.equal(s1Calls.length, 1);
+  assert.ok(shiftEvents.some((e) => e.meta && e.meta.vetoCode === AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO));
+
+  // 2. Veto-only invariant: L0 Hard Veto (`git push`) NEVER calls S1 and can NEVER be weakened by S1 returning { veto: false }
+  s1NextResult = { veto: false, riskLevel: 'safe' };
+  const obsHard = await engine.observeSeat({ seat, screenText: hardVetoPrompt });
+  assert.equal(obsHard.action, 'escalated');
+  assert.equal(obsHard.evaluation.vetoCode, 'E-VETO-GIT_PUSH');
+  assert.equal(s1Calls.length, 1, 'S1 checker must NOT be consulted after deterministic L0 Hard Veto');
+
+  // 3. TOCTOU S1 veto: observe passes S1, then TOCTOU S1 flags prompt injection -> aborts with VETO_ADVISORY_S1 and 0 writes
+  s1NextResult = (arg) => arg.phase === 'observe'
+    ? { veto: false, riskLevel: 'safe' }
+    : { veto: false, promptInjectionProb: 0.85 };
+  const obs2 = await engine.observeSeat({ seat, screenText: safePrompt });
+  assert.equal(obs2.action, 'pending');
+  await clock.advanceBy(3100);
+  assert.equal(dispatched.length, 0, 'TOCTOU S1 prompt-injection veto MUST abort with 0 writes');
+  assert.equal(engine.getState().recentRuns[0].vetoCode, AUTO_CONSENT_VETO_CODES.ADVISORY_S1_VETO);
+
+  // 4. Graceful degradation: if S1 checker throws, deterministic safe prompt still proceeds
+  s1NextResult = () => { throw new Error('local S1 offline'); };
+  const obs3 = await engine.observeSeat({ seat, screenText: safePrompt });
+  assert.equal(obs3.action, 'pending');
+  await clock.advanceBy(3100);
+  assert.equal(dispatched.length, 1);
+  assert.equal(dispatched[0].keyStroke, '1 Enter');
+});

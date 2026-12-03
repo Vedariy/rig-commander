@@ -11,7 +11,8 @@ export const PLAYBOOK_RULE_IDS = Object.freeze([
   'auto_compact_idle_hot',
   'auto_wake_parked',
   'auto_nudge_stalled_queue',
-  'auto_notify_critical_sa'
+  'auto_notify_critical_sa',
+  'auto_notify_epic_qa_tax'
 ]);
 
 export const PLAYBOOK_VETO_CODES = Object.freeze({
@@ -85,6 +86,21 @@ export const PLAYBOOK_RULES_META = Object.freeze({
     paramLabelEn: 'HITL Age (min)',
     min: 1,
     max: 60
+  },
+  auto_notify_epic_qa_tax: {
+    id: 'auto_notify_epic_qa_tax',
+    kind: 'notify',
+    actionId: 'notify_epic_qa_tax',
+    icon: '📦',
+    titleRu: 'Эскалация QA-налога и застоявшихся эпиков',
+    titleEn: 'Epic QA Rework Tax & Multi-Shift Stall Alert',
+    descRu: 'Read-only уведомление в журнал смены, SSE-поток и Telegram, если QA-налог по активному слайсу ≥ порога (%) или эпик стоит без прогресса 2+ смены.',
+    descEn: 'Read-only alert to Shift History, SSE stream, and Telegram when active slice QA rework tax ≥ threshold (%) or an epic stalls for 2+ shifts.',
+    paramKey: 'minQaTaxPct',
+    paramLabelRu: 'Порог QA-налога (%)',
+    paramLabelEn: 'Min QA Tax (%)',
+    min: 15,
+    max: 80
   }
 });
 
@@ -96,7 +112,8 @@ export const DEFAULT_PLAYBOOK_CONFIG = Object.freeze({
     auto_compact_idle_hot: Object.freeze({ enabled: false, thresholdPct: 78, cooldownMin: 15 }),
     auto_wake_parked: Object.freeze({ enabled: false, minIdleMin: 10, cooldownMin: 20 }),
     auto_nudge_stalled_queue: Object.freeze({ enabled: false, minWaitMin: 12, cooldownMin: 25 }),
-    auto_notify_critical_sa: Object.freeze({ enabled: true, minHitlMin: 3, cooldownMin: 10, notifyTelegram: true })
+    auto_notify_critical_sa: Object.freeze({ enabled: true, minHitlMin: 3, cooldownMin: 10, notifyTelegram: true }),
+    auto_notify_epic_qa_tax: Object.freeze({ enabled: false, minQaTaxPct: 30, cooldownMin: 30, notifyTelegram: true })
   })
 });
 
@@ -123,6 +140,9 @@ export function sanitizePlaybookConfig(patch = {}, base = DEFAULT_PLAYBOOK_CONFI
 
   const notifySrc = sr.auto_notify_critical_sa || {};
   const notifyBase = br.auto_notify_critical_sa || DEFAULT_PLAYBOOK_CONFIG.rules.auto_notify_critical_sa;
+
+  const epicQaSrc = sr.auto_notify_epic_qa_tax || {};
+  const epicQaBase = br.auto_notify_epic_qa_tax || DEFAULT_PLAYBOOK_CONFIG.rules.auto_notify_epic_qa_tax;
 
   const mode = src.mode === 'armed' || src.mode === 'dry_run'
     ? src.mode
@@ -160,6 +180,14 @@ export function sanitizePlaybookConfig(patch = {}, base = DEFAULT_PLAYBOOK_CONFI
         notifyTelegram: typeof notifySrc.notifyTelegram === 'boolean'
           ? notifySrc.notifyTelegram
           : Boolean(notifyBase.notifyTelegram !== false)
+      },
+      auto_notify_epic_qa_tax: {
+        enabled: typeof epicQaSrc.enabled === 'boolean' ? epicQaSrc.enabled : Boolean(epicQaBase.enabled),
+        minQaTaxPct: clampInt(epicQaSrc.minQaTaxPct !== undefined ? epicQaSrc.minQaTaxPct : epicQaBase.minQaTaxPct, 30, 15, 80),
+        cooldownMin: clampInt(epicQaSrc.cooldownMin !== undefined ? epicQaSrc.cooldownMin : epicQaBase.cooldownMin, 30, 5, 240),
+        notifyTelegram: typeof epicQaSrc.notifyTelegram === 'boolean'
+          ? epicQaSrc.notifyTelegram
+          : Boolean(epicQaBase.notifyTelegram !== false)
       }
     }
   };
@@ -553,6 +581,63 @@ export function evaluatePlaybookCandidates(snapshot = {}, rawConfig = DEFAULT_PL
           reason: `Git worktree conflict (${conflicts.length} file(s)): ${top.file || 'overlap'} across ${(top.seats || []).join(', ')}`,
           notifyTelegram: notifyRule.notifyTelegram,
           cooldownMin: notifyRule.cooldownMin
+        });
+      }
+    }
+  }
+
+  // ===== RULE 5: auto_notify_epic_qa_tax (read-only Epic QA Rework Tax & Stalled Shift alert) =====
+  const epicQaRule = cfg.rules.auto_notify_epic_qa_tax;
+  if (epicQaRule && epicQaRule.enabled) {
+    const rawFindings = Array.isArray(snapshot.intelligence?.allFindings)
+      ? snapshot.intelligence.allFindings
+      : (Array.isArray(snapshot.findings) ? snapshot.findings : []);
+
+    for (const f of rawFindings) {
+      if (!f || typeof f !== 'object') continue;
+      if (f.detectorId === 'finops.qa_tax') {
+        const m = (f.metrics && typeof f.metrics === 'object') ? f.metrics : {};
+        if (m.isActive === false && f.severity !== 'p1_high') continue;
+        const qaTaxPct = Number(m.qaTaxPct || 0);
+        const qaTaxUsd = Number(m.qaTaxUsd || 0);
+        const reworkLoops = Number(m.reworkLoops || 0);
+        if (qaTaxPct < epicQaRule.minQaTaxPct && f.severity !== 'p1_high') continue;
+        const sliceId = String((Array.isArray(m.affectedSlices) && m.affectedSlices[0]) || m.displayTitle || f.id || 'slice').trim();
+        const keyPart = `slice:${sliceId}`;
+        if (!checkCooldown('auto_notify_epic_qa_tax', keyPart, epicQaRule.cooldownMin)) continue;
+        const costPart = qaTaxUsd > 0 ? ` (~$${qaTaxUsd.toFixed(2)})` : '';
+        const loopsPart = reworkLoops > 0 ? `, ${reworkLoops} rework loop(s)` : '';
+        eligible.push({
+          ruleId: 'auto_notify_epic_qa_tax',
+          actionId: 'notify_epic_qa_tax',
+          kind: 'notify',
+          seatId: keyPart,
+          cooldownKey: `auto_notify_epic_qa_tax:${keyPart}`,
+          severity: f.severity === 'p1_high' ? 'critical' : 'warn',
+          reason: `QA rework tax ${Math.round(qaTaxPct)}% >= ${epicQaRule.minQaTaxPct}% on ${sliceId}${costPart}${loopsPart}`,
+          notifyTelegram: epicQaRule.notifyTelegram,
+          cooldownMin: epicQaRule.cooldownMin,
+          finding: f
+        });
+      } else if (f.detectorId === 'epics.stalled_shift') {
+        const m = (f.metrics && typeof f.metrics === 'object') ? f.metrics : {};
+        const shiftsSpan = Number(m.shiftsSpan || 0);
+        if (shiftsSpan < 2) continue;
+        const epicName = String(m.epic || f.id || 'epic').trim();
+        const keyPart = `epic:${epicName}`;
+        if (!checkCooldown('auto_notify_epic_qa_tax', keyPart, epicQaRule.cooldownMin)) continue;
+        const progPart = Number.isFinite(Number(m.progressPct)) ? ` at ${Math.round(Number(m.progressPct))}%` : '';
+        eligible.push({
+          ruleId: 'auto_notify_epic_qa_tax',
+          actionId: 'notify_epic_qa_tax',
+          kind: 'notify',
+          seatId: keyPart,
+          cooldownKey: `auto_notify_epic_qa_tax:${keyPart}`,
+          severity: f.severity === 'p1_high' ? 'critical' : 'warn',
+          reason: `Epic "${epicName}" stalled for ${shiftsSpan} shifts with 0% progress gain${progPart}`,
+          notifyTelegram: epicQaRule.notifyTelegram,
+          cooldownMin: epicQaRule.cooldownMin,
+          finding: f
         });
       }
     }

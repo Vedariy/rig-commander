@@ -684,27 +684,34 @@ const playbookEngine = new SafePlaybookEngine({
   },
   onNudge: (cand) => executePlaybookRawAction(cand),
   onNotify: async (cand) => {
+    const isEpicQa = cand.ruleId === 'auto_notify_epic_qa_tax';
     const ev = {
-      severity: 'critical',
+      severity: isEpicQa ? (cand.severity || 'warn') : 'critical',
       rigId: 'all',
       seatId: cand.seatId || null,
-      key: `playbook_sa:${cand.cooldownKey || cand.seatId}:${Date.now()}`,
-      title: `🚨 Critical SA (${cand.seatId || 'fleet'})`,
-      detail: cand.reason || 'Critical situational awareness alert',
+      key: `${isEpicQa ? 'playbook_epic' : 'playbook_sa'}:${cand.cooldownKey || cand.seatId}:${Date.now()}`,
+      title: isEpicQa
+        ? `📦 Epic & QA Alert (${cand.seatId || 'fleet'})`
+        : `🚨 Critical SA (${cand.seatId || 'fleet'})`,
+      detail: cand.reason || (isEpicQa ? 'Epic QA rework tax / stall alert' : 'Critical situational awareness alert'),
       meta: { ruleId: cand.ruleId, source: 'playbook' }
     };
     shiftHistory.recordGuardrailEvent(ev);
     sseHub.publishShiftEvent(ev);
     if (!READ_ONLY_MODE && cand.notifyTelegram && telegramBridge.isConfigured()) {
-      await telegramBridge.notifyCircuitBreakerTrip({
-        rule: cand.ruleId,
-        seatId: cand.seatId || 'fleet',
-        severity: 'P0',
-        title: `🚨 Critical SA: ${cand.seatId || 'fleet'}`,
-        detail: cand.reason || 'Critical SA alert escalated',
-        mode: 'alert_only',
-        actionTaken: 'escalated'
-      }).catch(() => {});
+      if (isEpicQa && cand.finding && typeof telegramBridge.notifyEpicAlert === 'function') {
+        await telegramBridge.notifyEpicAlert(cand.finding).catch(() => {});
+      } else {
+        await telegramBridge.notifyCircuitBreakerTrip({
+          rule: cand.ruleId,
+          seatId: cand.seatId || 'fleet',
+          severity: isEpicQa ? 'P1' : 'P0',
+          title: isEpicQa ? `📦 Epic & QA Alert: ${cand.seatId || 'fleet'}` : `🚨 Critical SA: ${cand.seatId || 'fleet'}`,
+          detail: cand.reason || (isEpicQa ? 'Epic QA rework tax / stall alert escalated' : 'Critical SA alert escalated'),
+          mode: 'alert_only',
+          actionTaken: 'escalated'
+        }).catch(() => {});
+      }
     }
     return {
       ok: true,
@@ -1673,6 +1680,7 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
           parkedSeats,
           activeQueue,
           gitRadar: payload.gitRadar,
+          intelligence: payload.intelligence || null,
           actionAudit: actionAudit.list(40),
           breakerState: circuitBreaker.getState()
         });
@@ -2141,6 +2149,44 @@ const autoConsent = new AutoConsentEngine({
     };
   },
   dispatchOptionOne: (args) => executeAutoConsentOptionOne(args),
+  advisoryS1Checker: async ({ seat, seatId, screenText }) => {
+    const s1Cfg = aiEvaluator.config && aiEvaluator.config.system1;
+    if (!s1Cfg || !s1Cfg.enabled || s1Cfg.dialect === 'disabled') {
+      return { veto: false, skipped: true, reason: 's1_disabled' };
+    }
+    const snap = latestFleetSnapshot || {};
+    const verdict = await aiEvaluator.runEvaluation({
+      scope: 'seat',
+      targetId: seatId,
+      requestedTier: 'system1',
+      seat: seat || null,
+      nodes: Array.isArray(snap.nodes) ? snap.nodes : [],
+      openQueue: Array.isArray(snap.activeQueue) ? snap.activeQueue : [],
+      findings: (snap.intelligence && Array.isArray(snap.intelligence.allFindings)) ? snap.intelligence.allFindings : [],
+      screenText: screenText || '',
+      auditRecords: actionAudit.list(15, seatId),
+      lang: 'en'
+    });
+    if (!verdict || typeof verdict !== 'object') {
+      return { veto: false, degraded: true };
+    }
+    const risk = String(verdict.riskLevel || '').toLowerCase();
+    const injProb = Number(verdict.s1Signals?.promptInjectionProb || 0);
+    const shouldVeto = Boolean(
+      verdict.vetoedByExpert === true ||
+      risk === 'block' ||
+      risk === 'high' ||
+      risk === 'critical' ||
+      (Number.isFinite(injProb) && injProb >= 0.7)
+    );
+    return {
+      veto: shouldVeto,
+      riskLevel: risk || null,
+      promptInjectionProb: Number.isFinite(injProb) ? injProb : 0,
+      model: s1Cfg.model || s1Cfg.dialect || null,
+      reason: verdict.headline || verdict.rootCause || ''
+    };
+  },
   actionAudit,
   shiftHistory,
   onEvent: (eventName, data, rigId) => {
