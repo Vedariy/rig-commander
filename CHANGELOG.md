@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.23.0] - 2026-12-03
+
+### Added
+- **⌘K Palette 2.0 & Epics / Shift Share Card (Slice 22):**
+  - Extended `⌘K` Command Palette (`openrig/assets/domain/command-palette.js`, `openrig/assets/app/shift-git-palette.js`) with `!` findings scope, searchable **Epics** and **Named Shifts** groups, direct Gantt epic jump (`openEpicOnGantt`), and finding-action routing.
+  - Added `📦 Epics & QA` mode and `🌅 Shift` window to the `1200×630` Share Card (`openrig/assets/domain/share-card.js`) with strict anonymization of epic, slice, and shift names when Privacy Mode is active, plus full EN/RU localization and multi-epic/multi-slice deduplication for `EpicFinOpsDetector`.
+- **E2EE Multi-Host Vault Visibility & BFF (Slice 23):**
+  - Added `GET /api/resilience/vault` (`openrig/lib/routes/resilience.mjs`, `openrig/lib/resilience/index.mjs`) and pure host-partition summary helpers (`summarizeVaultHosts`, `buildDemoVaultSummary` in `openrig/assets/domain/resilience-model.js`), exposing adapter mode (`local-fs` vs `sync-folder` AES-256-GCM E2EE), Lamport clocks, local/remote hosts, and skipped-partition warnings.
+  - Embedded the live Multi-Host Vault Inventory card (`renderVaultInventoryCardHtml`) inside Fleet Health and the Crash-Cart Probe modal (`openrig/assets/ui/resilience-view.js`, `openrig/assets/ui/fleet-advisor-view.js`).
+- **Auto-Consent `advisoryS1VetoOnly` & Safe Playbooks Epic/QA Alert Rule (Slice 24):**
+  - Added optional per-scope/default `advisoryS1VetoOnly` flag (`VETO_ADVISORY_S1`, ADR-0019) in `openrig/assets/domain/auto-consent-model.js`, `openrig/lib/auto-consent-engine.mjs`, `openrig/server.mjs`, and `openrig/assets/ui/auto-consent-view.js`: consults Tier-1 System 1 strictly **after** deterministic L0 Hard Safety Vetoes pass (veto-only, never weakens L0, bounded 1.5s timeout, re-checked before TOCTOU critical section).
+  - Added 5th read-only Safe Playbook rule `auto_notify_epic_qa_tax` (`openrig/assets/domain/playbooks-model.js`, `openrig/lib/playbook-engine.mjs`, `openrig/assets/ui/guardrails-view.js`) escalating active slices with high QA Rework Tax (`≥ minQaTaxPct`) and multi-shift stalled epics (`2+` shifts) to Shift History, SSE, and optional Telegram with 0 tmux writes and 0 write-quota consumption.
+- **Public Showcase & Three-Tier Docs Sync (Slice 25):**
+  - Synchronized `landing/index.html`, `landing/guide.html`, `landing/passport.html`, `landing/llms.txt`, `landing/llms-full.txt`, `README.md`, and `openrig/docs/architecture.md` with Slices 15–24 capabilities, honest default-plaintext + opt-in AES-256-GCM vault posture, and **`549 / 549 PASS`** across **`70` test suites** (`1 225 = 1 225` EN/RU keys, `EXPOSURE_AUDIT_PASS`).
+
+### Fixed
+- Mapped local `/demo` & `/demo/` cleanly to `index.html` without injecting `DECK_TOKEN` (`openrig/server.mjs`), auto-prepended Node's bin directory to `process.env.PATH` for child `rig` invocations, separated `savedRigSelection` from live filtered `rigSelection` (preventing transient empty polls or `/demo` visits from wiping selected rigs), and added explicit `--read-only` / offline HITL banners with `:disabled` visual feedback and `data-guard-blocked` click protection.
+
+---
+
 ## [3.22.0] - 2026-12-03
 
 ### Added

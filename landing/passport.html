@@ -619,9 +619,9 @@
               <td><span class="badge-ok">TESTED</span></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">Honest Local Storage &amp; Maintainer Contact</span><span data-lang-block="ru">Локальное хранение и контакт мейнтейнера</span></b></td>
-              <td><span data-lang-block="en">Local recovery and shift files are stored as unencrypted plaintext with owner-only OS permissions — rely on OS disk encryption (FileVault / LUKS). Maintained openly under MIT by <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>; report bugs or security disclosures via <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub Issues</a> or <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener">GitHub Security Advisories</a>.</span><span data-lang-block="ru">Локальные файлы смен и восстановления хранятся без шифрования с правами только владельца — полагайтесь на шифрование диска (FileVault / LUKS). Открытый проект под лицензией MIT, мейнтейнер <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>; баги и уязвимости принимаются через <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub Issues</a> и <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener">GitHub Security Advisories</a>.</span></td>
-              <td><span class="badge-sec">OWNER-ONLY</span></td>
+              <td><b><span data-lang-block="en">Honest Local Storage, Opt-In E2EE Vault &amp; Maintainer</span><span data-lang-block="ru">Локальное хранение, E2EE-хранилище и мейнтейнер</span></b></td>
+              <td><span data-lang-block="en">By default, local recovery and shift files are plaintext with owner-only OS permissions (<code>0600</code>); opt-in <strong>AES-256-GCM</strong> encrypted multi-host recovery vaults are available via passphrase with per-host partitions and Lamport clocks. Maintained openly under MIT by <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>; report bugs or security disclosures via <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub Issues</a> or <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener">GitHub Security Advisories</a>.</span><span data-lang-block="ru">По умолчанию локальные файлы смен и восстановления хранятся в открытом виде с правами только владельца (<code>0600</code>); для мультихостового восстановления доступно опциональное шифрование <strong>AES-256-GCM</strong> с партициями по хостам и часами Лампорта. Открытый проект под лицензией MIT, мейнтейнер <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>; баги и уязвимости принимаются через <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub Issues</a> и <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener">GitHub Security Advisories</a>.</span></td>
+              <td><span class="badge-sec">0600 / E2EE</span></td>
             </tr>
           </tbody>
         </table>
@@ -651,8 +651,8 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.tests.l">Автотесты</div>
-          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">538 / 538 PASS ↗</a></div>
-          <div class="kpi-note" data-i18n="kpi.tests.n">70 тестовых наборов • ~3.5s локально</div>
+          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">549 / 549 PASS ↗</a></div>
+          <div class="kpi-note" data-i18n="kpi.tests.n">70 тестовых наборов • ~2.5s локально</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.sec.l">Граница доверия</div>
@@ -755,7 +755,7 @@
           <ul>
             <li><span data-lang-block="ru"><strong>Безопасные действия:</strong> каждая кнопка управления учитывает тип харнеса, проверяет предусловия, блокирует двойную отправку и сверяет фактический результат в журнале аудита.</span><span data-lang-block="en"><strong>Safe Controls:</strong> every operator action respects the agent runtime, checks preconditions, prevents duplicate sends, and verifies the post-action outcome automatically.</span></li>
             <li><span data-lang-block="ru"><strong>Авто-тормоз и Telegram HITL:</strong> настраиваемые лимиты бюджета и циклов доработок QA плюс удалённое подтверждение критичных запросов с телефона.</span><span data-lang-block="en"><strong>Circuit-Breaker &amp; Telegram HITL:</strong> configurable spend/rework caps plus optional remote confirmation of critical prompts from your phone.</span></li>
-            <li><span data-lang-block="ru"><strong>Прозрачный open-source цикл:</strong> запуск одной командой <code>npx rig-commander@{{APP_VERSION}} --read-only</code>, встроенное безопасное самообновление и 538 автоматических тестов.</span><span data-lang-block="en"><strong>Transparent Open-Source Delivery:</strong> single-command <code>npx rig-commander@{{APP_VERSION}} --read-only</code> launch, built-in safe self-update, and 538 automated tests.</span></li>
+            <li><span data-lang-block="ru"><strong>Прозрачный open-source цикл:</strong> запуск одной командой <code>npx rig-commander@{{APP_VERSION}} --read-only</code>, встроенное безопасное самообновление и 549 автоматических тестов.</span><span data-lang-block="en"><strong>Transparent Open-Source Delivery:</strong> single-command <code>npx rig-commander@{{APP_VERSION}} --read-only</code> launch, built-in safe self-update, and 549 automated tests.</span></li>
           </ul>
         </div>
       </div>
@@ -893,7 +893,7 @@
     <section id="quality">
       <div class="sec-head">
         <h2 data-i18n="s5.title">5. Верификация, тестирование и запуск</h2>
-        <span class="sec-tag">NODE --TEST • 538/538 PASS</span>
+        <span class="sec-tag">NODE --TEST • 549/549 PASS</span>
       </div>
       <table>
         <thead>
@@ -916,18 +916,18 @@
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Dark Cockpit Topbar, Радар, FinOps, Git и Смены</span><span data-lang-block="en">Dark Cockpit Topbar, Wait Radar, FinOps &amp; Shifts</span></b></td>
-            <td><span data-lang-block="ru">Однострочная шапка (<code>48 px</code>) с единым слотом исключений, группировка аварий shell и честные счётчики Радара, расчёт <code>SUB vs PAYG</code>, радар веток и конфликтов Git worktree, журнал смен с редакцией секретов и <code>100%</code> паритет EN/RU</span><span data-lang-block="en">Single-row <code>48 px</code> topbar with unified exception slot, grouped shell-exit incidents and honest Wait Radar counts, <code>SUB vs PAYG</code> economics, Git worktree conflict radar, redacted shift history digest, and 100% EN/RU parity</span></td>
+            <td><b><span data-lang-block="ru">Dark Cockpit Topbar, Радар, FinOps, Эпики и Смены</span><span data-lang-block="en">Dark Cockpit Topbar, Wait Radar, Epic FinOps &amp; Shifts</span></b></td>
+            <td><span data-lang-block="ru">Однострочная шапка (<code>48 px</code>) с единым слотом исключений, группировка аварий shell и честные счётчики Радара, расчёт <code>SUB vs PAYG</code> + QA Rework Tax по эпикам и слайсам, радар конфликтов Git worktree, именованные смены с редакцией секретов и <code>100%</code> паритет EN/RU</span><span data-lang-block="en">Single-row <code>48 px</code> topbar with unified exception slot, grouped shell-exit incidents and honest Wait Radar counts, <code>SUB vs PAYG</code> + per-epic/slice QA Rework Tax attribution, Git worktree conflict radar, named shift ledger with secret redaction, and 100% EN/RU parity</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Топология, Нижний док, Гант и Палитра ⌘K</span><span data-lang-block="en">Topology, Bottom Dock, Gantt &amp; ⌘K Palette</span></b></td>
-            <td><span data-lang-block="ru">Чекбоксовый мультивыбор ригов, единый нижний док (<code>36 px</code>) для тихих кластеров и слайсов, компактные бейджи контекста на узлах, бейджи магистралей по касательной, анти-коллинеарная раскладка (0–17+ узлов), поддорожечный Гант и палитра ⌘K</span><span data-lang-block="en">Checkbox Multi-Rig picker, consolidated <code>36 px</code> bottom dock for quiet clusters and swimlanes, compact retained-context node badges, tangent-aligned highway badges, anti-collinear layout (0–17+ seats), sub-lane Gantt, and ⌘K palette</span></td>
+            <td><b><span data-lang-block="ru">Топология, Нижний док, Гант, ⌘K 2.0 и Share Card</span><span data-lang-block="en">Topology, Bottom Dock, Gantt, ⌘K 2.0 &amp; Share Card</span></b></td>
+            <td><span data-lang-block="ru">Чекбоксовый мультивыбор ригов, единый нижний док (<code>36 px</code>) для тихих кластеров и слайсов, компактные бейджи контекста на узлах, бейджи магистралей по касательной, анти-коллинеарная раскладка (0–17+ узлов), поддорожечный Гант (вкл. группировку по эпикам), палитра ⌘K 2.0 (эпики, смены, <code>!</code> находки) и Share Card <code>📦 Эпики и QA</code></span><span data-lang-block="en">Checkbox Multi-Rig picker, consolidated <code>36 px</code> bottom dock for quiet clusters and swimlanes, compact retained-context node badges, tangent-aligned highway badges, anti-collinear layout (0–17+ seats), sub-lane Gantt (incl. By Epic grouping), ⌘K Palette 2.0 (epics, shifts, <code>!</code> findings), and <code>📦 Epics &amp; QA</code> Share Card</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
           <tr>
-            <td><b><span data-lang-block="ru">Guardrails, Telegram и AI Оценщик v2</span><span data-lang-block="en">Guardrails, Telegram &amp; AI Evaluator v2</span></b></td>
-            <td><span data-lang-block="ru">Авто-тормоз бюджета и петель QA, авторизация Telegram HITL, Fail-Closed проверка приватности, Dry-Run тест пайплайна (0 записей в tmux) и неперебиваемые правила безопасности в AI-оценщике</span><span data-lang-block="en">Budget &amp; rework circuit-breaker, Telegram chat allowlist, Fail-Closed privacy conflict guard, Dry-Run pipeline check (0 tmux writes), and hard safety veto supremacy in the Advisory AI Evaluator</span></td>
+            <td><b><span data-lang-block="ru">Guardrails, Auto-Consent, Плейбуки, E2EE-хранилище и AI</span><span data-lang-block="en">Guardrails, Auto-Consent, Playbooks, E2EE Vault &amp; AI</span></b></td>
+            <td><span data-lang-block="ru">Авто-тормоз бюджета/QA, Telegram HITL + команды <code>/shift</code> / <code>/epics</code> / <code>/finops</code>, Auto-Consent с опциональным System 1 veto-only и TOCTOU, 5 правил Safe Playbooks (вкл. read-only алерты по QA-налогу и застою эпиков), Universal tmux Crash-Cart и опциональное E2EE-хранилище AES-256-GCM с инвентарём хостов</span><span data-lang-block="en">Budget/QA circuit-breaker, Telegram HITL + <code>/shift</code> / <code>/epics</code> / <code>/finops</code>, Auto-Consent with optional System 1 veto-only &amp; TOCTOU, 5 Safe Playbook rules (incl. read-only QA-tax &amp; stalled-epic alerts), Universal tmux Crash-Cart, and opt-in AES-256-GCM multi-host vault inventory</span></td>
             <td><span class="badge-ok">PASS</span></td>
           </tr>
         </tbody>

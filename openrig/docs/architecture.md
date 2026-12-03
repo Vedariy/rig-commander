@@ -1,6 +1,6 @@
 # Архитектура RigCommander и эталонного конвейера OpenRig
 
-Документ описывает эталонную архитектуру **RigCommander (`v3.2`)** поверх **OpenRig Daemon (`127.0.0.1:7437`)** и режима **Universal Discovery** (`tmux` + JSONL транскрипты без OpenRig).
+Документ описывает эталонную архитектуру **RigCommander (`v3.23`)** поверх **OpenRig Daemon (`127.0.0.1:7437`)** и режима **Universal Discovery** (`tmux` + JSONL транскрипты без OpenRig).
 
 > **Связанные инженерные документы:**
 > - Архитектурные решения (ADR): [adr/README.md](./adr/README.md)
@@ -187,27 +187,30 @@ flowchart LR
 ```mermaid
 flowchart TD
     subgraph FE["Frontend (openrig/) — Zero-Build ES Modules"]
-        HTML["index.html (Граф, Гант, Радар, Инспектор, Git Radar, Shift Digest, ⌘K Palette)"]
-        CSS["assets/styles/deck.css (Dark Cockpit tokens)"]
-        DOM["assets/domain/* (чистые zero-DOM модули + control-plane-model.js, swarm-model.js)"]
-        ONT["assets/ontology/* (actions.js, snapshot.js)"]
+        HTML["index.html (~700 строк) + assets/app/* (12 контроллеров)"]
+        UI["assets/ui/* (11 чистых view-модулей: Граф, Гант, Радар, Инспектор, Advisor, Shift Digest, Guardrails, Auto-Consent, Resilience)"]
+        CSS["assets/styles/* (deck.css, modals.css, mobile.css — Dark Cockpit tokens)"]
+        DOM["assets/domain/* (30 чистых zero-DOM модулей: epics, finops, hitl-queue, playbooks, auto-consent, resilience, shift-digest, palette)"]
+        ONT["assets/ontology/* (actions.js, snapshot.js — Operational Ontology v2.3)"]
     end
 
     subgraph BE["Backend BFF (openrig/server.mjs + lib/)"]
-        SEC["HTTP Router, Security Gate & ServerIdempotencyCache"]
-        SSE["lib/sse-hub.mjs (SSE Push + Live TMUX Stream)"]
-        INTEL["lib/fleet-intelligence/* (включая provider-drift-guard.mjs) + lib/ai-evaluator/* (Advisory-Only)"]
-        OPS["lib/control-plane-probe.mjs, resilience/hygiene-gate.mjs, git-radar.mjs, shift-history.mjs, action-audit.mjs"]
+        SEC["HTTP Router (6 lib/routes/*), Security Gate & ServerIdempotencyCache"]
+        SSE["lib/sse-hub.mjs (SSE Push + Live TMUX Stream, 0% Idle CPU)"]
+        INTEL["lib/fleet-intelligence/* (7 детекторов, вкл. epic-finops & provider-drift-guard) + lib/ai-evaluator/* (Advisory-Only)"]
+        OPS["lib/resilience/* (OpenRig + UniversalTmux Crash-Cart + E2EE AES-256-GCM SyncFolderVault), auto-consent-engine, playbook-engine, shift-ledger, shift-history, git-radar, action-audit"]
         CONN["lib/swarm-discovery.mjs, universal-discovery.mjs, remote-access.mjs, telegram-bridge.mjs, self-update.mjs"]
     end
 
     subgraph DEV["Доставка и тесты"]
         SYNC["scripts/sync-public.mjs -> public/ (Vercel)"]
-        CLI["scripts/verify-providers.mjs (npm run verify:providers)"]
-        TEST["tests/*.test.mjs (44 набора, 373/373 PASS на node --test)"]
+        CLI["scripts/verify-providers.mjs & scripts/audit-exposure.mjs"]
+        TEST["tests/*.test.mjs (70 наборов, 549/549 PASS на node --test)"]
     end
 
+    HTML --> UI
     HTML --> CSS
+    UI --> DOM
     HTML --> DOM
     HTML --> ONT
     ONT --> DOM
@@ -218,6 +221,7 @@ flowchart TD
     SEC --> CONN
     SYNC -.->|"синхронизирует landing/ и demo"| FE
     TEST -->|"прямой import"| DOM
+    TEST -->|"прямой import"| UI
     TEST -->|"прямой import"| ONT
     TEST -->|"прямой import"| BE
 ```

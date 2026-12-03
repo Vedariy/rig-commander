@@ -14,20 +14,24 @@ RigCommander is a **zero-dependency, local-first DSS SA (L1–L3)** command deck
   - Separates browser, bridge, daemon, discovery, registry, history, and recovery observations on live entry (zero fake demo seeding), auto-collapses cleanly after 4 seconds once connected, and keeps disconnected/exited/intentionally-stopped seats distinct from live panes with retained context labeling.
 - **Adaptive Neural Graph (Dynamic / Fixed) ⇄ Sub-Lane Task Gantt (`G`):**
   - Anti-collinear Dynamic & Fixed SVG topology with tangent-aligned call highway badges, checkbox-based **Multi-Rig Selector**, unified inline header action icons, compact working heart badges (`❤️ N`), downward-anchored card expansion, cursor-anchored Route X-Ray, exponential context thermal curves, non-overlapping sub-lane Gantt, and chronological **Handoff Flow** with QA bounce-back tracking.
-- **3-Lens Seat Inspector (Variant A+) & Clickable HITL Prompts:**
+- **3-Lens Seat Inspector (Variant A+), Unified HITL Queue Stepper (`1 / N`) & Clickable Prompts:**
   - Pinned seat header with 4-step proof bar (`Seat · Process · Session · Freshness`), Executive Verdict (`Now · Team Impact · Decision`, including explicit *"Do not intervene"*), and 3 always-discoverable lenses (`Agent` / `Obligations` / `QA`).
-  - Auto-parses interactive confirmation menus with bounded second-click confirmation countdowns, snapshot freshness guards, inline `⚡ /compact` from 50%, `/new` & `/clear` continuity confirmation, and automatic postcondition verification in `ActionAuditLog`.
-- **`⌘K` Command Palette & Safe Queue Triage:**
-  - Instant keyboard navigation across seats, slices, queues, and safe remediation actions with deduplicated write-back targeting.
+  - Auto-parses interactive confirmation menus with bounded second-click confirmation countdowns, snapshot freshness guards, `🔴 HITL 1 / N` stepper (`Alt+[` / `Alt+]`) prioritized by blast radius, inline `⚡ /compact` from 50%, `/new` & `/clear` continuity confirmation, and automatic postcondition verification in `ActionAuditLog`.
+- **`⌘K` Command Palette 2.0, Named Shifts & `1200×630` Epics Share Card:**
+  - Instant keyboard navigation across seats, slices, epics, named shifts, queues, `!` findings, and safe remediation actions with deduplicated write-back targeting.
+  - Persistent named shift ledger (`shifts.jsonl`, mode `0600`) with Shift-over-Shift comparisons, `By Epic` Gantt & Swimlane grouping, and anonymized `📦 Epics & QA` / `🌅 Shift` `1200×630` PNG Share Cards.
 - **Git Worktree & Conflict Radar + Shift Catch-Up Digest:**
   - Detects dirty worktrees, ahead/behind drift, and cross-seat file overlaps before merge/rebase, and persists redacted append-only shift history (`0600`) for one-click overnight catch-up digests.
-- **Opt-In 3-Tier Advisory-Only AI Evaluator v2:**
+- **Opt-In 3-Tier Advisory-Only AI Evaluator v2, Auto-Consent & Safe Playbooks:**
   - Deterministic hard safety vetoes + optional `System 1 → Entropy Escalation Gate → System 2` pipeline with 5 hardware/subscription profiles, Fail-Closed privacy conflict guard, built-in **Dry-Run Pipeline Check** (`0 tmux writes`), and automatic secret redaction — strictly advisory, never auto-executes commands.
-- **FinOps (`SUB vs PAYG`), Circuit-Breaker & Telegram HITL:**
-  - Tracks live token usage, prompt cache hit %, and subscription ROI across exclusive model pools; enforces spend/rework caps and supports phone approvals via Telegram or paired Mobile PWA.
+  - Scoped opt-in **Auto-Consent** (`Global → Project → Seat → RAM-only Session`, 3s cancel grace window, SHA-256 TOCTOU drift abort, optional **System 1 advisory veto-only** gate) and 5 **Safe Playbook Automation** rules (including read-only QA Rework Tax & multi-shift stalled-epic alerts).
+- **Per-Epic FinOps (`SUB vs PAYG` + QA Rework Tax), Circuit-Breaker & Telegram HITL:**
+  - Tracks live token usage, prompt cache hit %, subscription ROI across exclusive model pools, and **Build vs 1st-Pass QA vs QA Rework Tax** per slice & epic; enforces spend/rework caps and supports phone approvals plus `/shift`, `/epics`, `/finops`, and one-click digest pushes via Telegram or paired Mobile PWA.
+- **Universal Tmux Crash-Cart & Opt-In E2EE Multi-Host Vault:**
+  - 2-step SHA-256 confirmed recovery plans for both OpenRig fleets and standalone `tmux` sessions, with default `0600` local manifest storage plus opt-in **AES-256-GCM** encrypted multi-host vault (`RIGCOMMANDER_VAULT_PASSPHRASE` / `RIGCOMMANDER_VAULT_DIR`) with per-host partitions, Lamport clocks, and live Multi-Host Vault Inventory inside Fleet Health & Crash-Cart Probe.
 - **OpenRig L3 Playbook Built In:**
   - Full bilingual operational guide to OpenRig (`@openrig/cli`) — honest recovery, queue patterns, 10 advanced flows (`discover/adopt`, `set-runtime`, `fork`, `ask --wake`, `crash-cart`), and Top 7 anti-patterns.
-- **Hardened Local-First Security:** `0 npm dependencies`, loopback-only `127.0.0.1`, `--read-only` zero-write inspection mode, per-process session auth, strict `Origin` checks, allowlisted `tmux` keystrokes (including paced arrow-menu & scope-stepper dispatch for Devin CLI), paired QR+PIN Mobile PWA, Control-Plane Watchdog & 2-step Queue Hygiene, additive read-only Swarm Discovery + Provider Drift Guard, **Operational Ontology v2.3** with Unified Decision Stream, and `491 / 491` automated unit tests.
+- **Hardened Local-First Security:** `0 npm dependencies`, loopback-only `127.0.0.1`, `--read-only` zero-write inspection mode, per-process session auth, strict `Origin` checks, allowlisted `tmux` keystrokes (including paced arrow-menu & scope-stepper dispatch for Devin CLI), paired QR+PIN Mobile PWA, Control-Plane Watchdog & 2-step Queue Hygiene, additive read-only Swarm Discovery + Provider Drift Guard, **Operational Ontology v2.3** with Unified Decision Stream, and **`549 / 549`** automated unit tests across **`70`** suites.
 
 ## 🚀 Quick Start
 
@@ -53,8 +57,9 @@ npx skills add Vedariy/rig-commander
 ### Keyboard Shortcuts
 | Key | Action |
 |---|---|
-| `⌘K` / `Ctrl+K` | Open Command Palette & Safe Queue Triage |
-| `G` | Toggle Topology Graph ⇄ Sub-Lane Task Gantt |
+| `⌘K` / `Ctrl+K` | Open Command Palette 2.0 (seats, slices, epics, shifts & `!` findings) |
+| `Alt+[` / `Alt+]` | Step through prioritized `1 / N` HITL Queue |
+| `G` | Toggle Topology Graph ⇄ Sub-Lane Task Gantt (`By Agent / By Slice / By Epic`) |
 | `[` / `]` | Toggle Left Wait Radar / Right Inspector |
 | `\` | Zen Canvas Mode (hide both sidebars) |
 | `D` | Toggle Fit / Detailed node cards |
@@ -64,7 +69,7 @@ npx skills add Vedariy/rig-commander
 ## 🧪 Development & Verification
 
 ```bash
-npm test                 # Zero-dependency Node test runner (491 tests, 0 deps)
+npm test                 # Zero-dependency Node test runner (549 tests across 70 suites, 0 deps)
 npm run sync:public      # Sync openrig/ + landing/ -> public/ for static showcase hosting
 npm run audit:exposure   # Verify .private-docs/ isolation, clean public showcase & zero leaks
 npm run verify:providers # Two-contour CLI version range & schema contract verification
