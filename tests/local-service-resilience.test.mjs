@@ -219,6 +219,17 @@ test('Slice 26: resilience-view hides unconfigured local-service in Probe and re
       }
     }, { td, lang });
     assert.ok(!emptyProbeHtml.includes(tDeck(lang, 'resilience.providerLocalService')), 'Empty local-service must stay hidden in Probe');
+    assert.ok(emptyProbeHtml.includes('services.json'), 'Live empty Probe shows opt-in services.json hint');
+
+    const demoProbeHtml = renderResilienceModalHtml({
+      phase: 'probe',
+      probeStatus: {
+        providers: [
+          { id: 'local-service', capabilities: { unitRecover: true, fleetRecover: true, planPreview: true }, report: { tier: 'healthy', rigReports: [], offlineRigs: [] } }
+        ]
+      }
+    }, { td, lang, demo: true });
+    assert.ok(!demoProbeHtml.includes('services.json'), 'Demo mode hides services.json opt-in hint');
 
     const activeStatus = {
       providers: [

@@ -6794,9 +6794,53 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
 .hitl-option-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   min-width: 0;
+}
+.hitl-demo-sim-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.35px;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.52);
+}
+.hitl-key-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  white-space: nowrap;
+}
+.hitl-always-divider {
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(245, 158, 11, 0.34);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fbbf24;
+  letter-spacing: 0.25px;
+}
+.ctrl-prompt-options .hitl-option-list > .hitl-btn-always {
+  margin: 6px 0 !important;
+  opacity: 0.92;
+  border-style: dashed !important;
 }
 .ctrl-prompt-options .hitl-option-list > .key-pill {
   box-sizing: border-box;
@@ -6806,7 +6850,7 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   max-width: 100%;
   height: auto !important;
   max-height: none;
-  min-height: 44px !important;
+  min-height: 48px !important;
   margin: 0 !important;
   padding: 10px 11px !important;
   white-space: normal !important;

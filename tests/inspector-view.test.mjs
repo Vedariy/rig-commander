@@ -719,3 +719,38 @@ test('compact_context buttons embed the seat exponential thermal curve clipped t
   });
   assert.doesNotMatch(noCtxBtn, /is-thermal-compact|compact-thermal-bg/, 'Unknown context must not fabricate thermal heat on /compact button');
 });
+
+test('v3.24.0 OSS polish: demo HITL shows DEMO badge, exact keystroke chips, strips boilerplate & suppresses duplicate context_saturation', () => {
+  const screen = [
+    '[dev-check@core-platform] core-platform (codex • gpt-5-codex)',
+    'ЗАПРОС РАЗРЕШЕНИЯ (HITL):',
+    '● Bash(npx playwright test e2e/boundaries.spec.ts)',
+    'Выполнить эту команду?',
+    '› 1. Да, разрешить один раз (y)',
+    '  2. Да, всегда разрешать в этом рабочем дереве',
+    '  3. Нет, отменить и сообщить агенту (esc)'
+  ].join('\n');
+
+  const demoCtx = {
+    ...context('ru'),
+    isLive: false,
+    selectedAgentId: 'dev-check@core-platform',
+    lastScreenBySeat: { 'dev-check@core-platform': screen },
+    fleetIntelSnapshot: {
+      findings: [
+        { id: 'f1', detectorId: 'topology.live_blocker', severity: 'p0_urgent', title: 'HITL', metrics: { affectedSeats: ['dev-check@core-platform'] } },
+        { id: 'f2', detectorId: 'context_saturation', severity: 'p1_high', title: 'Нагрев контекста dev-check: 79%', metrics: { affectedSeats: ['dev-check@core-platform'] } }
+      ]
+    }
+  };
+  const html = renderSeatDiagnosisHtml(demoCtx, { id: 'dev-check@core-platform', state: 'urgent', harness: 'codex', needsInputReason: 'permission_prompt' });
+  assert.match(html, /class="hitl-demo-sim-badge"/, 'Demo mode must label HITL card as simulation');
+  assert.ok(html.includes('DEMO · имитация'));
+  assert.match(html, /class="hitl-key-chip"[^>]*>→ 2 Enter<\/span>/, 'HITL button without inline (y)/(esc) must show exact terminal keystroke');
+  assert.doesNotMatch(html, /→ 3 Enter/, 'Option already ending in (esc) must not render conflicting → 3 Enter chip');
+  assert.ok(!html.includes('Выполнить эту команду?'), 'Generic boilerplate question must be stripped when command preview is visible');
+  assert.ok(!html.includes('Нагрев контекста dev-check'), 'Duplicate context_saturation text must be suppressed inside inline HITL card');
+
+  const liveHtml = renderInteractivePromptOptionsHtml({ ...context('en'), isLive: true }, 'dev-check@core-platform', screen);
+  assert.doesNotMatch(liveHtml, /hitl-demo-sim-badge/, 'Live mode must not render DEMO simulation badge');
+});

@@ -308,16 +308,21 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const impactText = blockingCount > 0
     ? `${td('insp.impactBlocking')} ${blockingCount}`
     : td('insp.impactNone');
+  const demoSimBadgeHtml = ctx.isLive === false
+    ? `<span class="hitl-demo-sim-badge">${escapeHtml(td('insp.hitlDemoSimBadge'))}</span>`
+    : '';
   const targetScopeHtml = options.length
-    ? `<div class="hitl-target-scope">tmux: <b>${escapeHtml(shortName)}</b>${cwdText ? ` · <span>${escapeHtml(cwdText)}</span>` : ''} · <span class="hitl-impact-inline">${escapeHtml(impactText)}</span> · <span>${escapeHtml(scopeLabel)}</span></div>`
+    ? `<div class="hitl-target-scope">${demoSimBadgeHtml}tmux: <b>${escapeHtml(shortName)}</b>${cwdText ? ` · <span>${escapeHtml(cwdText)}</span>` : ''} · <span class="hitl-impact-inline">${escapeHtml(impactText)}</span> · <span>${escapeHtml(scopeLabel)}</span></div>`
     : '';
   const banner = preview
     ? `<div class="hitl-command-preview" title="${escapeHtml(fullCommand)}"><strong>${escapeHtml(td('insp.hitlCmdLabel'))}</strong> <code>${escapeHtml(preview)}</code></div>`
     : '';
+  const BOILERPLATE_HITL_LINE_RE = /^(?:(?:ЗАПРОС РАЗРЕШЕНИЯ|PERMISSION PROMPT)\s*(?:\(HITL\))?\s*:?|Выполнить эту команду\??|Run this command\??|Do you want to proceed\??)$/i;
   const dedupedContextLines = preview
     ? contextLines.filter((line) => {
         const trimmed = String(line || '').trim();
         if (!trimmed) return false;
+        if (BOILERPLATE_HITL_LINE_RE.test(trimmed)) return false;
         const normPreview = String(preview).trim();
         if (trimmed === normPreview || trimmed === `$ ${normPreview}`) return false;
         if (trimmed.includes(normPreview) && /^(?:●|•|\$|Bash\(|Run\()/i.test(trimmed)) return false;
@@ -365,8 +370,12 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     const countdown = isAlways ? '<span class="hitl-confirm-countdown" hidden></span>' : '';
     const badgeText = /^\d+$/.test(String(opt.badge || '')) ? `${opt.badge}.` : String(opt.badge || '');
     const alwaysTag = isAlways ? `<span class="hitl-always-badge">${escapeHtml(td('insp.hitlAlwaysInlineTag'))}</span>` : '';
-    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>${alwaysTag}`;
-    const btnTitle = isAlways ? `${opt.fullText} — ${td('insp.hitlAlwaysScopeNote')}` : opt.fullText;
+    const hasInlineParenKey = /\((?:y|n|yes|no|esc|escape|enter)\)\s*$/i.test(String(opt.fullText || '').trim());
+    const keyHintTag = (opt.keyStroke && !hasInlineParenKey)
+      ? `<span class="hitl-key-chip" aria-hidden="true">→ ${escapeHtml(opt.keyStroke)}</span>`
+      : '';
+    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>${alwaysTag}${keyHintTag}`;
+    const btnTitle = isAlways ? `${opt.fullText} (${opt.keyStroke}) — ${td('insp.hitlAlwaysScopeNote')}` : `${opt.fullText} (${opt.keyStroke})`;
     return `<button type="button" class="${cls}" title="${escapeHtml(btnTitle)}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(opt.keyStroke)}" data-status="${escapeHtml(statusElId)}"${confirmAttrs}${lockAttrs} onclick="triggerPromptOption(this)">${labelHtml}</button>`;
   };
 
@@ -782,10 +791,15 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
     });
   }
 
-  const extrasHtml = extras.length > 0 ? `
+  // Dark Cockpit Subtraction: when inline HITL is active, the CTX thermal bar + /compact button
+  // already sit directly below this card — suppress duplicate context_saturation text inside HITL.
+  const visibleExtras = hasInlineHitlOptions
+    ? extras.filter(ex => !/context[_.]saturation|ctx[_.]hot/i.test(String(ex?.detectorId || '')))
+    : extras;
+  const extrasHtml = visibleExtras.length > 0 ? `
     <div class="diag-extra-row">
-      <div style="font-family:var(--font-mono); font-size:9.5px; color:#94a3b8; font-weight:700;">${escapeHtml(td('diag.moreFindings', { n: extras.length }))}:</div>
-      ${extras.map(ex => `
+      <div style="font-family:var(--font-mono); font-size:9.5px; color:#94a3b8; font-weight:700;">${escapeHtml(td('diag.moreFindings', { n: visibleExtras.length }))}:</div>
+      ${visibleExtras.map(ex => `
         <div style="font-size:10.5px; color:#cbd5e1;">• <b>${escapeHtml(ex.title || '')}</b>${ex.summary ? ` — ${escapeHtml(String(ex.summary).slice(0, 120))}` : ''}</div>
       `).join('')}
     </div>
@@ -1178,7 +1192,7 @@ export function renderInspectorAndScorecards(document, ctx, flashHighlight = fal
 
   const lastActStr = agent.lastActivityAt
     ? new Date(agent.lastActivityAt).toLocaleTimeString('ru-RU')
-    : agent.state === 'unknown' || agent.hasLivePane === false ? '' : 'live';
+    : agent.state === 'unknown' || agent.hasLivePane === false ? '' : (ctx.isLive === false ? 'demo' : 'live');
   const exactTokensLine = agent.ctxUsedTokens && agent.ctxWindowSize
     ? `${agent.ctxUsedTokens.toLocaleString('ru-RU')} / ${agent.ctxWindowSize.toLocaleString('ru-RU')} tok`
     : thermal.label;

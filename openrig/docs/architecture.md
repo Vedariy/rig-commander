@@ -205,7 +205,7 @@ flowchart TD
     subgraph DEV["Доставка и тесты"]
         SYNC["scripts/sync-public.mjs -> public/ (Vercel)"]
         CLI["scripts/verify-providers.mjs & scripts/audit-exposure.mjs"]
-        TEST["tests/*.test.mjs (72 набора, 557/557 PASS на node --test)"]
+        TEST["tests/*.test.mjs (72 набора, 558/558 PASS на node --test)"]
     end
 
     HTML --> UI

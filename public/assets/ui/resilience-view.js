@@ -345,6 +345,10 @@ export function renderResilienceModalHtml(state, { td, lang = 'en', demo = false
     const pluginSlotsHtml = state.probeStatus?.plugins?.uiSlots?.length
       ? renderPluginSlotsHtml(state.probeStatus.plugins.uiSlots, state.probeStatus.plugins.slotData, { slotName: 'resilience-panel', lang })
       : '';
+    const localSvcEntry = providers.find(p => p.id === 'local-service');
+    const localSvcHintHtml = (!demo && localSvcEntry && array(providerReport(state.probeStatus, localSvcEntry)?.rigReports).length === 0)
+      ? `<p class="vault-footnote" style="margin:8px 0;">${esc(td('resilience.localServiceOptInHint'))}</p>`
+      : '';
     return `<div class="resilience-backdrop"><section class="resilience-modal" role="dialog" aria-modal="true" aria-labelledby="resilienceModalTitle" tabindex="-1"><header><h2 id="resilienceModalTitle">${esc(td('startup.probeTitle'))}</h2>${button('cancel', td('resilience.cancelBtn'))}</header>
       ${state.probeBusy ? `<p role="status">${esc(td('startup.checking'))}</p>` : ''}
       ${state.probeError ? `<p role="alert">${esc(td('startup.probeUnknown'))}</p>` : ''}
@@ -362,6 +366,7 @@ export function renderResilienceModalHtml(state, { td, lang = 'en', demo = false
         ${r.recoverable === true && !r.intentionallyStopped && p.capabilities?.unitRecover && p.capabilities?.planPreview ? button('plan',td('resilience.wakeupBtn',{rig:r.rigId}),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}
         ${r.recoverable === true && !r.intentionallyStopped ? button('dismiss',td('resilience.dismissBtn'),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}</li>`).join('')}</ul></section>`;
       }).join('')}
+      ${localSvcHintHtml}
       ${vaultCardHtml}
       ${pluginSlotsHtml}
       ${button('probe-refresh', td('triage.refresh'))}<p>${esc(td('startup.continuityUnknown'))}</p></section></div>`;

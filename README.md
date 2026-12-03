@@ -31,7 +31,7 @@ RigCommander is a **zero-dependency, local-first DSS SA (L1–L3)** command deck
   - 2-step SHA-256 confirmed recovery plans for both OpenRig fleets and standalone `tmux` sessions, with default `0600` local manifest storage plus opt-in **AES-256-GCM** encrypted multi-host vault (`RIGCOMMANDER_VAULT_PASSPHRASE` / `RIGCOMMANDER_VAULT_DIR`) with per-host partitions, Lamport clocks, and live Multi-Host Vault Inventory inside Fleet Health & Crash-Cart Probe.
 - **OpenRig L3 Playbook Built In:**
   - Full bilingual operational guide to OpenRig (`@openrig/cli`) — honest recovery, queue patterns, 10 advanced flows (`discover/adopt`, `set-runtime`, `fork`, `ask --wake`, `crash-cart`), and Top 7 anti-patterns.
-- **Hardened Local-First Security:** `0 npm dependencies`, loopback-only `127.0.0.1`, `--read-only` zero-write inspection mode, per-process session auth, strict `Origin` checks, allowlisted `tmux` keystrokes (including paced arrow-menu & scope-stepper dispatch for Devin CLI), paired QR+PIN Mobile PWA, Control-Plane Watchdog, 2-step Queue Hygiene & opt-in Local Service Recovery (`launchd` / `systemd-user`), additive read-only Swarm Discovery + Provider Drift Guard, opt-in `Plugin Host API v1` with declarative UI slots, **Operational Ontology v2.3** with Unified Decision Stream, and **`557 / 557`** automated unit tests across **`72`** suites.
+- **Hardened Local-First Security:** `0 npm dependencies`, loopback-only `127.0.0.1`, `--read-only` zero-write inspection mode, per-process session auth, strict `Origin` checks, allowlisted `tmux` keystrokes (including paced arrow-menu & scope-stepper dispatch for Devin CLI), paired QR+PIN Mobile PWA, Control-Plane Watchdog, 2-step Queue Hygiene & opt-in Local Service Recovery (`launchd` / `systemd-user`), additive read-only Swarm Discovery + Provider Drift Guard, opt-in `Plugin Host API v1` with declarative UI slots, **Operational Ontology v2.3** with Unified Decision Stream, and **`558 / 558`** automated unit tests across **`72`** suites.
 
 ## 🚀 Quick Start
 
@@ -69,7 +69,7 @@ npx skills add Vedariy/rig-commander
 ## 🧪 Development & Verification
 
 ```bash
-npm test                 # Zero-dependency Node test runner (557 tests across 72 suites, 0 deps)
+npm test                 # Zero-dependency Node test runner (558 tests across 72 suites, 0 deps)
 npm run sync:public      # Sync openrig/ + landing/ -> public/ for static showcase hosting
 npm run audit:exposure   # Verify .private-docs/ isolation, clean public showcase & zero leaks
 npm run verify:providers # Two-contour CLI version range & schema contract verification

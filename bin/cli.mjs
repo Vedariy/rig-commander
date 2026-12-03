@@ -39,12 +39,20 @@ Options:
   -h, --help              Show this help manual
 
 Keyboard Shortcuts in Deck:
+  ⌘K / Ctrl+K           Command Palette 2.0 (seats, epics, shifts & ! findings)
+  Alt+[ / Alt+]         Cycle pending HITL approvals (1 / N stepper)
   G                     Toggle Graph ⇄ Task Gantt Timeline
   [                     Toggle Left Radar (Who Waits for Whom)
   ]                     Toggle Right Inspector & TMUX Capture
   \\                     Zen Canvas Mode (Maximize Topology Graph)
   D                     Toggle Card Density (Fit / Detailed)
   F                     Toggle Fullscreen Mode
+
+Opt-In Config (~/.config/rig-commander/, mode 0600):
+  RIGCOMMANDER_VAULT_DIR + RIGCOMMANDER_VAULT_PASSPHRASE
+                        Enable AES-256-GCM E2EE multi-host sync folder vault
+  services.json         Monitor & 2-step restart launchd / systemd --user daemons
+  plugins.json          Load local .mjs plugins via Plugin Host API v1 (0ms when empty)
 `);
   process.exit(0);
 }

@@ -6,6 +6,23 @@
     .mobile-bottom-nav {
       display: none;
     }
+    .mobile-demo-pill {
+      display: none;
+    }
+    html[data-deck-mode="demo"] .mobile-demo-pill {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.52);
+    }
     @media (max-width: 768px) {
       html, body {
         max-width: 100vw;
