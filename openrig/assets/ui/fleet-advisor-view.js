@@ -8,7 +8,7 @@ import { tDeck } from '../domain/i18n.js';
 import { computeEpicSliceFinOps as defaultComputeEpicSliceFinOps } from '../domain/finops.js';
 import { localizeFindingForLang } from '../domain/epics.js';
 import { buildDemoVaultSummary } from '../domain/resilience-model.js';
-import { renderVaultInventoryCardHtml } from './resilience-view.js';
+import { renderVaultInventoryCardHtml, renderPluginSlotsHtml } from './resilience-view.js';
 
 export function renderFleetWorktreesTabHtml(radar, ctx = {}) {
   const {
@@ -186,6 +186,7 @@ export function renderFleetAdvisorModalView(ctx = {}) {
     isOfflineDemo = false,
     liveProviderDrift = null,
     liveResilienceStatus = null,
+    livePluginsStatus = null,
     liveGitRadar = null,
     ganttSpans = [],
     openQueueItems = [],
@@ -426,6 +427,9 @@ export function renderFleetAdvisorModalView(ctx = {}) {
     : ((liveResilienceStatus && liveResilienceStatus.vault) || null);
   if (isHealthView && vaultObj) {
     summaryHtml += renderVaultInventoryCardHtml(vaultObj, { td, lang, nowMs });
+  }
+  if (isHealthView && livePluginsStatus && Array.isArray(livePluginsStatus.uiSlots) && livePluginsStatus.uiSlots.length > 0) {
+    summaryHtml += renderPluginSlotsHtml(livePluginsStatus.uiSlots, livePluginsStatus.slotData, { slotName: 'fleet-health-card', lang });
   }
 
   const gitConflictBadge = ((liveGitRadar && liveGitRadar.conflicts && liveGitRadar.conflicts.length) || 0)

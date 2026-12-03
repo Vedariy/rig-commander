@@ -2288,7 +2288,9 @@ const resilience = new FleetResilienceService({
     }
   }
 });
-registerResilienceRoutes(registry, resilience);
+registerResilienceRoutes(registry, resilience, {
+  getPluginsStatus: () => (pluginHost.getStatus().uiSlots.length > 0 ? pluginHost.getStatusAsync() : null)
+});
 registerTelemetryRoutes(registry, {
   getTelemetryBundle, getSerializedTelemetryVariant, fleetIntelligence, fetchQueueItemContextDetail,
   sseHub, captureSeatScreen, markTelemetryClient: () => { lastTelemetryClientAt = Date.now(); }
@@ -2313,7 +2315,7 @@ const pluginHost = createPluginHost({
   shiftHistory
 });
 registry.get('/api/plugins', async ({ json }) => {
-  await json(200, { ok: true, ...pluginHost.getStatus() });
+  await json(200, { ok: true, ...(await pluginHost.getStatusAsync()) });
 });
 async function attachSeatTerminal({ isRemote, json, body: payload }) {
   if (READ_ONLY_MODE) {

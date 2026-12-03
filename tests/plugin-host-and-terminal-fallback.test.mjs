@@ -14,9 +14,13 @@ import {
   PLUGIN_API_VERSION,
   isSafeLocalPluginPath,
   resolveConfiguredPluginSpecs,
+  sanitizePluginSlotPayload,
   createPluginHost
 } from '../openrig/lib/plugin-host.mjs';
 import { FleetResilienceService } from '../openrig/lib/resilience/index.mjs';
+import { renderPluginSlotsHtml, renderResilienceModalHtml } from '../openrig/assets/ui/resilience-view.js';
+import { renderFleetAdvisorModalView } from '../openrig/assets/ui/fleet-advisor-view.js';
+import { tDeck } from '../openrig/assets/domain/i18n.js';
 
 test('Slice 31: enrichTerminalSeatContextFromTranscripts enriches unambiguous terminal seats and blocks collisions/incompatible harnesses', () => {
   const nowMs = 1_760_000_000_000;
@@ -260,4 +264,103 @@ export default {
   assert.equal(host.getStatus().errors.length, 2);
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Plugin API v1: declarative uiSlots getStatusAsync + XSS-safe renderPluginSlotsHtml in Probe & Fleet Health', async () => {
+  const clean = sanitizePluginSlotPayload({
+    badge: 'PRO ACTIVE',
+    tone: 'ok',
+    summary: 'Connected to 2 remote hosts',
+    items: [
+      { label: 'vps-eu-1', value: 'online · 3 rigs', status: 'ok' },
+      { label: 'bad-status', value: 'x', status: 'injected' }
+    ],
+    footnote: 'E2EE AES-256-GCM via WebDAV'
+  });
+  assert.equal(clean.tone, 'ok');
+  assert.equal(clean.items[1].status, 'idle');
+
+  const host = createPluginHost({ pluginsConfigPath: null, licensePath: null });
+  await host.registerPluginObject({
+    id: 'rig-commander-pro',
+    version: '1.0.0',
+    apiVersion: 1,
+    register(ctx) {
+      ctx.ui.registerSlot({
+        slot: 'resilience-panel',
+        id: 'pro-remote',
+        title: 'Pro Remote Vault',
+        titleRu: 'Pro: Удалённое хранилище',
+        getData: async () => ({
+          badge: 'E2EE',
+          tone: 'ok',
+          summary: 'Synced 2 hosts',
+          items: [{ label: 'gpu-box', value: 'online', status: 'ok' }],
+          footnote: 'WebDAV + SSH'
+        })
+      });
+      ctx.ui.registerSlot({
+        slot: 'fleet-health-card',
+        id: 'pro-health',
+        title: 'Pro Sync Health',
+        titleRu: 'Pro: Статус синхронизации',
+        getData: async () => ({
+          badge: 'SYNCED',
+          tone: 'ok',
+          summary: 'All remote partitions verified',
+          items: [{ label: 'mac-mini', value: 'L#42', status: 'ok' }]
+        })
+      });
+      ctx.ui.registerSlot({
+        slot: 'fleet-health-card',
+        id: 'pro-throws',
+        title: 'Failing Slot',
+        getData: async () => { throw new Error('transient'); }
+      });
+    }
+  });
+
+  const st = await host.getStatusAsync();
+  assert.equal(st.uiSlots.length, 3);
+  assert.equal(st.slotData['rig-commander-pro:pro-remote'].badge, 'E2EE');
+  assert.equal(st.slotData['rig-commander-pro:pro-health'].badge, 'SYNCED');
+  assert.equal(st.slotData['rig-commander-pro:pro-throws'], undefined, 'Throwing slot resolver is isolated cleanly');
+
+  // Empty -> returns '' (0 bytes clutter)
+  assert.equal(renderPluginSlotsHtml([], {}, { slotName: 'resilience-panel', lang: 'en' }), '');
+  assert.equal(renderPluginSlotsHtml(st.uiSlots, st.slotData, { slotName: 'settings-panel', lang: 'en' }), '');
+
+  // Probe modal renders resilience-panel slot in EN & RU
+  for (const lang of ['en', 'ru']) {
+    const probeHtml = renderResilienceModalHtml({
+      phase: 'probe',
+      probeStatus: {
+        providers: [],
+        plugins: st
+      }
+    }, { td: (k, v) => tDeck(lang, k, v), lang });
+    assert.ok(probeHtml.includes(lang === 'ru' ? 'Pro: Удалённое хранилище' : 'Pro Remote Vault'));
+    assert.ok(probeHtml.includes('gpu-box'));
+    assert.ok(!probeHtml.includes('Pro Sync Health'), 'Must only render slots matching resilience-panel');
+  }
+
+  // Fleet Health renders fleet-health-card slot
+  const advisorView = renderFleetAdvisorModalView({
+    lang: 'ru',
+    td: (k, v) => tDeck('ru', k, v),
+    activeFleetView: 'health',
+    livePluginsStatus: st
+  });
+  assert.ok(advisorView.html.includes('Pro: Статус синхронизации'));
+  assert.ok(advisorView.html.includes('mac-mini'));
+
+  // XSS escaping invariant: untrusted strings stay plain text
+  const xss = '<img src=x onerror=alert(1)>';
+  const xssHtml = renderPluginSlotsHtml(
+    [{ pluginId: 'demo', slot: 'resilience-panel', id: 's1', title: xss }],
+    { 'demo:s1': { badge: xss, tone: 'warn', summary: xss, items: [{ label: xss, value: xss, status: 'warn' }], footnote: xss } },
+    { slotName: 'resilience-panel', lang: 'en' }
+  );
+  assert.ok(!xssHtml.includes('<img'), 'Raw HTML from plugins must NEVER render unescaped');
+  assert.ok(xssHtml.includes('&lt;img src=x onerror=alert(1)&gt;'));
 });

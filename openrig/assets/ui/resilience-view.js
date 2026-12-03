@@ -125,6 +125,60 @@ export function renderVaultInventoryCardHtml(rawVault, { td, lang = 'en', nowMs 
     </details>`;
 }
 
+/**
+ * Pure declarative Plugin UI Slot renderer (Plugin Host API v1).
+ * Zero raw HTML / zero script execution: strictly renders sanitized, HTML-escaped
+ * structured JSON payloads registered via `ctx.ui.registerSlot(...)`.
+ * Returns '' immediately when no plugins are installed or no slots match `slotName`.
+ */
+export function renderPluginSlotsHtml(uiSlots = [], slotData = null, { slotName = '', lang = 'en' } = {}) {
+  const matching = array(uiSlots).filter(s => s && typeof s === 'object' && (!slotName || s.slot === slotName));
+  if (matching.length === 0) return '';
+  const dataMap = slotData && typeof slotData === 'object' ? slotData : {};
+  const toneClass = (tone) => ({ ok: 'is-ok', warn: 'is-warn', error: 'is-warn' }[tone] || 'is-absent');
+  const itemClass = (st) => ({ ok: 'is-online', warn: 'is-recent', error: 'is-stale' }[st] || 'is-unknown');
+
+  return matching.map(slot => {
+    const key = `${slot.pluginId || ''}:${slot.id || ''}`;
+    const payload = dataMap[key] && typeof dataMap[key] === 'object' ? dataMap[key] : null;
+    const title = lang === 'ru' ? (slot.titleRu || slot.title || slot.id) : (slot.title || slot.id);
+    const badgeHtml = payload?.badge
+      ? `<span class="provider-contract-badge ${toneClass(payload.tone)}">${esc(payload.badge)}</span>`
+      : '';
+    const summaryHtml = payload?.summary
+      ? `<div class="vault-footnote" style="margin-bottom:6px; color:#cbd5e1;">${esc(payload.summary)}</div>`
+      : '';
+    const items = array(payload?.items).slice(0, 16);
+    const itemsHtml = items.length > 0
+      ? `<div class="vault-hosts-list">${items.map(it => `
+          <div class="vault-host-row">
+            <div class="vault-host-top">
+              <div class="vault-host-ident"><span class="vault-host-label">${esc(it.label || '')}</span></div>
+              <div class="vault-host-meta"><span class="vault-host-status ${itemClass(it.status)}">${esc(it.value || '')}</span></div>
+            </div>
+          </div>`).join('')}</div>`
+      : '';
+    const footnoteHtml = payload?.footnote
+      ? `<div class="vault-footnote">${esc(payload.footnote)}</div>`
+      : '';
+    return `
+      <details class="provider-contracts-card vault-sync-card plugin-slot-card" data-plugin-id="${esc(slot.pluginId || '')}" data-slot-id="${esc(slot.id || '')}" open>
+        <summary class="provider-contracts-summary">
+          <span style="display:inline-flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <span>🧩 ${esc(title)}</span>
+            ${badgeHtml}
+          </span>
+          <span class="provider-contracts-meta">${esc(slot.pluginId || 'plugin')}</span>
+        </summary>
+        <div class="vault-sync-body">
+          ${summaryHtml}
+          ${itemsHtml}
+          ${footnoteHtml}
+        </div>
+      </details>`;
+  }).join('');
+}
+
 function analyzeResilienceSignals(status, controlPlane = null) {
   const providers = array(status?.providers);
   const isDaemonDown = Boolean(
@@ -288,6 +342,9 @@ export function renderResilienceModalHtml(state, { td, lang = 'en', demo = false
     const vaultCardHtml = state.probeStatus?.vault
       ? renderVaultInventoryCardHtml(state.probeStatus.vault, { td, lang, nowMs: now, compact: true })
       : '';
+    const pluginSlotsHtml = state.probeStatus?.plugins?.uiSlots?.length
+      ? renderPluginSlotsHtml(state.probeStatus.plugins.uiSlots, state.probeStatus.plugins.slotData, { slotName: 'resilience-panel', lang })
+      : '';
     return `<div class="resilience-backdrop"><section class="resilience-modal" role="dialog" aria-modal="true" aria-labelledby="resilienceModalTitle" tabindex="-1"><header><h2 id="resilienceModalTitle">${esc(td('startup.probeTitle'))}</h2>${button('cancel', td('resilience.cancelBtn'))}</header>
       ${state.probeBusy ? `<p role="status">${esc(td('startup.checking'))}</p>` : ''}
       ${state.probeError ? `<p role="alert">${esc(td('startup.probeUnknown'))}</p>` : ''}
@@ -306,6 +363,7 @@ export function renderResilienceModalHtml(state, { td, lang = 'en', demo = false
         ${r.recoverable === true && !r.intentionallyStopped ? button('dismiss',td('resilience.dismissBtn'),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}</li>`).join('')}</ul></section>`;
       }).join('')}
       ${vaultCardHtml}
+      ${pluginSlotsHtml}
       ${button('probe-refresh', td('triage.refresh'))}<p>${esc(td('startup.continuityUnknown'))}</p></section></div>`;
   }
   const confirming = state.phase === 'preview';

@@ -1,7 +1,7 @@
 import { ServerIdempotencyCache } from '../../assets/domain/action-guard.js';
 import { PolicyError } from '../resilience/policy-gate.mjs';
 
-export function registerResilienceRoutes({ get, post }, service) {
+export function registerResilienceRoutes({ get, post }, service, { getPluginsStatus = null } = {}) {
   const cache = new ServerIdempotencyCache();
   const wrap = fn => async ctx => {
     try { await fn(ctx); }
@@ -10,8 +10,16 @@ export function registerResilienceRoutes({ get, post }, service) {
       await ctx.json(expected ? error.status : 502, { ok: false, error: expected ? error.message : 'provider_unavailable' });
     }
   };
-  get('/api/resilience/status', wrap(async ({ url, json }) =>
-    json(200, await service.getStatus({ refresh: url.searchParams.get('refresh') === '1' }))));
+  get('/api/resilience/status', wrap(async ({ url, json }) => {
+    const st = await service.getStatus({ refresh: url.searchParams.get('refresh') === '1' });
+    if (typeof getPluginsStatus === 'function') {
+      const pSt = await getPluginsStatus();
+      if (pSt && Array.isArray(pSt.uiSlots) && pSt.uiSlots.some(s => s && s.slot === 'resilience-panel')) {
+        return json(200, { ...st, plugins: pSt });
+      }
+    }
+    return json(200, st);
+  }));
   get('/api/resilience/vault', wrap(async ({ json }) =>
     json(200, { ok: true, vault: await service.getVaultStatus() })));
   get('/api/resilience/receipt', wrap(async ({ url, json }) => json(200, { receipt: await service.reconcileReceipt({ providerId: url.searchParams.get('providerId'), target: url.searchParams.get('target'), attemptId: url.searchParams.get('attemptId') }) })));

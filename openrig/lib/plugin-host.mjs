@@ -34,6 +34,27 @@ export const ALLOWED_UI_SLOTS = Object.freeze([
   'resilience-panel',
   'settings-panel'
 ]);
+const ALLOWED_SLOT_TONES = new Set(['ok', 'warn', 'error', 'info']);
+const ALLOWED_ITEM_STATUSES = new Set(['ok', 'warn', 'error', 'idle']);
+
+export function sanitizePluginSlotPayload(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const badge = typeof raw.badge === 'string' ? raw.badge.trim().slice(0, 32) : '';
+  const tone = ALLOWED_SLOT_TONES.has(raw.tone) ? raw.tone : 'info';
+  const summary = typeof raw.summary === 'string' ? raw.summary.trim().slice(0, 220) : '';
+  const footnote = typeof raw.footnote === 'string' ? raw.footnote.trim().slice(0, 180) : '';
+  const items = Array.isArray(raw.items)
+    ? raw.items.slice(0, 16)
+        .filter(it => it && typeof it === 'object' && !Array.isArray(it))
+        .map(it => ({
+          label: String(it.label ?? '').trim().slice(0, 64),
+          value: String(it.value ?? '').trim().slice(0, 96),
+          status: ALLOWED_ITEM_STATUSES.has(it.status) ? it.status : 'idle'
+        }))
+        .filter(it => it.label || it.value)
+    : [];
+  return { badge, tone, summary, items, footnote };
+}
 
 function resolveDefaultPluginsConfigPath(stateDir) {
   const dir = stateDir || path.join(process.env.HOME || os.homedir(), '.config', 'rig-commander');
@@ -124,6 +145,7 @@ export function createPluginHost({
 
   const loadedPlugins = new Map(); // pluginId -> metadata
   const uiSlots = [];
+  const slotDataResolvers = new Map(); // `${pluginId}:${slotId}` -> () => Promise<payload>
   const errors = [];
   let configWarning = null;
 
@@ -234,6 +256,9 @@ export function createPluginHost({
             apiPath
           };
           uiSlots.push(desc);
+          if (typeof spec.getData === 'function') {
+            slotDataResolvers.set(`${id}:${slotId}`, spec.getData);
+          }
           registeredCapabilities.uiSlots.push(desc.id);
           return desc;
         }
@@ -308,9 +333,36 @@ export function createPluginHost({
     };
   }
 
+  async function getStatusAsync({ slotTimeoutMs = 500 } = {}) {
+    const base = getStatus();
+    const slotData = Object.create(null);
+    if (slotDataResolvers.size > 0) {
+      await Promise.all(
+        Array.from(slotDataResolvers.entries()).map(async ([key, fn]) => {
+          let timer = null;
+          try {
+            const timeout = new Promise((resolve) => {
+              timer = setTimeout(() => resolve(null), slotTimeoutMs);
+              if (timer && typeof timer.unref === 'function') timer.unref();
+            });
+            const raw = await Promise.race([Promise.resolve(fn()), timeout]);
+            const clean = sanitizePluginSlotPayload(raw);
+            if (clean) slotData[key] = clean;
+          } catch {
+            // fault-isolated: broken slot data never breaks /api/plugins
+          } finally {
+            if (timer) clearTimeout(timer);
+          }
+        })
+      );
+    }
+    return { ...base, slotData };
+  }
+
   return {
     registerPluginObject,
     loadConfiguredPlugins,
-    getStatus
+    getStatus,
+    getStatusAsync
   };
 }

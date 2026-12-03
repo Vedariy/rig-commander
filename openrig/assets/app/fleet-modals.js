@@ -4,6 +4,20 @@ let activeFleetView = 'advisor'; // 'health' (Score + Action Plan triage) | 'adv
 let activeFleetTab = 'findings';
 let fleetCategoryFilter = 'all';
 
+function refreshPluginsStatusIfLive() {
+  if (!IS_LIVE) return;
+  fetch('/api/plugins', { credentials: 'same-origin' })
+    .then(r => (r && r.ok ? r.json() : null))
+    .then(data => {
+      if (data && data.ok) {
+        window.LIVE_PLUGINS_STATUS = data;
+        const modal = document.getElementById('fleetAdvisorModal');
+        if (modal && modal.classList.contains('open')) renderFleetAdvisorModal();
+      }
+    })
+    .catch(() => {});
+}
+
 function openFleetAdvisorModal(tabOrView = 'findings') {
   if (tabOrView === 'health') {
     activeFleetView = 'health';
@@ -14,6 +28,7 @@ function openFleetAdvisorModal(tabOrView = 'findings') {
   const modal = document.getElementById('fleetAdvisorModal');
   if (modal) modal.classList.add('open');
   renderFleetAdvisorModal();
+  if (activeFleetView === 'health') refreshPluginsStatusIfLive();
   if (activeFleetView === 'advisor' && activeFleetTab === 'budget' && typeof markDemoQuestStep === 'function') markDemoQuestStep('budget');
 }
 
@@ -93,6 +108,7 @@ function renderFleetAdvisorModal() {
     isOfflineDemo: IS_OFFLINE_DEMO,
     liveProviderDrift: window.LIVE_PROVIDER_DRIFT || null,
     liveResilienceStatus: window.LIVE_RESILIENCE_STATUS || null,
+    livePluginsStatus: window.LIVE_PLUGINS_STATUS || null,
     liveGitRadar: window.LIVE_GIT_RADAR || (window.ONTOLOGY_SNAPSHOT && window.ONTOLOGY_SNAPSHOT.gitRadar) || null,
     ganttSpans: typeof getGanttItems === 'function' ? getGanttItems() : [],
     openQueueItems,
