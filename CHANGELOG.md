@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.24.0] - 2026-12-04
+
+### Added
+- **Local Service Recovery Provider (`launchd` / `systemd-user`, Slice 26):**
+  - Added opt-in `LocalServiceResilienceProvider` (`openrig/lib/resilience/local-service-provider.mjs`) registered alongside OpenRig and Universal `tmux` in `openrig/server.mjs`: monitors and recovers user-level background services (`launchd` on macOS, `systemd --user` on Linux) plus optional loopback-only `healthUrl` probes from `~/.config/rig-commander/services.json` (mode `0600`), strictly gated by 2-step SHA-256 `planHash` confirmation via `RecoveryPolicyGate` (`tests/local-service-resilience.test.mjs`).
+- **Terminal-Runtime `cwd` JSONL Context Fallback (Slice 31):**
+  - Added `enrichTerminalSeatContextFromTranscripts()` (`openrig/lib/universal-discovery.mjs`) with a 15s TTL cache in `openrig/server.mjs` so OpenRig seats running under `terminal` runtime receive live context-window usage (`source: 'cwd_jsonl_fallback'`), guarded by anti-collision (skips ambiguous shared worktrees), incompatible-harness filtering, and `--no-session-logs` compliance.
+- **Opt-In Plugin Host API v1, Offline Ed25519 Verifier & Declarative UI Slots:**
+  - Added zero-dependency opt-in `Plugin Host API v1` (`openrig/lib/plugin-host.mjs`, `GET /api/plugins`, `RIGCOMMANDER_PLUGINS` / `plugins.json`) exposing hexagonal extension ports (`registerProvider`, `setVaultAdapter`, namespaced `/api/plugins/<id>/*` routes, `events.publishShiftEvent`, and declarative `ui.registerSlot` with fault/timeout isolation) with `0ms` overhead when no plugins are configured.
+  - Added air-gap compatible offline `Ed25519` license verifier (`openrig/lib/license-verifier.mjs`) using Node.js built-in `node:crypto` (`0` outbound calls).
+  - Added XSS-safe declarative `uiSlots` renderer (`renderPluginSlotsHtml` in `openrig/assets/ui/resilience-view.js`, wired into Crash-Cart Probe and live Fleet Health via `openrig/assets/ui/fleet-advisor-view.js` & `openrig/assets/app/fleet-modals.js`, silent in `/demo` and when `0` plugins are installed) (`tests/plugin-host-and-terminal-fallback.test.mjs`, **`557 / 557 PASS`** across **`72` test suites**, `EXPOSURE_AUDIT_PASS`).
+
+---
+
 ## [3.23.0] - 2026-12-03
 
 ### Added

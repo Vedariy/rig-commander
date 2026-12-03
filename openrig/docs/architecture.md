@@ -1,6 +1,6 @@
 # Архитектура RigCommander и эталонного конвейера OpenRig
 
-Документ описывает эталонную архитектуру **RigCommander (`v3.23`)** поверх **OpenRig Daemon (`127.0.0.1:7437`)** и режима **Universal Discovery** (`tmux` + JSONL транскрипты без OpenRig).
+Документ описывает эталонную архитектуру **RigCommander (`v3.24`)** поверх **OpenRig Daemon (`127.0.0.1:7437`)** и режима **Universal Discovery** (`tmux` + JSONL транскрипты без OpenRig).
 
 > **Связанные инженерные документы:**
 > - Архитектурные решения (ADR): [adr/README.md](./adr/README.md)
@@ -205,7 +205,7 @@ flowchart TD
     subgraph DEV["Доставка и тесты"]
         SYNC["scripts/sync-public.mjs -> public/ (Vercel)"]
         CLI["scripts/verify-providers.mjs & scripts/audit-exposure.mjs"]
-        TEST["tests/*.test.mjs (70 наборов, 549/549 PASS на node --test)"]
+        TEST["tests/*.test.mjs (72 набора, 557/557 PASS на node --test)"]
     end
 
     HTML --> UI
