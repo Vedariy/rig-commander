@@ -187,10 +187,12 @@ export {
 export {
   OUTAGE_TIERS, STATE_BUNDLE_SCHEMA_VERSION,
   SAFE_RIG_NAME_RE, SAFE_SEAT_ID_RE, SAFE_ATTEMPT_ID_RE, SAFE_PROVIDER_ID_RE,
+  SAFE_SERVICE_UNIT_RE, LOCAL_SERVICE_MANAGERS, MAX_LOCAL_SERVICES,
   VAULT_HOST_ONLINE_MS, VAULT_HOST_RECENT_MS,
   validateResilienceTarget, parseSnapshotTable, detectSleepWakeJump,
   classifyFleetResilience, isStateBundleEnvelope, mergeHostManifestEnvelopes,
   summarizeVaultHosts, buildDemoVaultSummary,
+  isLoopbackHealthUrl, sanitizeLocalServicesConfig,
   buildResurrectPlanPreview, normalizeRestoreReceipt, buildDemoResilienceScenario
 } from './resilience-model.js';
 

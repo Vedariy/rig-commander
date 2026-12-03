@@ -19,6 +19,9 @@ const normalizeHygieneReceipt = raw => {
   };
 };
 const providerReport = (status, provider) => provider.report || (array(status.providers).length === 1 ? status.report : {});
+const providerLabel = (providerId, td) => providerId === 'local-service' && typeof td === 'function'
+  ? td('resilience.providerLocalService')
+  : providerId;
 const button = (action, label, attributes = '', disabled = false) => `<button type="button" class="cyber-btn" data-resilience-action="${action}" ${attributes}${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
 const targetAttrs = request => `data-provider-id="${esc(request.providerId)}" data-scope="${esc(request.scope)}" data-target="${esc(request.target || '')}"`;
 const sameTarget = (a, b) => a && b && a.providerId === b.providerId && a.scope === b.scope && (a.target || null) === (b.target || null);
@@ -254,7 +257,7 @@ export function renderCrashCartBannerHtml(status, { td, lang = 'en', demo = fals
     const report = providerReport(status, provider), caps = provider.capabilities || {};
     if (!(report?.tier === 'daemon_down' || array(report?.offlineRigs).length)) return '';
     const fleet = { providerId: provider.id, scope: 'fleet', target: null };
-    return `<section class="resilience-provider"><div class="resilience-provider-head"><strong>${esc(provider.id)}</strong>
+    return `<section class="resilience-provider"><div class="resilience-provider-head"><strong>${esc(providerLabel(provider.id, td))}</strong>
       ${caps.fleetRecover === true && caps.planPreview === true ? button('plan', td('resilience.resurrectFleetBtn'), targetAttrs(fleet), busy) : ''}
       ${button('copy', td('resilience.copyCommandBtn'), `data-command="${esc(provider.commandPreview || '')}"`, !provider.commandPreview)}</div>
       ${array(report.rigReports).filter(r => r.recoverable && !r.intentionallyStopped).map(rig => {
@@ -288,13 +291,17 @@ export function renderResilienceModalHtml(state, { td, lang = 'en', demo = false
     return `<div class="resilience-backdrop"><section class="resilience-modal" role="dialog" aria-modal="true" aria-labelledby="resilienceModalTitle" tabindex="-1"><header><h2 id="resilienceModalTitle">${esc(td('startup.probeTitle'))}</h2>${button('cancel', td('resilience.cancelBtn'))}</header>
       ${state.probeBusy ? `<p role="status">${esc(td('startup.checking'))}</p>` : ''}
       ${state.probeError ? `<p role="alert">${esc(td('startup.probeUnknown'))}</p>` : ''}
-      <p>${esc(td('startup.metadataOnly'))}</p>${!providers.length ? `<p>${esc(td('startup.probeEmpty'))}</p>` : providers.map(p => {
+      <p>${esc(td('startup.metadataOnly'))}</p>${!providers.length ? `<p>${esc(td('startup.probeEmpty'))}</p>` : providers.filter(p => {
+        if (p.id !== 'local-service') return true;
+        const rep = providerReport(state.probeStatus, p);
+        return array(rep?.rigReports).length > 0;
+      }).map(p => {
         const rep = providerReport(state.probeStatus, p);
         const hasOffline = array(rep?.offlineRigs).length > 0 || array(rep?.rigReports).some(r => r.recoverable === true && !r.intentionallyStopped);
         const fleetBtn = hasOffline && p.capabilities?.fleetRecover && p.capabilities?.planPreview
           ? ` ${button('plan', td('resilience.resurrectFleetBtn'), targetAttrs({ providerId: p.id, scope: 'fleet', target: null }))}`
           : '';
-        return `<section><b>${esc(p.id)}</b>${fleetBtn}<ul>${array(rep?.rigReports).map(r => `<li><b>${esc(r.rigId)}</b> · ${esc(r.intentionallyStopped ? td('startup.intentionallyStopped') : r.online === true ? td('startup.state.ok') : td('startup.state.unknown'))} · ${esc(td('resilience.' + ({fresh:'snapFresh',aging:'snapAging',stale:'snapStale'}[r.snapshot?.freshness] || 'snapMissing')))}
+        return `<section><b>${esc(providerLabel(p.id, td))}</b>${fleetBtn}<ul>${array(rep?.rigReports).map(r => `<li><b>${esc(r.rigId)}</b> · ${esc(r.intentionallyStopped ? td('startup.intentionallyStopped') : r.online === true ? td('startup.state.ok') : td('startup.state.unknown'))} · ${esc(td('resilience.' + ({fresh:'snapFresh',aging:'snapAging',stale:'snapStale'}[r.snapshot?.freshness] || 'snapMissing')))}
         ${r.recoverable === true && !r.intentionallyStopped && p.capabilities?.unitRecover && p.capabilities?.planPreview ? button('plan',td('resilience.wakeupBtn',{rig:r.rigId}),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}
         ${r.recoverable === true && !r.intentionallyStopped ? button('dismiss',td('resilience.dismissBtn'),targetAttrs({providerId:p.id,scope:'rig',target:r.rigId})) : ''}</li>`).join('')}</ul></section>`;
       }).join('')}
@@ -336,7 +343,7 @@ export function renderResilienceModalHtml(state, { td, lang = 'en', demo = false
     ${button('cancel', td('resilience.cancelBtn'))}</header>
     ${demo ? `<p class="resilience-demo">${esc(td('resilience.demoNotice'))}</p>` : ''}
     ${state.phase === 'loading' ? `<p role="status">${esc(td('modal.loading'))}</p>` : ''}
-    ${plan ? `<p>${esc(td('resilience.providerLabel'))}: <b>${esc(plan.providerId)}</b></p>
+    ${plan ? `<p>${esc(td('resilience.providerLabel'))}: <b>${esc(providerLabel(plan.providerId, td))}</b></p>
       ${plan.scope === 'seat' ? `<p class="resilience-error">${esc(td('resilience.freshSeatWarning'))}</p>` : ''}
       <h3>${esc(td('resilience.commandLabel'))}</h3><pre class="resilience-command">${esc(plan.commandPreview)}</pre>
       ${list('resilience.targetRigs', plan.targetRigs)}${list('resilience.targetSeats', plan.targetSeats)}

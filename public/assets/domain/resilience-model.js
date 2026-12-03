@@ -5,6 +5,9 @@ export const SAFE_RIG_NAME_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 export const SAFE_SEAT_ID_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/;
 export const SAFE_ATTEMPT_ID_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 export const SAFE_PROVIDER_ID_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const SAFE_SERVICE_UNIT_RE = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.@-]{1,127}$/;
+export const LOCAL_SERVICE_MANAGERS = Object.freeze(['launchd', 'systemd-user']);
+export const MAX_LOCAL_SERVICES = 32;
 export const VAULT_HOST_ONLINE_MS = 15 * 60_000;
 export const VAULT_HOST_RECENT_MS = 24 * 3600_000;
 const list = value => Array.isArray(value) ? value : [];
@@ -250,6 +253,73 @@ export function buildDemoVaultSummary(nowMs = Date.now()) {
       ]
     }
   });
+}
+
+export function isLoopbackHealthUrl(rawUrl) {
+  const s = text(rawUrl).trim();
+  if (!s || s.length > 256) return false;
+  let u;
+  try { u = new URL(s); } catch { return false; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+  if (u.username || u.password) return false;
+  const host = u.hostname.toLowerCase();
+  return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+}
+
+/**
+ * Pure opt-in local service registry sanitizer (ADR-0018 Port 1).
+ * Strictly enforces allowlisted managers (`launchd` | `systemd-user`), safe unit names,
+ * and loopback-only healthcheck URLs (blocks SSRF and shell/flag injection).
+ */
+export function sanitizeLocalServicesConfig(raw, { platform = 'darwin' } = {}) {
+  const defaultMgr = platform === 'darwin' ? 'launchd' : 'systemd-user';
+  const rawList = Array.isArray(raw) ? raw : (Array.isArray(raw?.services) ? raw.services : []);
+  const seen = new Set();
+  const services = [];
+  let rejectedCount = 0;
+
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      rejectedCount += 1;
+      continue;
+    }
+    const id = text(item.id).trim();
+    const unit = text(item.unit).trim();
+    const mgrRaw = text(item.manager).trim() || defaultMgr;
+    if (!SAFE_RIG_NAME_RE.test(id) || !SAFE_SERVICE_UNIT_RE.test(unit) || !LOCAL_SERVICE_MANAGERS.includes(mgrRaw)) {
+      rejectedCount += 1;
+      continue;
+    }
+    if (seen.has(id)) {
+      rejectedCount += 1;
+      continue;
+    }
+    const healthUrlRaw = text(item.healthUrl).trim();
+    let healthUrl = null;
+    if (healthUrlRaw) {
+      if (!isLoopbackHealthUrl(healthUrlRaw)) {
+        rejectedCount += 1;
+        continue;
+      }
+      healthUrl = healthUrlRaw;
+    }
+    if (services.length >= MAX_LOCAL_SERVICES) {
+      rejectedCount += 1;
+      continue;
+    }
+    seen.add(id);
+    const label = text(item.label).trim().slice(0, 80) || id;
+    services.push({
+      id,
+      label,
+      manager: mgrRaw,
+      unit,
+      healthUrl,
+      intentionallyStopped: item.intentionallyStopped === true
+    });
+  }
+
+  return { services, rejectedCount };
 }
 
 export function buildResurrectPlanPreview({ providerId = 'openrig', scope = 'fleet', target = null, report = {}, capabilities = {}, commandPreview = '', warnings = [] } = {}) {

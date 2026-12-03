@@ -59,6 +59,7 @@ import { stripAnsiAndRedact } from './lib/ai-evaluator/redactor.mjs';
 import { FleetResilienceService } from './lib/resilience/index.mjs';
 import { OpenRigResilienceProvider } from './lib/resilience/openrig-provider.mjs';
 import { UniversalTmuxResilienceProvider } from './lib/resilience/universal-tmux-provider.mjs';
+import { LocalServiceResilienceProvider } from './lib/resilience/local-service-provider.mjs';
 import { SyncFolderVaultAdapter } from './lib/resilience/sync-folder-vault.mjs';
 import { registerResilienceRoutes } from './lib/routes/resilience.mjs';
 import { registerTelemetryRoutes } from './lib/routes/telemetry.mjs';
@@ -2225,6 +2226,11 @@ const universalTmuxProvider = new UniversalTmuxResilienceProvider({
   tmuxSessionFilter: TMUX_SESSION_FILTER
 });
 
+const localServiceProvider = new LocalServiceResilienceProvider({
+  stateDir: resolvedStateDir,
+  ...(process.env.RIGCOMMANDER_SERVICES_CONFIG ? { configPath: String(process.env.RIGCOMMANDER_SERVICES_CONFIG).trim() } : {})
+});
+
 const configuredVaultPassphrase = String(process.env.RIGCOMMANDER_VAULT_PASSPHRASE || '');
 const configuredVaultDir = String(process.env.RIGCOMMANDER_VAULT_DIR || '').trim();
 const configuredStateVault = configuredVaultPassphrase.trim().length >= 8
@@ -2243,7 +2249,8 @@ const resilience = new FleetResilienceService({
   readOnly: READ_ONLY_MODE,
   providers: [
     new OpenRigResilienceProvider({ rigBin: RIG_BIN, daemonUrl: () => resolveOpenRigDaemonUrl() }),
-    universalTmuxProvider
+    universalTmuxProvider,
+    localServiceProvider
   ],
   actionAudit, shiftHistory,
   notify: async advisory => {
