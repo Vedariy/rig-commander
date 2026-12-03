@@ -14,19 +14,21 @@ import { seatInRigScope } from './rig-scope.js';
 
 import { extractItemContextMeta } from './context-lineage.js';
 import { isGanttItemNoise } from './gantt-model.js';
+import { localizeFindingForLang } from './epics.js';
 import { shortSeat, toMs } from './format.js';
 
 export const PALETTE_SCOPES = Object.freeze({
   '>': 'action',
   '@': 'seat',
   '#': 'queue',
+  '!': 'epic',
   '/': 'nav'
 });
 
 export const QUEUE_STALE_PENDING_MS = 30 * 60 * 1000;
 export const QUEUE_STUCK_IN_PROGRESS_MS = 2 * 60 * 60 * 1000;
 export const PALETTE_RECENT_MAX = 8;
-export const PALETTE_GROUP_ORDER = Object.freeze(['triage', 'queue', 'actions', 'seats', 'findings', 'slices', 'navigate']);
+export const PALETTE_GROUP_ORDER = Object.freeze(['triage', 'queue', 'actions', 'epics', 'shifts', 'seats', 'findings', 'slices', 'navigate']);
 
 const TRIAGE_SEVERITY_RANK = { p0: 0, p1: 1, p2: 2, p3: 3 };
 
@@ -312,6 +314,8 @@ export function buildPaletteIndex({
   seats = [],
   triage = null,
   slices = [],
+  epics = [],
+  shifts = null,
   findings = [],
   lang = 'en',
   isLive = false
@@ -444,7 +448,126 @@ export function buildPaletteIndex({
     }
   }
 
-  // 3. Slices (navigate to Gantt)
+  // 3. Epics (By Epic Gantt jump + QA tax & multi-shift trail)
+  for (const ep of (Array.isArray(epics) ? epics : []).slice(0, 20)) {
+    if (!ep || !ep.epic) continue;
+    const epicName = String(ep.epic || '').trim();
+    if (!epicName) continue;
+    const completedCount = Number(ep.completedCount) || 0;
+    const totalSlices = Number(ep.totalSlices) || 0;
+    const progressPct = Number(ep.progressPct) || 0;
+    const blockedCount = Number(ep.blockedCount) || 0;
+    const qaTaxUsd = Number(ep.qaTaxUsd) || 0;
+    const qaTaxPct = Number(ep.qaTaxPct) || 0;
+    const totalUsd = Number(ep.totalUsd) || 0;
+    const hasMeter = Boolean(ep.hasMeter);
+    const firstPassRatePct = typeof ep.firstPassRatePct === 'number' ? ep.firstPassRatePct : null;
+    const shiftsSpan = Number(ep.shiftsSpan) || 0;
+    const stalled = Boolean(ep.stalled);
+    const icon = stalled ? '⏸' : (blockedCount > 0 ? '🚧' : (qaTaxUsd >= 0.5 ? '🔥' : '📦'));
+    const subParts = [];
+    if (hasMeter && totalUsd > 0) subParts.push(`~$${totalUsd.toFixed(2)}`);
+    if (hasMeter && qaTaxUsd > 0) {
+      subParts.push(T(`🔥 QA tax ~$${qaTaxUsd.toFixed(2)} (${qaTaxPct}%)`, `🔥 QA-налог ~$${qaTaxUsd.toFixed(2)} (${qaTaxPct}%)`));
+    } else if (firstPassRatePct !== null) {
+      subParts.push(T(`✓ ${firstPassRatePct}% 1st-pass QA`, `✓ ${firstPassRatePct}% с 1-го QA`));
+    }
+    if (shiftsSpan >= 2) {
+      subParts.push(T(`🕒 ${shiftsSpan} shifts${stalled ? ' · STALLED' : ''}`, `🕒 ${shiftsSpan} см.${stalled ? ' · ЗАВИС' : ''}`));
+    }
+    if (subParts.length === 0) {
+      subParts.push(T('Focus epic group on Task Gantt (By Epic)', 'Открыть группу эпика на Ганте задач (По эпикам)'));
+    }
+    const sliceNames = (Array.isArray(ep.slices) ? ep.slices : [])
+      .slice(0, 8)
+      .map(s => (typeof s === 'string' ? s : (s && s.slice) || ''))
+      .filter(Boolean);
+    out.push({
+      id: `epic:${epicName}`,
+      kind: 'epic',
+      group: 'epics',
+      icon,
+      title: T(`Epic: ${epicName} (${completedCount}/${totalSlices} · ${progressPct}%)`, `Эпик: ${epicName} (${completedCount}/${totalSlices} · ${progressPct}%)`),
+      subtitle: subParts.join(' • '),
+      keywords: ['epic', 'эпик', 'gantt', 'гант', epicName, ...(stalled ? ['stalled', 'завис'] : []), ...(qaTaxUsd > 0 ? ['qa-tax', 'tax', 'rework', 'налог'] : []), ...sliceNames],
+      risk: 'read',
+      severity: stalled ? 'p1' : (blockedCount > 0 || qaTaxUsd >= 1 ? 'p2' : undefined),
+      action: { type: 'gantt_epic', seatId: '', payload: epicName },
+      priority: stalled ? 130 : (blockedCount > 0 ? 95 : (qaTaxUsd >= 0.5 ? 65 : 15))
+    });
+  }
+
+  // 4. Named Shifts Ledger (active shift, rotation form, Telegram dispatch, archived shifts)
+  if (shifts && typeof shifts === 'object') {
+    const active = shifts.activeShift;
+    if (active && active.shiftId) {
+      const lbl = active.label || active.shiftId;
+      out.push({
+        id: 'shift:active',
+        kind: 'epic',
+        group: 'shifts',
+        icon: '🌅',
+        title: T(`Active shift: ${lbl}`, `Текущая смена: ${lbl}`),
+        subtitle: T('Open Shift Handover 2.0 (correlated epics, slices & spend)', 'Открыть Сводку смены 2.0 (эпики, слайсы и расход с начала смены)'),
+        keywords: ['shift', 'active', 'digest', 'handover', 'смена', 'текущая', 'сводка', lbl],
+        risk: 'read',
+        action: { type: 'shift_digest', seatId: '', payload: '' },
+        priority: 45
+      });
+    }
+    if (shifts.canRotate) {
+      out.push({
+        id: 'shift:rotate',
+        kind: 'epic',
+        group: 'shifts',
+        icon: '🔄',
+        title: T('Close & start new shift…', 'Закрыть и начать новую смену…'),
+        subtitle: T('Opens Shift Digest rotation form (persists snapshot to shifts.jsonl)', 'Откроет форму ротации смены (снимок сохранится в shifts.jsonl)'),
+        keywords: ['shift', 'rotate', 'close', 'new', 'handover', 'смена', 'ротация', 'закрыть', 'новая'],
+        risk: 'read',
+        action: { type: 'shift_rotate_form', seatId: '', payload: '' },
+        priority: 30
+      });
+    }
+    if (shifts.canSendTelegram) {
+      out.push({
+        id: 'shift:telegram',
+        kind: 'action',
+        group: 'shifts',
+        icon: '✈️',
+        title: T('Send Shift Digest to Telegram', 'Отправить Сводку смены в Telegram'),
+        subtitle: T('Dispatches formatted shift summary via Telegram HITL Bridge', 'Отправит сводку текущей смены в Telegram'),
+        keywords: ['shift', 'telegram', 'send', 'digest', 'смена', 'телеграм', 'отправить'],
+        risk: 'write',
+        targetLabel: 'Telegram',
+        action: { type: 'shift_telegram', seatId: '', payload: '' },
+        priority: 25
+      });
+    }
+    for (const sh of (Array.isArray(shifts.recentShifts) ? shifts.recentShifts : []).slice(0, 8)) {
+      if (!sh || !sh.shiftId) continue;
+      const shLbl = sh.label || sh.shiftId;
+      const k = sh.kpis || {};
+      const metaBits = [];
+      if (typeof k.completedSlicesCount === 'number') metaBits.push(T(`${k.completedSlicesCount} closed`, `${k.completedSlicesCount} закр.`));
+      if (typeof k.spendDeltaUsd === 'number' && k.spendDeltaUsd > 0) metaBits.push(`~$${Number(k.spendDeltaUsd).toFixed(2)}`);
+      if (sh.note) metaBits.push(String(sh.note).slice(0, 64));
+      out.push({
+        id: `shift:${sh.shiftId}`,
+        kind: 'epic',
+        group: 'shifts',
+        icon: '🗂️',
+        title: T(`Archived shift: ${shLbl}`, `Архивная смена: ${shLbl}`),
+        subtitle: metaBits.join(' • ') || T('Open archived shift snapshot in Shift Digest', 'Открыть архивную смену в Сводке смены'),
+        keywords: ['shift', 'archive', 'history', 'смена', 'архив', shLbl, sh.shiftId, sh.note || ''],
+        risk: 'read',
+        action: { type: 'shift_record', seatId: '', payload: sh.shiftId },
+        priority: 10
+      });
+    }
+  }
+
+  // 5. Slices (navigate to Gantt)
   for (const sl of (Array.isArray(slices) ? slices : []).slice(0, 25)) {
     const name = String(sl || '').replace(/^slice:/, '').trim();
     if (!name) continue;
@@ -462,28 +585,43 @@ export function buildPaletteIndex({
     });
   }
 
-  // 4. Top findings (diagnosis)
-  for (const f of (Array.isArray(findings) ? findings : []).slice(0, 10)) {
+  // 6. Top findings (diagnosis — localized for EN/RU & routed to exact target action)
+  for (const rawF of (Array.isArray(findings) ? findings : []).slice(0, 10)) {
+    const f = localizeFindingForLang(rawF, lang);
     if (!f || !f.title) continue;
     const seatId = (f.actionPlan && f.actionPlan.seatTarget) || (f.metrics && f.metrics.affectedSeats && f.metrics.affectedSeats[0]) || '';
+    let findingAction = { type: 'open_view', seatId: '', payload: 'advisor' };
+    if (seatId) {
+      findingAction = { type: 'focus_seat', seatId, payload: '' };
+    } else if (f.actionPlan && f.actionPlan.kind === 'open_gantt_slice') {
+      findingAction = { type: 'gantt_slice', seatId: '', payload: (f.actionPlan.params && f.actionPlan.params.slice) || '' };
+    } else if (f.actionPlan && f.actionPlan.kind === 'open_shift_digest') {
+      findingAction = { type: 'shift_digest', seatId: '', payload: (f.actionPlan.params && f.actionPlan.params.epic) || '' };
+    }
+    const extraKw = [
+      f.metrics?.epic || '',
+      ...((f.metrics && Array.isArray(f.metrics.affectedSlices)) ? f.metrics.affectedSlices : [])
+    ].filter(Boolean);
     out.push({
       id: `finding:${f.id || f.title}`,
       kind: 'action',
       group: 'findings',
-      icon: f.severity === 'p0_urgent' ? '🚨' : '💡',
+      icon: f.severity === 'p0_urgent' ? '🚨' : (f.severity === 'p1_high' ? '🔥' : '💡'),
       title: f.title,
       subtitle: String(f.summary || '').slice(0, 140),
-      keywords: ['finding', 'advisor', f.category || '', seatId],
+      keywords: ['finding', 'advisor', f.category || '', seatId, ...extraKw],
       risk: 'read',
-      action: seatId ? { type: 'focus_seat', seatId, payload: '' } : { type: 'open_view', seatId: '', payload: 'advisor' },
+      action: findingAction,
       priority: f.severity === 'p0_urgent' ? 160 : (f.severity === 'p1_high' ? 80 : 0)
     });
   }
 
-  // 5. Static navigation & view commands
+  // 7. Static navigation & view commands
   const NAV = [
     ['view:triage', '🧹', T('Queue triage (stalled & blocked handoffs)', 'Триаж очереди (зависшие и заблокированные передачи)'), 'queue_triage', ['triage', 'queue', 'триаж', 'очередь']],
     ['view:digest', '🌅', T('Shift catch-up digest', 'Сводка смены'), 'digest', ['digest', 'shift', 'catchup', 'смена', 'сводка']],
+    ['view:epics_finops', '📦', T('Epic & Slice economics (QA rework tax)', 'Экономика эпиков и QA-налог'), 'finops_epics', ['epic', 'qa', 'tax', 'rework', 'finops', 'эпик', 'налог']],
+    ['view:share_epics', '📸', T('Share Card: Epics & 1st-Pass QA (1200×630)', 'Карточка смены: Эпики и QA (1200×630)'), 'share_epics', ['share', 'card', 'png', 'epic', 'карточка', 'эпик']],
     ['view:advisor', '💡', T('Fleet Advisor findings', 'Советник флота: находки'), 'advisor', ['advisor', 'findings', 'советник']],
     ['view:health', '🩺', T('Fleet health & action plan', 'Здоровье флота и план действий'), 'health', ['health', 'plan', 'здоровье']],
     ['view:worktrees', '🌿', T('Git worktrees & conflicts', 'Git worktree и конфликты'), 'worktrees', ['git', 'worktree', 'conflict', 'конфликт']],

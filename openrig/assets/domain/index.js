@@ -285,6 +285,12 @@ export {
   getAdjacentHitlSeat,
   formatHitlWaitAge
 } from './hitl-queue.js';
+export {
+  isQaSeat,
+  isOwnerOrOpsSeat,
+  cleanSliceName,
+  localizeFindingForLang
+} from './epics.js';
 
 
 

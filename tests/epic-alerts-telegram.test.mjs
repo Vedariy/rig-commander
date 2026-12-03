@@ -233,3 +233,100 @@ test('Telegram formatters render shift, epics, and finops summaries in RU & EN c
   assert.ok(finRu.includes('QA-налог'));
   assert.ok(finRu.includes('moderation-single-writer'));
 });
+
+test('Slice 22: EpicFinOpsDetector EN/RU parity, multi-epic/multi-slice non-collision & Gantt By Epic search', async () => {
+  const { localizeFindingForLang } = await import('../openrig/assets/domain/epics.js');
+  const { compileAdvisoryReport } = await import('../openrig/lib/fleet-intelligence/advisory.mjs');
+  const { buildOntologySnapshot } = await import('../openrig/assets/ontology/snapshot.js');
+  const { resolveActionFromFinding } = await import('../openrig/assets/ontology/actions.js');
+  const { renderFleetAdvisorModalView } = await import('../openrig/assets/ui/fleet-advisor-view.js');
+  const { normalizeGanttSpans, buildGanttLanes, groupGanttLanesByEpic } = await import('../openrig/assets/domain/gantt-model.js');
+
+  const detector = new EpicFinOpsDetector();
+  const NOW = Date.parse('2026-12-03T15:00:00.000Z');
+  const min = 60_000;
+  const nodes = [
+    { canonicalSessionName: 'dev-coder@core', usage: { totalTokens: 800_000, estUsd: 4.0, spanDays: 0.5 } },
+    { canonicalSessionName: 'dev-check@core', usage: { totalTokens: 600_000, estUsd: 6.0, spanDays: 0.5 } }
+  ];
+  // Two distinct slices with heavy QA tax + two distinct stalled epics across 3 shifts
+  const recentQueue = [
+    { qitemId: 'a1', from: 'dev-owner@core', to: 'dev-coder@core', slice: 'auth-sso', state: 'done', createdAt: new Date(NOW - 120 * min).toISOString(), claimedAt: new Date(NOW - 118 * min).toISOString(), endAt: new Date(NOW - 105 * min).toISOString() },
+    { qitemId: 'a2', from: 'dev-coder@core', to: 'dev-check@core', slice: 'auth-sso', state: 'done', createdAt: new Date(NOW - 104 * min).toISOString(), claimedAt: new Date(NOW - 102 * min).toISOString(), endAt: new Date(NOW - 90 * min).toISOString() },
+    { qitemId: 'a3', from: 'dev-check@core', to: 'dev-coder@core', slice: 'auth-sso', state: 'done', createdAt: new Date(NOW - 89 * min).toISOString(), claimedAt: new Date(NOW - 88 * min).toISOString(), endAt: new Date(NOW - 70 * min).toISOString() },
+    { qitemId: 'a4', from: 'dev-coder@core', to: 'dev-check@core', slice: 'auth-sso', state: 'done', createdAt: new Date(NOW - 69 * min).toISOString(), claimedAt: new Date(NOW - 68 * min).toISOString(), endAt: new Date(NOW - 45 * min).toISOString() },
+    { qitemId: 'b1', from: 'dev-owner@core', to: 'dev-coder@core', slice: 'pay-webhook', state: 'done', createdAt: new Date(NOW - 115 * min).toISOString(), claimedAt: new Date(NOW - 114 * min).toISOString(), endAt: new Date(NOW - 100 * min).toISOString() },
+    { qitemId: 'b2', from: 'dev-coder@core', to: 'dev-check@core', slice: 'pay-webhook', state: 'done', createdAt: new Date(NOW - 99 * min).toISOString(), claimedAt: new Date(NOW - 98 * min).toISOString(), endAt: new Date(NOW - 85 * min).toISOString() },
+    { qitemId: 'b3', from: 'dev-check@core', to: 'dev-coder@core', slice: 'pay-webhook', state: 'done', createdAt: new Date(NOW - 84 * min).toISOString(), claimedAt: new Date(NOW - 82 * min).toISOString(), endAt: new Date(NOW - 65 * min).toISOString() },
+    { qitemId: 'b4', from: 'dev-coder@core', to: 'dev-check@core', slice: 'pay-webhook', state: 'done', createdAt: new Date(NOW - 64 * min).toISOString(), claimedAt: new Date(NOW - 62 * min).toISOString(), endAt: new Date(NOW - 40 * min).toISOString() }
+  ];
+  const activeQueue = [
+    { qitemId: 'a5', from: 'dev-check@core', to: 'dev-coder@core', slice: 'auth-sso', state: 'in-progress', createdAt: new Date(NOW - 35 * min).toISOString(), claimedAt: new Date(NOW - 30 * min).toISOString() },
+    { qitemId: 'a6', from: 'dev-owner@core', to: 'dev-coder@core', slice: 'auth-mfa', state: 'done', createdAt: new Date(NOW - 200 * min).toISOString(), endAt: new Date(NOW - 180 * min).toISOString() },
+    { qitemId: 'b5', from: 'dev-check@core', to: 'dev-coder@core', slice: 'pay-webhook', state: 'in-progress', createdAt: new Date(NOW - 35 * min).toISOString(), claimedAt: new Date(NOW - 30 * min).toISOString() },
+    { qitemId: 'b6', from: 'dev-owner@core', to: 'dev-coder@core', slice: 'pay-ledger', state: 'done', createdAt: new Date(NOW - 200 * min).toISOString(), endAt: new Date(NOW - 180 * min).toISOString() }
+  ];
+  const closedShifts = [
+    {
+      shiftId: 's-1',
+      startedAt: new Date(NOW - 20 * 3600_000).toISOString(),
+      endedAt: new Date(NOW - 12 * 3600_000).toISOString(),
+      epics: [
+        { epic: 'auth', completedCount: 1, totalSlices: 2, progressPct: 50 },
+        { epic: 'pay', completedCount: 1, totalSlices: 2, progressPct: 50 }
+      ]
+    },
+    {
+      shiftId: 's-2',
+      startedAt: new Date(NOW - 12 * 3600_000).toISOString(),
+      endedAt: new Date(NOW - 4 * 3600_000).toISOString(),
+      epics: [
+        { epic: 'auth', completedCount: 1, totalSlices: 2, progressPct: 50 },
+        { epic: 'pay', completedCount: 1, totalSlices: 2, progressPct: 50 }
+      ]
+    }
+  ];
+
+  const findingsRu = detector.evaluate({ nodes, recentQueue, activeQueue, closedShifts, lang: 'ru', nowMs: NOW });
+  const findingsEn = detector.evaluate({ nodes, recentQueue, activeQueue, closedShifts, lang: 'en', nowMs: NOW });
+  assert.equal(findingsRu.length, 4, '2 QA-tax slices + 2 stalled epics');
+  assert.equal(findingsEn.length, 4);
+  assert.ok(findingsEn.some(f => f.title.includes('High QA rework tax on')));
+  assert.ok(findingsEn.some(f => f.title.includes('stalled across 3 shifts')));
+
+  // Dynamic RU -> EN re-localization matches native EN output
+  const relocalized = findingsRu.map(f => localizeFindingForLang(f, 'en'));
+  assert.deepEqual(relocalized.map(f => f.title), findingsEn.map(f => f.title));
+  assert.deepEqual(relocalized.map(f => f.actionPlan.label), findingsEn.map(f => f.actionPlan.label));
+
+  // Advisory Engine, OntologySnapshot & FleetAdvisorView must NOT drop the 2nd slice or 2nd epic
+  const report = compileAdvisoryReport(findingsRu, 'all');
+  assert.equal(report.allFindings.length, 4, 'compileAdvisoryReport must preserve distinct slices and distinct stalled epics');
+
+  const snap = buildOntologySnapshot({ nodes, intelligence: report });
+  const findingSits = snap.situations.filter(s => s.situationId.startsWith('finding:'));
+  assert.equal(findingSits.length, 4, 'OntologySnapshot situations must not collide when targetSeatId is empty');
+
+  const viewEn = renderFleetAdvisorModalView({
+    lang: 'en',
+    intel: report,
+    agents: [],
+    activeFleetView: 'health',
+    activeFleetTab: 'findings',
+    resolveActionFromFinding,
+    renderOntologyActionBtn: (desc) => `<button>${desc.label}</button>`
+  });
+  assert.ok(viewEn.html.includes('Epic &quot;auth&quot; stalled across 3 shifts'));
+  assert.ok(viewEn.html.includes('Epic &quot;pay&quot; stalled across 3 shifts'));
+  assert.ok(viewEn.html.includes('🌅 Open Shift Digest'));
+
+  // Gantt search by Epic name matches all spans of that epic and preserves Epic group header on single-slice filter
+  const ganttAuth = normalizeGanttSpans([...recentQueue, ...activeQueue], { windowH: 24, searchQuery: 'auth', nowMs: NOW });
+  assert.ok(ganttAuth.spans.length >= 5);
+  assert.ok(ganttAuth.spans.every(sp => sp.inferredEpic === 'auth'));
+
+  const ganttSingleSlice = normalizeGanttSpans([...recentQueue, ...activeQueue], { windowH: 24, searchQuery: 'auth-sso', nowMs: NOW });
+  const singleLanes = buildGanttLanes(ganttSingleSlice.spans, { groupBy: 'chain' });
+  const epicGrouped = groupGanttLanesByEpic(singleLanes);
+  assert.equal(epicGrouped.groups[0].epic, 'auth', 'single filtered slice must keep its pre-filter Epic header');
+});

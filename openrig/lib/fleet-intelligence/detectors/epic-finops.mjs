@@ -6,6 +6,7 @@
  */
 import { computeEpicSliceFinOps } from '../../../assets/domain/finops.js';
 import { computeEpicShiftHistory } from '../../../assets/domain/shift-digest.js';
+import { localizeFindingForLang } from '../../../assets/domain/epics.js';
 
 const MAX_QA_TAX_FINDINGS = 3;
 const MAX_STALLED_EPIC_FINDINGS = 3;
@@ -21,6 +22,7 @@ export class EpicFinOpsDetector {
     seatUsage = {},
     closedShifts = [],
     rigId = 'all',
+    lang = 'ru',
     nowMs = Date.now()
   } = {}) {
     const findings = [];
@@ -63,30 +65,25 @@ export class EpicFinOpsDetector {
       const isActive = s.status !== 'completed';
       const isSevere = isActive && ((s.hasMeter && s.qaTaxUsd >= 1.00 && s.qaTaxPct >= 35) || s.reworkLoops >= 3);
       const severity = isSevere ? 'p1_high' : (isActive ? 'p2_medium' : 'p3_info');
-      const costPart = s.hasMeter && s.qaTaxUsd > 0
-        ? `~$${s.qaTaxUsd.toFixed(2)} (${s.qaTaxPct}% от ~$${s.totalUsd.toFixed(2)})`
-        : `${s.qaRounds} раунд. QA / ${s.reworkLoops} возврат.`;
-      const title = isActive
-        ? `🔥 Высокий QA-налог по слайсу ${s.displayTitle || s.slice}: ${costPart}`
-        : `📊 Ретроспектива QA-налога ${s.displayTitle || s.slice}: ${costPart}`;
-      const summary = s.hasMeter && s.qaTaxUsd > 0
-        ? `Слайс «${s.displayTitle || s.slice}» (эпик ${s.epic}) сжёг ~$${s.qaTaxUsd.toFixed(2)} (${s.qaTaxPct}%) на повторных проходах QA и доработках (${s.qaRounds} QA, ${s.reworkLoops} возврат.). Откройте Гант задач, чтобы проверить причину откатов.`
-        : `Слайс «${s.displayTitle || s.slice}» (эпик ${s.epic}) прошёл ${s.qaRounds} раундов QA с ${s.reworkLoops} возвратами на доработку. Откройте Гант, чтобы устранить цикл пинг-понга.`;
 
-      findings.push({
+      findings.push(localizeFindingForLang({
         id: `finops-qa-tax-${s.slice}`,
         detectorId: 'finops.qa_tax',
         category: 'budget',
         severity,
         confidence: s.hasMeter ? 0.91 : 0.84,
-        title,
-        summary,
+        title: '',
+        summary: '',
         metrics: {
-          roiEstimate: s.hasMeter && s.qaTaxUsd > 0 ? `−$${s.qaTaxUsd.toFixed(2)} rework` : `−${s.reworkLoops} QA loops`,
+          roiEstimate: '',
           riskScore: isSevere ? 82 : (isActive ? 64 : 32),
           affectedSeats: [],
           affectedSlices: [s.slice],
+          rigIds: s.rigId ? [s.rigId] : [],
+          displayTitle: s.displayTitle || s.slice,
           epic: s.epic,
+          hasMeter: Boolean(s.hasMeter),
+          isActive,
           qaTaxUsd: s.qaTaxUsd,
           qaTaxPct: s.qaTaxPct,
           totalUsd: s.totalUsd,
@@ -103,7 +100,7 @@ export class EpicFinOpsDetector {
           safetyLevel: 'safe_auto'
         },
         detectedAt: nowIso
-      });
+      }, lang));
     }
 
     // 2. Multi-shift stalled epics (0% progress gain across 2+ shifts)
@@ -133,22 +130,26 @@ export class EpicFinOpsDetector {
 
       for (const { ep, hist } of stalledCandidates) {
         const isCriticalStall = hist.shiftsSpan >= 3;
-        const costSuffix = ep.hasMeter && ep.totalUsd > 0 ? ` · ~$${ep.totalUsd.toFixed(2)}` : '';
-        findings.push({
+        findings.push(localizeFindingForLang({
           id: `epic-stalled-${ep.epic}`,
           detectorId: 'epics.stalled_shift',
           category: 'ceremony',
           severity: isCriticalStall ? 'p1_high' : 'p2_medium',
           confidence: 0.92,
-          title: `⏸ Эпик «${ep.epic}» завис на ${hist.shiftsSpan} смены (${ep.progressPct}%${costSuffix})`,
-          summary: `За ${hist.shiftsSpan} смены прогресс по эпику «${ep.epic}» не сдвинулся (${ep.completedCount}/${ep.totalSlices} сдано, ${ep.progressPct}%). Откройте Сводку смены, чтобы снять блокеры или перераспределить слайсы.`,
+          title: '',
+          summary: '',
           metrics: {
-            roiEstimate: `Разблокировка эпика (${ep.totalSlices - ep.completedCount} сл.)`,
+            roiEstimate: '',
             riskScore: isCriticalStall ? 80 : 62,
             affectedSeats: [],
             affectedSlices: ep.slices.slice(0, 4).map(s => s.slice),
+            rigIds: Array.isArray(ep.rigIds) ? ep.rigIds : [],
             epic: ep.epic,
+            hasMeter: Boolean(ep.hasMeter),
             shiftsSpan: hist.shiftsSpan,
+            completedCount: ep.completedCount,
+            totalSlices: ep.totalSlices,
+            remainingSlices: Math.max(0, ep.totalSlices - ep.completedCount),
             progressPct: ep.progressPct,
             estUsd: ep.totalUsd,
             qaTaxUsd: ep.qaTaxUsd
@@ -163,7 +164,7 @@ export class EpicFinOpsDetector {
             safetyLevel: 'safe_auto'
           },
           detectedAt: nowIso
-        });
+        }, lang));
       }
     }
 

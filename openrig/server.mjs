@@ -1609,6 +1609,17 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
     }
   }
   payload.shiftHistoryMeta = shiftHistory.getSummaryMeta();
+  payload.shiftLedger = shiftLedger ? {
+    activeShift: shiftLedger.getActiveShift(),
+    recentShifts: closedShiftsForEval.slice(0, 8).map(s => ({
+      shiftId: s.shiftId,
+      label: s.label,
+      startedAt: s.startedAt,
+      endedAt: s.endedAt,
+      note: s.note || '',
+      kpis: s.kpis || {}
+    }))
+  } : null;
   const shiftDecisionCutoff = Date.now() - 48 * 3600 * 1000;
   payload.shiftDecisionEvents = shiftHistory.events
     .filter(ev => ev && ev.tsMs >= shiftDecisionCutoff && ev.kind !== 'checkpoint' && ev.kind !== 'seat_state')

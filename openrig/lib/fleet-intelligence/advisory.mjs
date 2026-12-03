@@ -50,7 +50,10 @@ function healthByRig(findings, rigId) {
   const groups = new Map();
   for (const finding of findings) {
     const rigs = new Set();
-    const { affectedSeats = [], affectedSlices = [] } = finding.metrics || {};
+    const { affectedSeats = [], affectedSlices = [], rigIds = [] } = finding.metrics || {};
+    for (const r of (Array.isArray(rigIds) ? rigIds : [])) {
+      if (r) rigs.add(r);
+    }
     for (const target of [...(Array.isArray(affectedSeats) ? affectedSeats : []), ...(Array.isArray(affectedSlices) ? affectedSlices : [])]) {
       const suffix = typeof target === 'string' && target.match(/@([^@\s]+)$/);
       if (suffix) rigs.add(suffix[1]);
@@ -69,10 +72,13 @@ function healthByRig(findings, rigId) {
 }
 
 export function compileAdvisoryReport(findings = [], rigId = 'all') {
-  // 1. Deduplicate findings by target seat / slice and detector ID
+  // 1. Deduplicate findings by target seat / slice / epic and detector ID
   const dedupMap = new Map();
   for (const f of findings) {
-    const key = `${f.detectorId}:${f.metrics?.affectedSeats?.[0] || 'all'}:${f.metrics?.affectedSlices?.[0] || 'all'}`;
+    const sliceOrEpic = f.detectorId === 'epics.stalled_shift'
+      ? (f.metrics?.epic || f.id || 'all')
+      : (f.metrics?.affectedSlices?.[0] || f.metrics?.epic || f.id || 'all');
+    const key = `${f.detectorId}:${f.metrics?.affectedSeats?.[0] || 'all'}:${sliceOrEpic}`;
     if (!dedupMap.has(key)) {
       dedupMap.set(key, f);
     } else {

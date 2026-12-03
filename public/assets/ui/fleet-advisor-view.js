@@ -6,6 +6,7 @@ import { escapeHtml, shortSeat, toMs } from '../domain/format.js';
 import { getContextThermal, formatTokensShort } from '../domain/thermal.js';
 import { tDeck } from '../domain/i18n.js';
 import { computeEpicSliceFinOps as defaultComputeEpicSliceFinOps } from '../domain/finops.js';
+import { localizeFindingForLang } from '../domain/epics.js';
 
 export function renderFleetWorktreesTabHtml(radar, ctx = {}) {
   const {
@@ -198,7 +199,7 @@ export function renderFleetAdvisorModalView(ctx = {}) {
     nowMs = Date.now()
   } = ctx;
 
-  const findings = (intel.allFindings || []).filter(findingInCurrentRig);
+  const findings = (intel.allFindings || []).filter(findingInCurrentRig).map(f => localizeFindingForLang(f, lang));
   const scopedAgents = agents.filter(a => inCurrentRig(a.id));
   const counts = currentRigFilter === 'all' ? intel.counts : findings.reduce((out, finding) => {
     const level = String(finding.severity).split('_')[0];
@@ -281,8 +282,14 @@ export function renderFleetAdvisorModalView(ctx = {}) {
   for (const f of urgentFindings) {
     const seatId = f.actionPlan?.seatTarget || f.metrics?.affectedSeats?.[0] || '';
     const seatObj = seatId ? (agents.find(x => x.id === seatId) || null) : null;
-    const resolvedDesc = f.actionPlan ? resolveActionFromFinding(f.actionPlan, seatObj) : null;
-    const stepKey = `${f.detectorId || f.id}:${seatId}`;
+    const resolvedDesc = f.actionPlan ? resolveActionFromFinding(f.actionPlan, seatObj, lang) : null;
+    const stepTarget = seatId
+      || (f.detectorId === 'epics.stalled_shift' ? f.metrics?.epic : '')
+      || f.metrics?.affectedSlices?.[0]
+      || f.metrics?.epic
+      || f.id
+      || 'fleet';
+    const stepKey = `${f.detectorId || f.id}:${stepTarget}`;
     if (seenStepKeys.has(stepKey)) continue;
     seenStepKeys.add(stepKey);
     playbookSteps.push({
@@ -478,7 +485,7 @@ export function renderFleetAdvisorModalView(ctx = {}) {
         let actionBtn = '';
         if (action) {
           const targetSeatObj = agents.find(x => x.id === (action.seatTarget || f.metrics?.affectedSeats?.[0])) || null;
-          const resolvedDesc = resolveActionFromFinding(action, targetSeatObj);
+          const resolvedDesc = resolveActionFromFinding(action, targetSeatObj, lang);
           const cmdHtml = action.commandPreview
             ? `<span style="font-family:var(--font-mono); font-size:11px; color:#64748b;">
                 ${escapeHtml(td('advisor.cmdLabel'))} <code style="color:#7dd3fc; background:rgba(0,0,0,0.4); padding:2px 6px; border-radius:4px;">${escapeHtml(action.commandPreview)}</code>

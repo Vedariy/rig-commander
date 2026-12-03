@@ -328,8 +328,10 @@ export function getManualHarnessActions(seat) {
  * Maps a FleetIntelligence actionPlan into a canonical Ontology Action descriptor,
  * enforcing the Pi harness guard consistently across Triage Strip and Fleet Advisor.
  */
-export function resolveActionFromFinding(actionPlan, seat = null) {
+export function resolveActionFromFinding(actionPlan, seat = null, lang = '') {
   if (!actionPlan) return null;
+  const effectiveLang = lang || actionPlan.lang || '';
+  const isEn = effectiveLang === 'en';
   const seatId = actionPlan.seatTarget || (seat && seat.id) || '';
   const targetSeat = seat || (seatId ? { id: seatId, harness: '' } : null);
 
@@ -450,26 +452,38 @@ export function resolveActionFromFinding(actionPlan, seat = null) {
 
   if (actionPlan.kind === 'open_gantt_slice') {
     const slice = (actionPlan.params && actionPlan.params.slice) || '';
+    const defaultLbl = isEn ? '📊 Inspect on Gantt' : '📊 Разобрать на Ганте';
+    const cleanLbl = effectiveLang && (actionPlan.label === '📊 Разобрать на Ганте' || actionPlan.label === '📊 Inspect on Gantt')
+      ? defaultLbl
+      : (actionPlan.label || defaultLbl);
     return {
       id: 'open_gantt_slice',
       transport: 'gantt_slice',
       seatId,
       payload: slice,
-      label: actionPlan.label || '📊 Разобрать на Ганте',
-      title: slice ? `Открыть слайс ${slice} на Ганте задач` : 'Открыть Гант задач',
+      label: cleanLbl,
+      title: slice
+        ? (isEn ? `Open slice ${slice} on Task Gantt` : `Открыть слайс ${slice} на Ганте задач`)
+        : (isEn ? 'Open Task Gantt' : 'Открыть Гант задач'),
       tone: 'proceed'
     };
   }
 
   if (actionPlan.kind === 'open_shift_digest') {
     const epic = (actionPlan.params && actionPlan.params.epic) || '';
+    const defaultLbl = isEn ? '🌅 Open Shift Digest' : '🌅 Открыть Сводку смены';
+    const cleanLbl = effectiveLang && (actionPlan.label === '🌅 Открыть Сводку смены' || actionPlan.label === '🌅 Open Shift Digest')
+      ? defaultLbl
+      : (actionPlan.label || defaultLbl);
     return {
       id: 'open_shift_digest',
       transport: 'shift_digest',
       seatId,
       payload: epic,
-      label: actionPlan.label || '🌅 Открыть Сводку смены',
-      title: epic ? `Открыть Сводку смены по эпику ${epic}` : 'Открыть Сводку смены',
+      label: cleanLbl,
+      title: epic
+        ? (isEn ? `Open Shift Digest for epic ${epic}` : `Открыть Сводку смены по эпику ${epic}`)
+        : (isEn ? 'Open Shift Digest' : 'Открыть Сводку смены'),
       tone: 'proceed'
     };
   }

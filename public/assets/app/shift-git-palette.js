@@ -729,17 +729,65 @@ function buildPaletteIndexNow() {
   if (typeof buildPaletteIndex !== 'function') return [];
   const triage = computeQueueTriageNow();
   updatePaletteTriageBadge(triage);
-  const ganttSlices = (typeof getGanttItems === 'function' ? getGanttItems() : [])
+  const allGantt = typeof getGanttItems === 'function' ? getGanttItems() : [];
+  const ganttSlices = allGantt
     .filter(it => it && inCurrentRig(it.to || it.destinationSession))
     .map(it => String((it && (it.slice || it.chain)) || '').replace(/^slice:/, '').trim())
     .filter(s => s && !/^q:|stuck-sweep|change-detector|opgate/i.test(s));
   const slices = Array.from(new Set(ganttSlices));
+
+  let epics = [];
+  if (typeof computeEpicSliceFinOps === 'function') {
+    const fin = computeEpicSliceFinOps({
+      agents: AGENTS,
+      seatUsage: window.LIVE_SEAT_USAGE || null,
+      ganttItems: allGantt,
+      openQueueItems: getPaletteOpenQueue(),
+      rigFilter: currentRigFilter,
+      windowKey: typeof budgetWindow === 'string' ? budgetWindow : 'h24'
+    });
+    const histMap = (lastLoadedShiftDigest && lastLoadedShiftDigest.epicHistory) || window.LIVE_EPIC_HISTORY || {};
+    epics = (fin && Array.isArray(fin.epics) ? fin.epics : []).map(ep => {
+      const h = histMap[ep.epic] || null;
+      return h ? { ...ep, shiftsSpan: h.shiftsSpan || 0, stalled: Boolean(h.stalled) } : ep;
+    });
+  }
+
+  let shifts = null;
+  if (IS_LIVE) {
+    const liveLedger = window.LIVE_SHIFT_LEDGER || null;
+    const fallbackActive = (lastLoadedShiftDigest && lastLoadedShiftDigest.activeShift) || (window.LIVE_SHIFT_META && window.LIVE_SHIFT_META.activeShift) || null;
+    const fallbackRecent = (lastLoadedShiftDigest && Array.isArray(lastLoadedShiftDigest.recentShifts)) ? lastLoadedShiftDigest.recentShifts : [];
+    const activeShift = (liveLedger && liveLedger.activeShift) || fallbackActive;
+    const recentShifts = (liveLedger && Array.isArray(liveLedger.recentShifts)) ? liveLedger.recentShifts : fallbackRecent;
+    const tgConfigured = Boolean(window.GUARDRAILS_STATE && window.GUARDRAILS_STATE.telegram && window.GUARDRAILS_STATE.telegram.configured);
+    if (activeShift || recentShifts.length > 0) {
+      shifts = {
+        activeShift,
+        recentShifts,
+        canRotate: !IS_READ_ONLY_MODE,
+        canSendTelegram: !IS_READ_ONLY_MODE && tgConfigured
+      };
+    }
+  } else {
+    const demoLedger = ensureDemoShiftLedger();
+    const closed = Array.isArray(demoLedger.closedShifts) ? demoLedger.closedShifts : [];
+    shifts = {
+      activeShift: demoLedger.activeShift || null,
+      recentShifts: [...closed].reverse().slice(0, 8),
+      canRotate: !IS_READ_ONLY_MODE,
+      canSendTelegram: !IS_READ_ONLY_MODE
+    };
+  }
+
   const intel = window.LIVE_INTELLIGENCE || {};
   const findings = Array.isArray(intel.allFindings) ? intel.allFindings : (Array.isArray(intel.findings) ? intel.findings : []);
   return buildPaletteIndex({
     seats: getPaletteSeatSummaries(),
     triage,
     slices,
+    epics,
+    shifts,
     findings: findings.filter(findingInCurrentRig),
     lang: deckLang,
     isLive: IS_LIVE
@@ -815,6 +863,7 @@ function renderCommandPalette() {
     ['>', 'action', td('palette.scopeActions')],
     ['@', 'seat', td('palette.scopeSeats')],
     ['#', 'queue', td('palette.scopeQueue')],
+    ['!', 'epic', td('palette.scopeEpics')],
     ['/', 'nav', td('palette.scopeNav')]
   ];
   if (scopeBar) {
@@ -836,6 +885,8 @@ function renderCommandPalette() {
       triage: td('palette.groupTriage'),
       queue: td('palette.groupQueue'),
       actions: td('palette.groupActions'),
+      epics: td('palette.groupEpics'),
+      shifts: td('palette.groupShifts'),
       seats: td('palette.groupSeats'),
       findings: td('palette.groupFindings'),
       slices: td('palette.groupSlices'),
@@ -863,7 +914,7 @@ function renderCommandPalette() {
           <div class="palette-item-main">
             <div class="palette-item-title">${highlightPaletteTitle(it.title, it.matchIndices)}</div>
             ${isArmed
-              ? `<div class="palette-item-sub palette-armed-sub">${escapeHtml(td('palette.confirmHint', { seat: shortSeat(it.action.seatId || '') }))}</div>`
+              ? `<div class="palette-item-sub palette-armed-sub">${escapeHtml(td('palette.confirmHint', { seat: shortSeat(it.action.seatId || '') || it.targetLabel || 'target' }))}</div>`
               : (it.subtitle ? `<div class="palette-item-sub">${escapeHtml(it.subtitle)}</div>` : '')}
           </div>
           ${recentBadge}${riskBadge}
@@ -928,9 +979,9 @@ function onPaletteKeydown(e) {
     }
   } else if (e.key === 'Tab') {
     e.preventDefault();
-    const order = ['', '>', '@', '#', '/'];
+    const order = ['', '>', '@', '#', '!', '/'];
     const parsed = typeof parsePaletteQuery === 'function' ? parsePaletteQuery(paletteQuery) : { scope: 'all' };
-    const curIdx = Math.max(0, ['all', 'action', 'seat', 'queue', 'nav'].indexOf(parsed.scope));
+    const curIdx = Math.max(0, ['all', 'action', 'seat', 'queue', 'epic', 'nav'].indexOf(parsed.scope));
     const nextIdx = (curIdx + (e.shiftKey ? order.length - 1 : 1)) % order.length;
     setPaletteScope(order[nextIdx]);
   }
@@ -985,6 +1036,16 @@ function executePaletteItem(idx, ev) {
     copyCmd(payload);
   } else if (type === 'gantt_slice') {
     openSliceOnGantt(payload || '');
+  } else if (type === 'gantt_epic') {
+    if (typeof openEpicOnGantt === 'function') openEpicOnGantt(payload || '');
+  } else if (type === 'shift_digest') {
+    openShiftDigestModal('shift');
+  } else if (type === 'shift_record' && payload) {
+    openShiftRecordFromPalette(payload);
+  } else if (type === 'shift_rotate_form') {
+    openShiftRotateFromPalette();
+  } else if (type === 'shift_telegram') {
+    sendShiftDigestToTelegram();
   } else if (type === 'nudge_queue' && seatId) {
     selectAgent(seatId);
     const desc = buildNudgeQueueAction(seatId, deckLang);
@@ -997,13 +1058,41 @@ function executePaletteItem(idx, ev) {
   }
 }
 
+async function openShiftRecordFromPalette(shiftId) {
+  const clean = String(shiftId || '').trim();
+  if (!clean) return openShiftDigestModal('shift');
+  rotateShiftFormOpen = false;
+  activeDigestShiftId = clean;
+  const overlay = document.getElementById('shiftDigestModal');
+  if (overlay) overlay.classList.add('open');
+  await refreshShiftDigestModal();
+}
+
+async function openShiftRotateFromPalette() {
+  if (IS_READ_ONLY_MODE) return openShiftDigestModal('shift');
+  activeDigestShiftId = '';
+  activeDigestWindow = 'shift';
+  rotateShiftFormOpen = true;
+  const overlay = document.getElementById('shiftDigestModal');
+  if (overlay) overlay.classList.add('open');
+  await refreshShiftDigestModal();
+}
+
 function runPaletteView(view) {
   if (view === 'digest') openShiftDigestModal();
   else if (view === 'advisor') openFleetAdvisorModal('findings');
   else if (view === 'health') openFleetAdvisorModal('health');
   else if (view === 'worktrees') openFleetAdvisorModal('worktrees');
   else if (view === 'budget') openFleetAdvisorModal('budget');
-  else if (view === 'gantt') setCenterView(centerViewMode === 'gantt' ? 'graph' : 'gantt');
+  else if (view === 'finops_epics') {
+    openFleetAdvisorModal('budget');
+    setTimeout(() => {
+      const sec = document.getElementById('finopsEpicsSection');
+      if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  } else if (view === 'share_epics') {
+    if (typeof openShareCardModal === 'function') openShareCardModal('epics');
+  } else if (view === 'gantt') setCenterView(centerViewMode === 'gantt' ? 'graph' : 'gantt');
   else if (view === 'guardrails') openGuardrailsModal();
   else if (view === 'calm') toggleCalmMode();
   else if (view === 'refresh') refreshTelemetryNow(true);

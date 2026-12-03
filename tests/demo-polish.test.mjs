@@ -144,3 +144,38 @@ test('Slice 13 panel polish: hero --tmux-socket toggle, guide verify link, dedup
  assert.match(css,/\.header-view-capsule \.header-icon\s*\{[^}]*width:\s*28px;\s*height:\s*28px;/);
  assert.match(css,/\.topbar-brand-desktop \.live-dot\s*\{[^}]*min-height:\s*24px;/);
 });
+
+test('Slice 22 /demo controllers: ⌘K ! scope jumps to By Epic Gantt and Share Card Epics/Shift mode renders with 0 network calls',async ()=>{
+ const RigDomain = await import('../openrig/assets/domain/index.js');
+ const RigOntology = await import('../openrig/assets/ontology/index.js');
+ const f = fixture('/demo');
+ Object.assign(f.context, RigDomain, RigOntology);
+ const dom = {
+  commandPalette: { classList: { add(){}, remove(){}, contains(){ return true; } } },
+  paletteInput: { value: '', placeholder: '', focus(){}, setSelectionRange(){} },
+  paletteResults: { innerHTML: '', querySelector(){ return null; }, querySelectorAll(){ return []; } },
+  paletteScopeBar: { innerHTML: '' },
+  paletteScopeChip: { textContent: '', style: {} },
+  paletteFooter: { innerHTML: '' },
+  shareCardModal: { classList: { add(){}, remove(){}, contains(){ return true; } } },
+  shareCardModalBody: { innerHTML: '' },
+  copyToast: { textContent: '', style: {} }
+ };
+ f.context.document.getElementById = id => dom[id] || null;
+ f.run(`deckLang='en'; localizeDemoData('en'); rebuildDemoIntelligence(); renderGantt=()=>{}; renderTopology=()=>{}; syncGanttControlsUi=()=>{}; updateGraphLayoutSwitchUi=()=>{}`);
+ f.run(`openCommandPalette('!')`);
+ assert.match(dom.paletteScopeBar.innerHTML, /Epics &amp; shifts/);
+ assert.match(dom.paletteResults.innerHTML, /Epic:/);
+ assert.match(dom.paletteResults.innerHTML, /Active shift:/);
+ const epicIdx = f.run(`paletteResults.findIndex(i => i.action && i.action.type === 'gantt_epic')`);
+ assert.ok(epicIdx >= 0, 'demo palette must include at least one Epic item');
+ f.run(`executePaletteItem(${epicIdx})`);
+ assert.equal(f.run('centerViewMode'), 'gantt');
+ assert.equal(f.run('ganttGroupBy'), 'epic');
+ assert.ok(String(f.run('ganttSearchQuery')).length > 0);
+
+ f.run(`openShareCardModal('epics'); setShareWindow('shift'); toggleShareAnonymize()`);
+ assert.match(dom.shareCardModalBody.innerHTML, /EPIC DELIVERY &amp; QA TAX/);
+ assert.match(dom.shareCardModalBody.innerHTML, /btnShareModeEpics/);
+ assert.equal(f.calls.length, 0, 'simulated /demo palette and share card controls must issue 0 live fetch requests');
+});

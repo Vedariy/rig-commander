@@ -714,6 +714,36 @@ function openSliceOnGantt(sliceName = '') {
   }
 }
 
+function openEpicOnGantt(epicName = '') {
+  const clean = String(epicName || '').trim();
+  if (clean && ganttWindowH < 24) {
+    const items = typeof getGanttItems === 'function' ? getGanttItems() : [];
+    const cutoff = Date.now() - ganttWindowH * 3600 * 1000;
+    const low = clean.toLowerCase();
+    const inCurWindow = items.some(it => {
+      if (!it) return false;
+      const hay = `${it.slice || ''} ${it.chain || ''} ${it.mission || ''} ${it.epic || ''} ${it.project || ''} ${it.rigId || ''}`.toLowerCase();
+      return hay.includes(low) && new Date(it.endAt || it.claimedAt || it.createdAt || 0).getTime() >= cutoff;
+    });
+    if (!inCurWindow) {
+      ganttWindowH = 24;
+      document.querySelectorAll('[data-gantt-window]').forEach(b => {
+        b.classList.toggle('active', Number(b.getAttribute('data-gantt-window')) === 24);
+      });
+    }
+  }
+  ganttFocusChain = null;
+  ganttMode = 'timeline';
+  ganttGroupBy = 'epic';
+  ganttSearchQuery = clean;
+  if (clean) ganttRigCollapseOverrides[clean] = false;
+  syncGanttControlsUi();
+  setCenterView('gantt');
+  if (typeof showToast === 'function') {
+    showToast(td('advisor.epicOpened', { epic: clean || 'all' }));
+  }
+}
+
 function renderHarnessQuickKeys(agent, statusElId = 'cmdSendStatus') {
   return InspectorView.renderHarnessQuickKeys(getInspectorViewDeps(), agent, statusElId);
 }

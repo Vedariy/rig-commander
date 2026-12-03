@@ -319,6 +319,7 @@ async function refreshTelemetryNow(force = false) {
     window.LIVE_FLEET_USAGE = snapshot.fleetUsageSummary;
     window.LIVE_GIT_RADAR = snapshot.gitRadar || data.gitRadar || null;
     window.LIVE_SHIFT_META = data.shiftHistoryMeta || null;
+    window.LIVE_SHIFT_LEDGER = data.shiftLedger || null;
     window.LIVE_SHIFT_DECISIONS = Array.isArray(data.shiftDecisionEvents) ? data.shiftDecisionEvents : [];
     window.LIVE_EVALUATOR_SUMMARY = data.evaluator || null;
     if (typeof updateShiftDigestBadge === 'function') updateShiftDigestBadge();
@@ -939,18 +940,21 @@ function renderTriageStrip() {
   // Fleet Intelligence Recommendations (ADR-0009 Modular Monolith)
   if (window.LIVE_INTELLIGENCE && Array.isArray(window.LIVE_INTELLIGENCE.topRecommendations)) {
     const allIntel = Array.isArray(window.LIVE_INTELLIGENCE.allFindings) ? window.LIVE_INTELLIGENCE.allFindings : [];
-    for (const rec of window.LIVE_INTELLIGENCE.topRecommendations) {
+    for (const rawRec of window.LIVE_INTELLIGENCE.topRecommendations) {
+      const rec = typeof localizeFindingForLang === 'function' ? localizeFindingForLang(rawRec, deckLang) : rawRec;
       const prio = rec.severity === 'p0_urgent' ? 0.5 : rec.severity === 'p1_high' ? 1.2 : rec.severity === 'p2_medium' ? 2.2 : 3.2;
       const seatId = rec.actionPlan?.seatTarget || rec.metrics?.affectedSeats?.[0] || '';
       if (currentRigFilter !== 'all' && seatId && !inCurrentRig(seatId)) continue;
       const affected = Array.isArray(rec.metrics?.affectedSeats) ? rec.metrics.affectedSeats : [];
-      if (currentRigFilter !== 'all' && !seatId && !affected.some(inCurrentRig)) continue;
+      if (currentRigFilter !== 'all' && !seatId && affected.length > 0 && !affected.some(inCurrentRig)) continue;
+      const recRigIds = Array.isArray(rec.metrics?.rigIds) ? rec.metrics.rigIds : [];
+      if (currentRigFilter !== 'all' && !seatId && affected.length === 0 && recRigIds.length > 0 && !recRigIds.some(r => rigInScope(currentRigFilter, r))) continue;
       const recSlice = rec.metrics?.affectedSlices?.[0] || rec.actionPlan?.params?.slice || rec.actionPlan?.sliceTarget || rec.metrics?.slice || '';
-      if (currentRigFilter !== 'all' && recSlice && !scopedLanes.some(l => l.id === recSlice)) continue;
+      if (currentRigFilter !== 'all' && recSlice && recRigIds.length === 0 && !scopedLanes.some(l => l.id === recSlice)) continue;
       const seatObj = AGENTS.find(x => x.id === seatId) || null;
       // The native CTX card already ranks this signal by the measured context level.
       if (rec.detectorId === 'quality.context_entropy' && seatObj && getSeatTriageSignal(seatObj)) continue;
-      const baseAction = resolveActionFromFinding(rec.actionPlan, seatObj) ||
+      const baseAction = resolveActionFromFinding(rec.actionPlan, seatObj, deckLang) ||
         { id: 'focus_seat', transport: 'select_seat', seatId, payload: '', label: td('diag.inspectBtn'), tone: 'default' };
       const action = { ...baseAction, findingId: rec.id || '' };
       if (action.transport === 'select_seat') {

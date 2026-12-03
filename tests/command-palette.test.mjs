@@ -163,3 +163,145 @@ test('triageQueueItems on real-world shapes: hides daemon noise, knows hidden in
   assert.equal(tri2.items[0].reason, 'destination_stopped');
   assert.equal(tri2.seatRemediations[0].recommended, 'inspect_only');
 });
+
+test('Slice 22: ⌘K Palette indexes Epics, Named Shifts, ! scope prefix, and routes EpicFinOpsDetector findings in EN & RU', () => {
+  assert.deepEqual(parsePaletteQuery('!stalled'), { scope: 'epic', text: 'stalled' });
+  assert.deepEqual(parsePaletteQuery('!  shift '), { scope: 'epic', text: 'shift' });
+
+  const ruFindings = [
+    {
+      id: 'finops-qa-tax-pay-retry',
+      detectorId: 'finops.qa_tax',
+      severity: 'p1_high',
+      category: 'budget',
+      title: '🔥 Высокий QA-налог по слайсу pay-retry',
+      summary: 'Слайс pay-retry сжёг ~$1.40',
+      metrics: {
+        affectedSeats: [],
+        affectedSlices: ['pay-retry'],
+        displayTitle: 'pay-retry',
+        epic: 'pay',
+        hasMeter: true,
+        isActive: true,
+        qaTaxUsd: 1.4,
+        qaTaxPct: 42,
+        totalUsd: 3.3,
+        qaRounds: 3,
+        reworkLoops: 2
+      },
+      actionPlan: { kind: 'open_gantt_slice', params: { slice: 'pay-retry' }, label: '📊 Разобрать на Ганте' }
+    },
+    {
+      id: 'epic-stalled-auth',
+      detectorId: 'epics.stalled_shift',
+      severity: 'p1_high',
+      category: 'ceremony',
+      title: '⏸ Эпик «auth» завис на 3 смены (33%)',
+      summary: 'За 3 смены прогресс по эпику «auth» не сдвинулся',
+      metrics: {
+        affectedSeats: [],
+        affectedSlices: ['auth-token', 'auth-sso'],
+        epic: 'auth',
+        hasMeter: true,
+        shiftsSpan: 3,
+        completedCount: 1,
+        totalSlices: 3,
+        remainingSlices: 2,
+        progressPct: 33,
+        estUsd: 4.2
+      },
+      actionPlan: { kind: 'open_shift_digest', params: { epic: 'auth' }, label: '🌅 Открыть Сводку смены' }
+    }
+  ];
+
+  const epics = [
+    {
+      epic: 'auth',
+      completedCount: 1,
+      totalSlices: 3,
+      progressPct: 33,
+      blockedCount: 1,
+      hasMeter: true,
+      totalUsd: 4.2,
+      qaTaxUsd: 0,
+      qaTaxPct: 0,
+      firstPassRatePct: 100,
+      shiftsSpan: 3,
+      stalled: true,
+      slices: ['auth-token', 'auth-sso', 'auth-mfa']
+    },
+    {
+      epic: 'pay',
+      completedCount: 1,
+      totalSlices: 2,
+      progressPct: 50,
+      blockedCount: 0,
+      hasMeter: true,
+      totalUsd: 3.3,
+      qaTaxUsd: 1.4,
+      qaTaxPct: 42,
+      firstPassRatePct: 50,
+      shiftsSpan: 1,
+      stalled: false,
+      slices: [{ slice: 'pay-retry' }, { slice: 'pay-webhook' }]
+    }
+  ];
+
+  const shifts = {
+    activeShift: { shiftId: 'shift-cur', label: 'Day Shift 03.12', startedAt: '2026-12-03T08:00:00.000Z' },
+    recentShifts: [
+      { shiftId: 'shift-prev-1', label: 'Night Shift 02.12', note: 'Closed auth-token', kpis: { completedSlicesCount: 2, spendDeltaUsd: 5.15 } }
+    ],
+    canRotate: true,
+    canSendTelegram: true
+  };
+
+  const idxEn = buildPaletteIndex({
+    seats: [{ id: 'dev-coder@core', state: 'working' }],
+    epics,
+    shifts,
+    findings: ruFindings,
+    lang: 'en',
+    isLive: true
+  });
+
+  // `!` scope filters strictly to epics & shifts items
+  const epicScoped = rankPaletteItems(idxEn, '!');
+  assert.ok(epicScoped.length >= 4);
+  assert.ok(epicScoped.every(it => it.kind === 'epic'));
+
+  // Stalled epic outranks normal epic and jumps to By Epic Gantt
+  const stalledHits = rankPaletteItems(idxEn, '!stalled');
+  assert.equal(stalledHits[0].id, 'epic:auth');
+  assert.deepEqual(stalledHits[0].action, { type: 'gantt_epic', seatId: '', payload: 'auth' });
+  assert.equal(stalledHits[0].risk, 'read');
+  assert.ok(stalledHits[0].subtitle.includes('STALLED'));
+
+  // Searching a child slice name surfaces its parent Epic
+  const byChildSlice = rankPaletteItems(idxEn, '!pay-webhook');
+  assert.equal(byChildSlice[0].id, 'epic:pay');
+  assert.ok(byChildSlice[0].subtitle.includes('QA tax ~$1.40 (42%)'));
+
+  // Shifts: active, rotate form (read-safe), archived shift, and 2-step guarded Telegram write
+  const rotateItem = idxEn.find(i => i.id === 'shift:rotate');
+  assert.equal(rotateItem.risk, 'read', 'opening rotation form must be read-safe, never immediate write');
+  assert.equal(rotateItem.action.type, 'shift_rotate_form');
+
+  const tgItem = idxEn.find(i => i.id === 'shift:telegram');
+  assert.equal(tgItem.risk, 'write', 'outbound Telegram dispatch requires 2-step Enter confirmation');
+  assert.equal(tgItem.targetLabel, 'Telegram');
+  assert.equal(tgItem.action.type, 'shift_telegram');
+
+  const archItem = idxEn.find(i => i.id === 'shift:shift-prev-1');
+  assert.deepEqual(archItem.action, { type: 'shift_record', seatId: '', payload: 'shift-prev-1' });
+  assert.ok(archItem.subtitle.includes('2 closed'));
+
+  // Findings from backend (RU) are dynamically localized to EN and routed to exact slice / shift digest
+  const qaFindingItem = idxEn.find(i => i.id === 'finding:finops-qa-tax-pay-retry');
+  assert.ok(qaFindingItem.title.includes('High QA rework tax on pay-retry'), 'RU backend finding must localize to EN');
+  assert.deepEqual(qaFindingItem.action, { type: 'gantt_slice', seatId: '', payload: 'pay-retry' });
+
+  const stalledFindingItem = idxEn.find(i => i.id === 'finding:epic-stalled-auth');
+  assert.ok(stalledFindingItem.title.includes('Epic "auth" stalled across 3 shifts'));
+  assert.deepEqual(stalledFindingItem.action, { type: 'shift_digest', seatId: '', payload: 'auth' });
+});

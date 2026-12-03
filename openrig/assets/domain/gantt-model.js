@@ -200,11 +200,29 @@ export function normalizeGanttSpans(rawItems = [], {
     });
   }
 
-  // Annotate per-chain QA rounds and bounce-back rework steps chronologically
+  // Annotate per-chain QA rounds, bounce-back rework steps & pre-filter Epic membership
   const byChain = new Map();
   for (const sp of inWindow) {
     if (!byChain.has(sp.chain)) byChain.set(sp.chain, []);
     byChain.get(sp.chain).push(sp);
+  }
+
+  const chainEntries = [];
+  for (const [chainKey, list] of byChain.entries()) {
+    const first = list[0] || {};
+    const cleanSlice = String(chainKey || '').replace(/^slice:/i, '').trim();
+    chainEntries.push({
+      chainKey,
+      slice: cleanSlice || first.label || '',
+      explicitEpic: first.mission || first.epic || '',
+      project: first.project || '',
+      rigId: first.rigId || 'local'
+    });
+  }
+  const annotatedChains = inferEpicGroups(chainEntries);
+  const epicByChain = new Map(annotatedChains.map(c => [c.chainKey, c.epic || 'general']));
+  for (const sp of inWindow) {
+    sp.inferredEpic = epicByChain.get(sp.chain) || 'general';
   }
 
   let qaBounceCount = 0;
@@ -319,7 +337,7 @@ export function normalizeGanttSpans(rawItems = [], {
   }
   if (queryNorm) {
     filtered = filtered.filter(sp => {
-      const hay = `${sp.slice || ''} ${sp.chain || ''} ${sp.from || ''} ${sp.to || ''} ${sp.summary || ''} ${sp.id || ''} ${sp.gate || ''}`.toLowerCase();
+      const hay = `${sp.slice || ''} ${sp.chain || ''} ${sp.inferredEpic || ''} ${sp.mission || ''} ${sp.project || ''} ${sp.rigId || ''} ${sp.from || ''} ${sp.to || ''} ${sp.summary || ''} ${sp.id || ''} ${sp.gate || ''}`.toLowerCase();
       return hay.includes(queryNorm);
     });
   }
@@ -512,7 +530,7 @@ export function groupGanttLanesByEpic(lanes = []) {
     return {
       lane,
       slice: cleanSlice || lane.label || '',
-      explicitEpic: firstSpan.mission || firstSpan.epic || '',
+      explicitEpic: firstSpan.mission || firstSpan.epic || firstSpan.inferredEpic || '',
       project: firstSpan.project || '',
       rigId: lane.rigId || 'local'
     };

@@ -48,7 +48,9 @@ function findingInCurrentRig(finding) {
   if (currentRigFilter === 'all') return true;
   const target = finding.actionPlan?.seatTarget;
   if (target) return inCurrentRig(target);
-  return rigInScope(currentRigFilter, finding.rigId) || (finding.metrics?.affectedSeats || []).some(inCurrentRig) ||
+  return rigInScope(currentRigFilter, finding.rigId) ||
+    (finding.metrics?.rigIds || []).some(r => rigInScope(currentRigFilter, r)) ||
+    (finding.metrics?.affectedSeats || []).some(inCurrentRig) ||
     (finding.metrics?.affectedSlices || []).some(id => getVisibleSliceLanes().some(l => l.id === id));
 }
 
@@ -156,12 +158,17 @@ document.addEventListener('keydown', e => {
 
 // ===== Stage 7: Viral Daily Fleet Receipt / Share Card PNG Export (Item 6) =====
 let shareCardAnonymize = null; // null = auto (true on live fleet, false on demo)
+let shareCardMode = 'finops'; // 'finops' | 'epics'
+let shareWindowOverride = null; // null | 'shift'
 let latestShareCardModel = null;
 let latestShareCardSvg = '';
 
-function openShareCardModal() {
+function openShareCardModal(initialMode = null) {
   if (shareCardAnonymize === null) {
     shareCardAnonymize = Boolean(IS_LIVE);
+  }
+  if (initialMode === 'epics' || initialMode === 'finops') {
+    shareCardMode = initialMode;
   }
   const modal = document.getElementById('shareCardModal');
   if (modal) modal.classList.add('open');
@@ -178,14 +185,40 @@ function toggleShareAnonymize() {
   renderShareCardModal();
 }
 
+function setShareCardMode(mode) {
+  shareCardMode = mode === 'epics' ? 'epics' : 'finops';
+  renderShareCardModal();
+}
+
+function getActiveShiftForShareCard() {
+  if (IS_LIVE) {
+    return (window.LIVE_SHIFT_LEDGER && window.LIVE_SHIFT_LEDGER.activeShift)
+      || (typeof lastLoadedShiftDigest === 'object' && lastLoadedShiftDigest && lastLoadedShiftDigest.activeShift)
+      || (window.LIVE_SHIFT_META && window.LIVE_SHIFT_META.activeShift)
+      || null;
+  }
+  const demoLedger = typeof ensureDemoShiftLedger === 'function' ? ensureDemoShiftLedger() : null;
+  return (demoLedger && demoLedger.activeShift) || null;
+}
+
 function setShareWindow(wk) {
-  setBudgetWindow(wk);
+  if (wk === 'shift') {
+    shareWindowOverride = 'shift';
+  } else {
+    shareWindowOverride = null;
+    setBudgetWindow(wk);
+  }
   renderShareCardModal();
 }
 
 function renderShareCardModal() {
   const body = document.getElementById('shareCardModalBody');
   if (!body || typeof buildShareCardModel !== 'function' || typeof renderShareCardSvg !== 'function') return;
+
+  const activeShift = getActiveShiftForShareCard();
+  const effectiveWindowKey = (shareWindowOverride === 'shift' && activeShift && activeShift.startedAt)
+    ? 'shift'
+    : budgetWindow;
 
   const finops = typeof computeFleetFinOpsReport === 'function'
     ? computeFleetFinOpsReport({
@@ -201,28 +234,46 @@ function renderShareCardModal() {
   const ganttItems = typeof getGanttItems === 'function'
     ? getGanttItems()
     : (Array.isArray(window.LIVE_GANTT) ? window.LIVE_GANTT : []);
+  const openQueueItems = IS_LIVE
+    ? (Array.isArray(LIVE_OPEN_QUEUE) ? LIVE_OPEN_QUEUE : [])
+    : (Array.isArray(window.DEMO_OPEN_QUEUE) ? window.DEMO_OPEN_QUEUE : []);
   const health = (window.LIVE_INTELLIGENCE && typeof window.LIVE_INTELLIGENCE.healthScore === 'number')
     ? window.LIVE_INTELLIGENCE.healthScore
     : 85;
 
   latestShareCardModel = buildShareCardModel({
     agents: AGENTS,
+    seatUsage: window.LIVE_SEAT_USAGE || null,
     rigFilter: currentRigFilter,
     ganttItems,
+    openQueueItems,
     finopsReport: finops,
-    windowKey: budgetWindow,
+    windowKey: effectiveWindowKey,
+    cardMode: shareCardMode,
+    activeShift,
     healthScore: currentRigFilter === 'all' ? health : null,
     anonymize: Boolean(shareCardAnonymize),
     lang: deckLang
   });
   latestShareCardSvg = renderShareCardSvg(latestShareCardModel);
 
+  const windowBtns = [
+    ['h24', td('finops.win24h')],
+    ['d7', td('finops.win7d')],
+    ['session', td('finops.winSession')],
+    ...(activeShift && activeShift.startedAt ? [['shift', td('share.winShift')]] : [])
+  ];
+
   body.innerHTML = `
     <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; font-family:var(--font-mono); font-size:11.5px;">
       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span style="display:inline-flex; background:rgba(8,14,28,0.92); border:1px solid rgba(148,163,184,0.22); border-radius:7px; padding:2px; gap:2px; margin-right:4px;" role="tablist">
+          <button type="button" id="btnShareModeFinops" class="hud-segment-btn ${shareCardMode === 'finops' ? 'active' : ''}" onclick="setShareCardMode('finops')">${escapeHtml(td('share.modeFinops'))}</button>
+          <button type="button" id="btnShareModeEpics" class="hud-segment-btn ${shareCardMode === 'epics' ? 'active' : ''}" onclick="setShareCardMode('epics')">${escapeHtml(td('share.modeEpics'))}</button>
+        </span>
         <span style="color:#94a3b8;">${td('finops.windowLabel')}</span>
-        ${[['h24', td('finops.win24h')], ['d7', td('finops.win7d')], ['session', td('finops.winSession')]].map(([wk, lbl]) => `
-          <button type="button" class="hud-segment-btn ${budgetWindow === wk ? 'active' : ''}" onclick="setShareWindow('${wk}')">${escapeHtml(lbl)}</button>
+        ${windowBtns.map(([wk, lbl]) => `
+          <button type="button" class="hud-segment-btn ${effectiveWindowKey === wk ? 'active' : ''}" onclick="setShareWindow('${wk}')">${escapeHtml(lbl)}</button>
         `).join('')}
         <button type="button" id="btnShareAnonymize" class="action-pill" style="margin-left:6px; border-color:${shareCardAnonymize ? '#00ff9d' : 'rgba(148,163,184,0.35)'}; color:${shareCardAnonymize ? '#6ee7b7' : '#cbd5e1'};" onclick="toggleShareAnonymize()">
           ${escapeHtml(td('share.anonymize'))}: <b>${shareCardAnonymize ? 'ON' : 'OFF'}</b>
@@ -275,7 +326,8 @@ async function downloadShareCardPng() {
     const dataUrl = await renderShareCardPngDataUrl();
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `rigcommander-receipt-${budgetWindow}-${(latestShareCardModel && latestShareCardModel.dateStr) || 'today'}.png`;
+    const wkTag = (latestShareCardModel && latestShareCardModel.windowKey) || budgetWindow;
+    a.download = `rigcommander-${shareCardMode}-${wkTag}-${(latestShareCardModel && latestShareCardModel.dateStr) || 'today'}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();

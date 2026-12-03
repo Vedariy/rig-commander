@@ -88,3 +88,103 @@ export function inferEpicGroups(sliceEntries = []) {
     return { ...s, epic: fallback || 'general' };
   });
 }
+
+/**
+ * Localizes structured EpicFinOpsDetector findings (`finops.qa_tax`, `epics.stalled_shift`)
+ * into English or Russian on the fly without refetching telemetry.
+ */
+export function localizeFindingForLang(finding, lang = 'en') {
+  if (!finding || typeof finding !== 'object') return finding;
+  const det = finding.detectorId;
+  if (det !== 'finops.qa_tax' && det !== 'epics.stalled_shift') return finding;
+
+  const en = lang !== 'ru';
+  const m = finding.metrics || {};
+
+  if (det === 'finops.qa_tax') {
+    const slice = (Array.isArray(m.affectedSlices) && m.affectedSlices[0]) || finding.actionPlan?.params?.slice || '';
+    const displayTitle = m.displayTitle || slice || 'slice';
+    const epic = m.epic || 'general';
+    const qaTaxUsd = Number(m.qaTaxUsd) || 0;
+    const qaTaxPct = Number(m.qaTaxPct) || 0;
+    const totalUsd = Number(m.totalUsd) || 0;
+    const qaRounds = Number(m.qaRounds) || 0;
+    const reworkLoops = Number(m.reworkLoops) || 0;
+    const hasMeter = typeof m.hasMeter === 'boolean' ? m.hasMeter : (qaTaxUsd > 0 || totalUsd > 0);
+    const isActive = typeof m.isActive === 'boolean' ? m.isActive : (finding.severity !== 'p3_info');
+
+    const costPart = hasMeter && qaTaxUsd > 0
+      ? (en ? `~$${qaTaxUsd.toFixed(2)} (${qaTaxPct}% of ~$${totalUsd.toFixed(2)})` : `~$${qaTaxUsd.toFixed(2)} (${qaTaxPct}% от ~$${totalUsd.toFixed(2)})`)
+      : (en ? `${qaRounds} QA rnd / ${reworkLoops} rework` : `${qaRounds} раунд. QA / ${reworkLoops} возврат.`);
+
+    const title = isActive
+      ? (en ? `🔥 High QA rework tax on ${displayTitle}: ${costPart}` : `🔥 Высокий QA-налог по слайсу ${displayTitle}: ${costPart}`)
+      : (en ? `📊 QA rework retrospective for ${displayTitle}: ${costPart}` : `📊 Ретроспектива QA-налога ${displayTitle}: ${costPart}`);
+
+    const summary = hasMeter && qaTaxUsd > 0
+      ? (en
+          ? `Slice "${displayTitle}" (epic ${epic}) burned ~$${qaTaxUsd.toFixed(2)} (${qaTaxPct}%) on repeat QA rounds and post-QA fixes (${qaRounds} QA, ${reworkLoops} rework). Open Task Gantt to inspect bounce-backs.`
+          : `Слайс «${displayTitle}» (эпик ${epic}) сжёг ~$${qaTaxUsd.toFixed(2)} (${qaTaxPct}%) на повторных проходах QA и доработках (${qaRounds} QA, ${reworkLoops} возврат.). Откройте Гант задач, чтобы проверить причину откатов.`)
+      : (en
+          ? `Slice "${displayTitle}" (epic ${epic}) went through ${qaRounds} QA rounds with ${reworkLoops} rework bounce-backs. Open Task Gantt to break the ping-pong loop.`
+          : `Слайс «${displayTitle}» (эпик ${epic}) прошёл ${qaRounds} раундов QA с ${reworkLoops} возвратами на доработку. Откройте Гант, чтобы устранить цикл пинг-понга.`);
+
+    const roiEstimate = hasMeter && qaTaxUsd > 0
+      ? (en ? `−$${qaTaxUsd.toFixed(2)} rework` : `−$${qaTaxUsd.toFixed(2)} доработки`)
+      : (en ? `−${reworkLoops} QA loops` : `−${reworkLoops} цикл. QA`);
+
+    const actionPlan = finding.actionPlan
+      ? {
+          ...finding.actionPlan,
+          label: en ? '📊 Inspect on Gantt' : '📊 Разобрать на Ганте'
+        }
+      : finding.actionPlan;
+
+    return {
+      ...finding,
+      title,
+      summary,
+      metrics: { ...m, roiEstimate },
+      actionPlan
+    };
+  }
+
+  const epic = m.epic || finding.actionPlan?.params?.epic || 'epic';
+  const shiftsSpan = Number(m.shiftsSpan) || 2;
+  const progressPct = Number(m.progressPct) || 0;
+  const completedCount = Number(m.completedCount) || 0;
+  const totalSlices = Number(m.totalSlices) || 0;
+  const remaining = typeof m.remainingSlices === 'number'
+    ? m.remainingSlices
+    : Math.max(0, totalSlices - completedCount);
+  const estUsd = Number(m.estUsd) || 0;
+  const hasMeter = typeof m.hasMeter === 'boolean' ? m.hasMeter : (estUsd > 0);
+  const costSuffix = hasMeter && estUsd > 0 ? ` · ~$${estUsd.toFixed(2)}` : '';
+
+  const title = en
+    ? `⏸ Epic "${epic}" stalled across ${shiftsSpan} shifts (${progressPct}%${costSuffix})`
+    : `⏸ Эпик «${epic}» завис на ${shiftsSpan} смены (${progressPct}%${costSuffix})`;
+
+  const summary = en
+    ? `Progress on epic "${epic}" has not advanced across ${shiftsSpan} shifts (${completedCount}/${totalSlices} done, ${progressPct}%). Open Shift Digest to clear blockers or rebalance slices.`
+    : `За ${shiftsSpan} смены прогресс по эпику «${epic}» не сдвинулся (${completedCount}/${totalSlices} сдано, ${progressPct}%). Откройте Сводку смены, чтобы снять блокеры или перераспределить слайсы.`;
+
+  const roiEstimate = en
+    ? `Unblock epic (${remaining} sl.)`
+    : `Разблокировка эпика (${remaining} сл.)`;
+
+  const actionPlan = finding.actionPlan
+    ? {
+        ...finding.actionPlan,
+        label: en ? '🌅 Open Shift Digest' : '🌅 Открыть Сводку смены'
+      }
+    : finding.actionPlan;
+
+  return {
+    ...finding,
+    title,
+    summary,
+    metrics: { ...m, roiEstimate },
+    actionPlan
+  };
+}

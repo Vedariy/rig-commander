@@ -390,9 +390,15 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
   if (intelligence && Array.isArray(intelligence.allFindings)) {
     for (const f of intelligence.allFindings) {
       const targetSeatId = (f.actionPlan && f.actionPlan.seatTarget) || (f.metrics && f.metrics.affectedSeats && f.metrics.affectedSeats[0]) || null;
+      const sitTarget = targetSeatId
+        || (f.detectorId === 'epics.stalled_shift' ? f.metrics?.epic : '')
+        || (f.metrics && f.metrics.affectedSlices && f.metrics.affectedSlices[0])
+        || (f.metrics && f.metrics.epic)
+        || f.id
+        || 'fleet';
       const sevMap = { p0_urgent: 'P0', p1_high: 'P1', p2_medium: 'P2', p3_info: 'P3' };
       pushSituation({
-        situationId: `finding:${f.detectorId}:${targetSeatId || 'fleet'}`,
+        situationId: `finding:${f.detectorId}:${sitTarget}`,
         severity: sevMap[f.severity] || 'P3',
         category: f.category || 'topology',
         targetSeatId,
