@@ -20,6 +20,8 @@ import { FleetIntelligenceEngine } from './lib/fleet-intelligence/index.mjs';
 import { ActionAuditLog, extractSeatBaseline } from './lib/action-audit.mjs';
 import {
   discoverUniversalFleet,
+  discoverRecentTranscripts,
+  enrichTerminalSeatContextFromTranscripts,
   buildUniversalGanttItems,
   mergeAdditiveUniversalFleet,
   isValidTmuxTarget,
@@ -74,6 +76,7 @@ import { sleepMs, parseAllowedTmuxKeys, createTmuxDispatcher } from './lib/tmux-
 import { ControlPlaneProbe, recordProbeLatency, probeControlPlane } from './lib/control-plane-probe.mjs';
 import { discoverSwarmFleets } from './lib/swarm-discovery.mjs';
 import { ProviderDriftGuard } from './lib/provider-drift-guard.mjs';
+import { createPluginHost } from './lib/plugin-host.mjs';
 
 function resolveReadOnlyMode(env = process.env, argv = process.argv) {
   const rawEnv = String((env && env.RIGCOMMANDER_READ_ONLY) || '').trim().toLowerCase();
@@ -1323,6 +1326,24 @@ async function serializeTelemetryVariant(obj) {
   return { json, gzip };
 }
 
+const TERMINAL_FALLBACK_TRANSCRIPT_TTL_MS = 15_000;
+let terminalFallbackTranscriptCache = { ts: 0, items: [] };
+
+async function getRecentTranscriptsForFallback() {
+  if (NO_SESSION_LOGS_MODE) return [];
+  const now = Date.now();
+  if (now - terminalFallbackTranscriptCache.ts < TERMINAL_FALLBACK_TRANSCRIPT_TTL_MS) {
+    return terminalFallbackTranscriptCache.items;
+  }
+  try {
+    const items = await discoverRecentTranscripts({ maxAgeMs: 24 * 3600_000, nowMs: now, limit: 24 });
+    terminalFallbackTranscriptCache = { ts: now, items };
+    return items;
+  } catch {
+    return terminalFallbackTranscriptCache.items;
+  }
+}
+
 async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false } = {}) {
   const rigKey = requestedRig || 'all';
   const [allRigs, registryRows] = await Promise.all([getRunningRigs(), fetchDaemonJson('/api/rigs')]);
@@ -1411,6 +1432,11 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
 
   if (discoveryMode === 'openrig' && nodes.length > 0) {
     nodes = await enrichOpenRigTerminalPrompts(nodes, { allowBackgroundSWR: true });
+    // Slice 31: honest cwd-based JSONL context fallback for terminal-runtime OpenRig seats
+    if (!NO_SESSION_LOGS_MODE && nodes.some(n => n && n.runtime === 'terminal' && typeof n.contextUsage?.usedPercentage !== 'number' && n.cwd)) {
+      const recentTr = await getRecentTranscriptsForFallback();
+      nodes = enrichTerminalSeatContextFromTranscripts(nodes, recentTr);
+    }
     // Additive non-OpenRig local tmux agent discovery (Claude/Codex/Gemini/Aider/OpenCode/Goose/Devin)
     if (process.env.RIGCOMMANDER_DISABLE_ADDITIVE_TMUX !== '1') {
       const additiveUniversal = await discoverUniversalFleet({
@@ -2275,6 +2301,20 @@ registerAutoConsentRoutes(registry, { autoConsent, invalidateTelemetryCache });
 registerGitShiftRoutes(registry, {
   getPort, remoteAccess, selfUpdater, getFleetSnapshot, boundedMapSet, getTelemetryBundle, shiftHistory, shiftLedger, sseHub, actionAudit, telegramBridge, readOnlyMode: READ_ONLY_MODE
 });
+
+const pluginHost = createPluginHost({
+  stateDir: resolvedStateDir,
+  envPlugins: process.env.RIGCOMMANDER_PLUGINS || '',
+  licensePublicKeyPem: process.env.RIGCOMMANDER_LICENSE_PUBKEY_PEM || '',
+  readOnly: READ_ONLY_MODE,
+  resilience,
+  routeRegistry: registry,
+  sseHub,
+  shiftHistory
+});
+registry.get('/api/plugins', async ({ json }) => {
+  await json(200, { ok: true, ...pluginHost.getStatus() });
+});
 async function attachSeatTerminal({ isRemote, json, body: payload }) {
   if (READ_ONLY_MODE) {
     await json(403, READ_ONLY_ERROR_BODY);
@@ -2604,7 +2644,7 @@ server.on('listening', () => { remoteAccess.port = getPort(); });
 server.on('close', () => { autoConsent.dispose(); });
 
 export {
-  server, resilience, autoConsent,
+  server, resilience, autoConsent, pluginHost,
   READ_ONLY_MODE,
   NO_SESSION_LOGS_MODE,
   REDACT_LIVE_CAPTURE,
@@ -2642,6 +2682,7 @@ const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === fileUR
 if (isMainModule) {
   shiftHistory.loadSync();
   shiftLedger.loadSync();
+  void pluginHost.loadConfiguredPlugins().catch(() => {});
   if (!READ_ONLY_MODE && telegramBridge.isConfigured()) {
     telegramBridge.startPolling();
   }

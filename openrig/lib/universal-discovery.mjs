@@ -609,3 +609,122 @@ export function buildUniversalGanttItems(nodes = [], nowMs = Date.now()) {
   }
   return items.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
+
+function normalizeCwdKey(cwd) {
+  const s = String(cwd || '').trim();
+  if (!s || !path.isAbsolute(s)) return '';
+  return s.replace(/\/+$/, '') || '/';
+}
+
+function inferExpectedJsonlRuntime(node) {
+  const hay = [
+    node?.detectedHarness,
+    node?.detectedModel,
+    node?.modelObservation?.model,
+    node?.model,
+    node?.harness
+  ].filter(Boolean).join(' ').toLowerCase();
+  if (!hay) return null; // unknown -> allow unambiguous Claude or Codex JSONL
+  if (/(?:gemini|argon|neon|helium|antigravity|agy|devin|swe-2|aider|pi\b)/i.test(hay)) {
+    return 'incompatible'; // never attach Claude/Codex JSONL to non-Claude/Codex harness
+  }
+  if (/(?:claude|opus|sonnet|haiku|anthropic)/i.test(hay)) return 'claude-code';
+  if (/(?:codex|gpt-|o1|o3|o4)/i.test(hay)) return 'codex';
+  return null;
+}
+
+/**
+ * Pure `cwd`-based JSONL context fallback for `terminal`-runtime OpenRig seats
+ * whose daemon reports unknown/missing `contextUsage` (Slice 31).
+ *
+ * Truthfulness & anti-collision guarantees:
+ * - Never overwrites seats that already have a numeric `contextUsage.usedPercentage`.
+ * - Never steals a `transcriptPath` already claimed by another seat.
+ * - Never attaches Claude/Codex JSONL to incompatible harnesses (Gemini / Agy / Devin / Pi).
+ * - If 2+ unmatched terminal seats share the exact same `(cwd, runtimeHint)` bucket,
+ *   leaves them untouched (`unknown`) rather than guessing.
+ */
+export function enrichTerminalSeatContextFromTranscripts(
+  nodes = [],
+  transcripts = [],
+  { nowMs = Date.now(), maxAgeMs = 24 * 3600_000 } = {}
+) {
+  if (!Array.isArray(nodes) || nodes.length === 0 || !Array.isArray(transcripts) || transcripts.length === 0) {
+    return Array.isArray(nodes) ? nodes : [];
+  }
+
+  const claimedPaths = new Set();
+  for (const n of nodes) {
+    const p = n?.contextUsage?.transcriptPath;
+    if (typeof p === 'string' && p.trim()) claimedPaths.add(p.trim());
+  }
+
+  // Identify eligible terminal seats lacking numeric contextUsage
+  const eligibleIndices = [];
+  const bucketCounts = new Map();
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n || n.runtime !== 'terminal') continue;
+    if (n.readOnlyTranscript || n.hasLivePane === false || n.intentionallyStopped === true) continue;
+    if (typeof n.contextUsage?.usedPercentage === 'number' && Number.isFinite(n.contextUsage.usedPercentage)) continue;
+    const cwdKey = normalizeCwdKey(n.cwd);
+    if (!cwdKey) continue;
+    const expectedRt = inferExpectedJsonlRuntime(n);
+    if (expectedRt === 'incompatible') continue;
+    const bucketKey = `${cwdKey}::${expectedRt || 'any'}`;
+    bucketCounts.set(bucketKey, (bucketCounts.get(bucketKey) || 0) + 1);
+    eligibleIndices.push({ idx: i, cwdKey, expectedRt, bucketKey });
+  }
+
+  if (eligibleIndices.length === 0) return nodes;
+
+  const usableTranscripts = transcripts
+    .filter(t => t && typeof t.filePath === 'string' && !claimedPaths.has(t.filePath)
+      && typeof t.usedPercentage === 'number' && Number.isFinite(t.usedPercentage)
+      && normalizeCwdKey(t.cwd)
+      && (nowMs - (Number(t.mtimeMs) || 0)) <= maxAgeMs)
+    .sort((a, b) => (Number(b.mtimeMs) || 0) - (Number(a.mtimeMs) || 0));
+
+  if (usableTranscripts.length === 0) return nodes;
+
+  const usedHere = new Set();
+  const next = nodes.slice();
+
+  for (const cand of eligibleIndices) {
+    // Ambiguity guard: never guess when multiple unmatched seats share the same cwd+harness bucket
+    if ((bucketCounts.get(cand.bucketKey) || 0) > 1) continue;
+    const node = next[cand.idx];
+    const startedMs = Date.parse(node.startedAt || node.sessionStartedAt || '') || 0;
+
+    const matching = usableTranscripts.filter(t => {
+      if (usedHere.has(t.filePath)) return false;
+      if (normalizeCwdKey(t.cwd) !== cand.cwdKey) return false;
+      if (cand.expectedRt && t.runtime !== cand.expectedRt) return false;
+      return true;
+    });
+    if (matching.length === 0) continue;
+
+    // Prefer transcript modified after session start (with 60s skew), else most recent in window
+    const best = (startedMs > 0
+      ? matching.find(t => (Number(t.mtimeMs) || 0) >= startedMs - 60_000)
+      : null) || matching[0];
+    if (!best) continue;
+
+    usedHere.add(best.filePath);
+    next[cand.idx] = {
+      ...node,
+      contextUsage: {
+        ...(node.contextUsage || {}),
+        status: 'estimated',
+        source: 'cwd_jsonl_fallback',
+        transcriptPath: best.filePath,
+        usedTokens: best.usedTokens,
+        contextWindowSize: best.contextWindowSize,
+        usedPercentage: best.usedPercentage,
+        observedAt: new Date(best.mtimeMs || nowMs).toISOString()
+      }
+    };
+  }
+
+  return next;
+}
