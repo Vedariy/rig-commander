@@ -10,6 +10,116 @@ import { getLiveHitlOptions } from '../assets/domain/prompt-parser.js';
 
 const NONCE_TTL_MS = 15 * 60_000;
 const MAX_NONCES = 200;
+const ALERT_DEDUP_TTL_MS = 60 * 60_000;
+
+export function escapeTelegramMd(str) {
+  return String(str || '').replace(/([_*`\[])/g, '\\$1');
+}
+
+export function formatTelegramShiftSummary(digest, lang = 'ru') {
+  if (!digest || typeof digest !== 'object') {
+    return lang === 'en' ? '🌅 *RigCommander Shift*\nNo shift data yet.' : '🌅 *Сводка смены RigCommander*\nДанных за смену пока нет.';
+  }
+  const en = lang === 'en';
+  const k = digest.kpis || {};
+  const shiftName = (digest.viewingShift && digest.viewingShift.label)
+    || (digest.activeShift && digest.activeShift.label)
+    || (en ? `Last ${digest.windowHours || 8}h` : `Последние ${digest.windowHours || 8}ч`);
+  const fin = digest.finopsSummary || null;
+  const cmp = digest.shiftComparison || null;
+  const histMap = digest.epicHistory || {};
+
+  const lines = [
+    `🌅 *${en ? 'RigCommander Shift' : 'Сводка смены'} — ${escapeTelegramMd(shiftName)}*`,
+    `• ${en ? 'Slices' : 'Слайсы'}: *${k.completedSlicesCount || 0}* ${en ? 'done' : 'сдано'} · *${k.activeSlicesCount || 0}* ${en ? 'active' : 'в работе'}${(k.blockedSlicesCount || 0) > 0 ? ` · 🔴 *${k.blockedSlicesCount}*` : ''}`,
+    `• ${en ? 'Attention now' : 'Внимание сейчас'}: *${k.openAttentionNowCount || 0}* (P0: ${k.p0NowCount || 0}) · ${en ? 'Incidents' : 'Инциденты'}: *${k.incidentsCount || 0}*`,
+    `• ${en ? 'Spend' : 'Расход'}: *~$${(Number(k.spendUsd) || 0).toFixed(2)}*${fin && fin.qaTaxUsd > 0 ? ` · 🔥 ${en ? 'QA tax' : 'QA-налог'} *~$${fin.qaTaxUsd.toFixed(2)}* (${fin.qaTaxPct}%)` : ''}`
+  ];
+
+  if (cmp) {
+    const fmtS = (n) => (n > 0 ? `+${n}` : `${n}`);
+    lines.push(`• ⇄ vs *${escapeTelegramMd(cmp.prevLabel)}*: ${en ? 'done' : 'сдано'} ${fmtS(cmp.completedDelta)}, ${en ? 'blocked' : 'блок.'} ${fmtS(cmp.blockedDelta)}`);
+  }
+
+  const epics = Array.isArray(digest.epicRollups) ? digest.epicRollups.slice(0, 5) : [];
+  if (epics.length > 0) {
+    lines.push('', en ? '*📦 Epics:*' : '*📦 Эпики:*');
+    for (const ep of epics) {
+      const icon = ep.status === 'blocked' ? '🔴' : (ep.status === 'done' ? '✅' : '🟢');
+      const hist = histMap[ep.epic];
+      const stallTxt = hist && hist.stalled && hist.shiftsSpan >= 2
+        ? ` · ⏸ ${en ? 'STALLED' : 'ЗАВИС'} (${hist.shiftsSpan}${en ? 'sh' : 'см'})`
+        : '';
+      const costTxt = ep.hasMeter && typeof ep.estUsd === 'number'
+        ? ` · ~$${ep.estUsd.toFixed(2)}${ep.qaTaxUsd > 0 ? ` (🔥$${ep.qaTaxUsd.toFixed(2)})` : ''}`
+        : '';
+      lines.push(`${icon} \`${ep.epic}\` ${ep.completedCount}/${ep.totalSlices} (${ep.progressPct}%)${costTxt}${stallTxt}`);
+    }
+  }
+
+  const attn = Array.isArray(digest.openAttentionNow) ? digest.openAttentionNow.slice(0, 3) : [];
+  if (attn.length > 0) {
+    lines.push('', en ? '*🚨 Needs Attention Now:*' : '*🚨 Требует внимания сейчас:*');
+    for (const item of attn) {
+      lines.push(`• [${String(item.severity || 'p1').toUpperCase()}] ${escapeTelegramMd(item.title)}`);
+    }
+  }
+
+  return lines.join('\n').slice(0, 3900);
+}
+
+export function formatTelegramEpicsSummary(digest, lang = 'ru') {
+  const en = lang === 'en';
+  const epics = Array.isArray(digest && digest.epicRollups) ? digest.epicRollups : [];
+  const histMap = (digest && digest.epicHistory) || {};
+  if (epics.length === 0) {
+    return en ? '📦 *RigCommander Epics*\nNo active epics in current window.' : '📦 *Эпики RigCommander*\nВ текущем окне нет активных эпиков.';
+  }
+  const lines = [en ? `📦 *RigCommander Epics (${epics.length})*` : `📦 *Эпики RigCommander (${epics.length})*`];
+  for (const ep of epics.slice(0, 10)) {
+    const icon = ep.status === 'blocked' ? '🔴' : (ep.status === 'done' ? '✅' : '🟢');
+    const hist = histMap[ep.epic];
+    const spanTxt = hist && hist.shiftsSpan >= 2
+      ? ` · 🕒${hist.shiftsSpan}${en ? 'sh' : 'см'}${hist.stalled ? (en ? ' ⏸STALLED' : ' ⏸ЗАВИС') : ''}`
+      : '';
+    const costTxt = ep.hasMeter && typeof ep.estUsd === 'number'
+      ? ` · ~$${ep.estUsd.toFixed(2)}${ep.qaTaxUsd > 0 ? ` · 🔥$${ep.qaTaxUsd.toFixed(2)} (${ep.qaTaxPct}%)` : ''}`
+      : '';
+    lines.push(`${icon} \`${ep.epic}\` — ${ep.completedCount}/${ep.totalSlices} (${ep.progressPct}%)${costTxt}${spanTxt}`);
+  }
+  return lines.join('\n').slice(0, 3900);
+}
+
+export function formatTelegramFinopsSummary(finops, lang = 'ru') {
+  const en = lang === 'en';
+  if (!finops || !finops.totals) {
+    return en ? '💰 *RigCommander FinOps*\nNo FinOps data yet.' : '💰 *FinOps RigCommander*\nДанных FinOps пока нет.';
+  }
+  const t = finops.totals;
+  const fpTxt = t.firstPassRatePct === null
+    ? (en ? 'no QA rounds' : 'нет QA-раундов')
+    : `${t.firstPassRatePct}% (${t.firstPassSlicesCount}/${t.qaMeasuredSlicesCount})`;
+  const lines = [
+    en ? '💰 *RigCommander Epic & Slice FinOps (24h)*' : '💰 *FinOps по эпикам и слайсам (24ч)*',
+    `• ${en ? 'Attributed to slices' : 'На слайсы'}: *~$${(t.attributedUsd || 0).toFixed(2)}* (+$${(t.unattributedUsd || 0).toFixed(2)} ${en ? 'outside' : 'вне слайсов'})`,
+    `• 🔥 ${en ? 'QA Rework Tax' : 'QA-налог (повторы)'}: *~$${(t.qaTaxUsd || 0).toFixed(2)}* (${t.qaTaxPct || 0}% · ${t.totalReworkLoops || 0} ${en ? 'loops' : 'возврат.'})`,
+    `• 🎯 ${en ? 'First-pass QA' : 'Приёмка с 1-го раза'}: *${fpTxt}*`
+  ];
+  if (t.highestTaxSlice && (t.highestTaxSlice.qaTaxUsd > 0 || t.highestTaxSlice.reworkLoops > 0)) {
+    const hs = t.highestTaxSlice;
+    lines.push(`• ⚠️ ${en ? 'Top QA tax' : 'Главный QA-налог'}: \`${hs.displayTitle || hs.slice}\` (~$${hs.qaTaxUsd.toFixed(2)}, ${hs.qaTaxPct}%)`);
+  }
+  const topEpics = (Array.isArray(finops.epics) ? finops.epics : []).slice(0, 5);
+  if (topEpics.length > 0) {
+    lines.push('', en ? '*Top Epics by Cost:*' : '*Топ эпиков по стоимости:*');
+    for (const ep of topEpics) {
+      const costStr = ep.hasMeter ? `~$${ep.totalUsd.toFixed(2)}` : '—';
+      const taxStr = ep.qaTaxUsd > 0 ? ` · 🔥$${ep.qaTaxUsd.toFixed(2)} (${ep.qaTaxPct}%)` : '';
+      lines.push(`• \`${ep.epic}\`: ${costStr}${taxStr} (${ep.completedCount}/${ep.totalSlices})`);
+    }
+  }
+  return lines.join('\n').slice(0, 3900);
+}
 
 export function maskBotToken(token) {
   const s = String(token || '').trim();
@@ -82,6 +192,7 @@ export class TelegramHitlBridge {
 
     this.pendingNonces = new Map(); // nonce -> { seatId, keyStroke, actionId, label, expiresAt }
     this.sentPromptKeys = new Map(); // seatId -> { hash, sentAt }
+    this.sentAlertKeys = new Map(); // alertId -> sentAtMs
     this.polling = false;
     this.pollTimer = null;
     this.lastUpdateId = 0;
@@ -116,6 +227,7 @@ export class TelegramHitlBridge {
     this.chatId = '';
     this.pendingNonces.clear();
     this.sentPromptKeys.clear();
+    this.sentAlertKeys.clear();
     return this.getStatus();
   }
 
@@ -160,9 +272,33 @@ export class TelegramHitlBridge {
   async sendTestMessage() {
     if (!this.isConfigured()) throw new Error('Configure TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID first');
     return this.sendText(
-      '💠 *RigCommander Connected*\n\nCommands:\n• `/status` — fleet health & active seats\n• `/budget` — live token spend & circuit-breaker\n• `/stop <seat>` — emergency Ctrl+C\n• `/arm_breaker` / `/pause_breaker` — toggle auto-stop\n• `/pause_auto` — emergency pause Auto-Consent & cancel pending timers',
+      '💠 *RigCommander Connected*\n\nCommands:\n• `/status` — fleet health & active seats\n• `/shift` — shift digest, stalled epics & attention now\n• `/epics` — active epics progress, shift span & cost\n• `/finops` — per-epic/slice spend & QA rework tax\n• `/budget` — live token spend & circuit-breaker\n• `/stop <seat>` — emergency Ctrl+C\n• `/arm_breaker` / `/pause_breaker` — toggle auto-stop\n• `/pause_auto` — emergency pause Auto-Consent & cancel pending timers',
       { parse_mode: 'Markdown' }
     );
+  }
+
+  async notifyEpicAlert(finding, nowMs = Date.now()) {
+    if (!this.isConfigured() || !finding || !finding.id) return { ok: false, skipped: true };
+    const prevAt = this.sentAlertKeys.get(finding.id) || 0;
+    if (prevAt && nowMs - prevAt < ALERT_DEDUP_TTL_MS) {
+      return { ok: true, deduplicated: true };
+    }
+    this.sentAlertKeys.set(finding.id, nowMs);
+    if (this.sentAlertKeys.size > 200) {
+      const oldest = this.sentAlertKeys.keys().next().value;
+      if (oldest) this.sentAlertKeys.delete(oldest);
+    }
+    const sev = String(finding.severity || 'p1_high').toUpperCase();
+    const text = [
+      `⚠️ *RigCommander Alert (${escapeTelegramMd(sev)})*`,
+      `*${escapeTelegramMd(finding.title || '')}*`,
+      escapeTelegramMd(finding.summary || ''),
+      finding.metrics && finding.metrics.epic ? `• Epic: \`${finding.metrics.epic}\`` : '',
+      finding.metrics && Array.isArray(finding.metrics.affectedSlices) && finding.metrics.affectedSlices[0]
+        ? `• Slice: \`${finding.metrics.affectedSlices[0]}\``
+        : ''
+    ].filter(Boolean).join('\n');
+    return this.sendText(text, { parse_mode: 'Markdown' });
   }
 
   async notifyHitlPrompt(seatId, screenText, nowMs = Date.now()) {
@@ -271,8 +407,9 @@ export class TelegramHitlBridge {
       const [cmdRaw, ...rest] = text.split(/\s+/);
       const cmd = cmdRaw.split('@')[0].toLowerCase();
 
-      if (cmd === '/status' || cmd === '/budget') {
-        const summary = this.getFleetSummary ? await this.getFleetSummary(cmd === '/budget' ? 'budget' : 'status') : 'No telemetry snapshot yet.';
+      if (cmd === '/status' || cmd === '/budget' || cmd === '/shift' || cmd === '/epics' || cmd === '/finops') {
+        const kind = cmd.slice(1);
+        const summary = this.getFleetSummary ? await this.getFleetSummary(kind) : 'No telemetry snapshot yet.';
         await this.sendText(summary, { parse_mode: 'Markdown' });
         return { handled: true, command: cmd };
       }

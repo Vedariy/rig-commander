@@ -13,6 +13,7 @@ import { CeremonyAmplifierDetector } from './detectors/ceremony.mjs';
 import { ZombieSeatDetector } from './detectors/zombie-seat.mjs';
 import { GitConflictDetector } from './detectors/git-conflict.mjs';
 import { ControlPlaneHygieneDetector } from './detectors/control-plane-hygiene.mjs';
+import { EpicFinOpsDetector } from './detectors/epic-finops.mjs';
 
 export class FleetIntelligenceEngine {
   constructor(options = {}) {
@@ -25,7 +26,8 @@ export class FleetIntelligenceEngine {
       new CeremonyAmplifierDetector(),
       new ZombieSeatDetector(),
       new GitConflictDetector(),
-      new ControlPlaneHygieneDetector()
+      new ControlPlaneHygieneDetector(),
+      new EpicFinOpsDetector()
     ];
     this.cachedReport = null;
     this.cachedReports = new Map();
@@ -66,6 +68,8 @@ export class FleetIntelligenceEngine {
       usageSeries: snapshot.usageSeries || [],
       healthFindings: snapshot.healthFindings || [],
       parkedSeats: snapshot.parkedSeats || {},
+      seatUsage: snapshot.seatUsage || {},
+      closedShifts: Array.isArray(snapshot.closedShifts) ? snapshot.closedShifts : [],
       gitRadar: snapshot.gitRadar || null,
       controlPlane: snapshot.controlPlane || null,
       rigId: snapshot.requestedRig || 'all'

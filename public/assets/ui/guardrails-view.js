@@ -659,7 +659,7 @@ export function renderGuardrailsSettingsHtml({
           <button class="action-pill" onclick="handleTelegramAction('test')">${td('guard.tgTest')}</button>
           ${tg.configured ? `<button class="action-pill key-cancel" onclick="handleTelegramAction('disconnect')">${td('guard.tgDisconnect')}</button>` : ''}
         </div>
-        <div style="font-family:var(--font-mono); font-size:10.5px; color:#94a3b8;">${td('guard.tgCommands')}</div>
+        <div style="font-family:var(--font-mono); font-size:10.5px; color:#94a3b8;">${escapeHtml(td('guard.tgCommands'))}</div>
         <div id="tgActionStatus" style="font-family:var(--font-mono); font-size:11px; color:#7dd3fc; min-height:14px;"></div>
 
         <!-- Interactive Telegram Phone Preview -->

@@ -2434,3 +2434,6 @@ body.demo-mode .node-meta-row > span { flex: 0 0 auto; white-space: nowrap; }
   color: #64748b;
   line-height: 1.35;
 }
+body.read-only-mode #btnSendDigestTelegram {
+  display: none;
+}

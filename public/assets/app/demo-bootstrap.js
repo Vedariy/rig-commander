@@ -495,6 +495,46 @@ function rebuildDemoIntelligence() {
     }
   }
 
+  // Slice 21: Real-math QA Rework Tax finding in /demo via computeEpicSliceFinOps
+  if (demoPreset !== 'universal' && typeof computeEpicSliceFinOps === 'function' && typeof getGanttItems === 'function') {
+    const demoFin = computeEpicSliceFinOps({
+      agents: AGENTS,
+      ganttItems: getGanttItems(),
+      openQueueItems: Array.isArray(window.DEMO_OPEN_QUEUE) ? window.DEMO_OPEN_QUEUE : [],
+      rigFilter: currentRigFilter,
+      windowKey: 'h24'
+    });
+    const hs = demoFin && demoFin.totals && demoFin.totals.highestTaxSlice;
+    if (hs && (hs.qaTaxUsd >= 0.50 || hs.reworkLoops >= 2)) {
+      findings.push({
+        id: `finops-qa-tax-${hs.slice}`,
+        detectorId: 'finops.qa_tax',
+        severity: 'p2_medium',
+        category: 'budget',
+        title: en
+          ? `🔥 High QA rework tax on ${hs.displayTitle || hs.slice}: ~$${hs.qaTaxUsd.toFixed(2)} (${hs.qaTaxPct}%)`
+          : `🔥 Высокий QA-налог по слайсу ${hs.displayTitle || hs.slice}: ~$${hs.qaTaxUsd.toFixed(2)} (${hs.qaTaxPct}%)`,
+        summary: en
+          ? `Slice "${hs.displayTitle || hs.slice}" spent ~$${hs.qaTaxUsd.toFixed(2)} (${hs.qaTaxPct}% of ~$${hs.totalUsd.toFixed(2)}) across ${hs.qaRounds} QA rounds and ${hs.reworkLoops} rework loops. Open Task Gantt to trace bounce-backs.`
+          : `Слайс «${hs.displayTitle || hs.slice}» сжёг ~$${hs.qaTaxUsd.toFixed(2)} (${hs.qaTaxPct}% от ~$${hs.totalUsd.toFixed(2)}) на ${hs.qaRounds} раундах QA и ${hs.reworkLoops} возвратах. Откройте Гант задач для разбора откатов.`,
+        metrics: {
+          roiEstimate: en ? `−$${hs.qaTaxUsd.toFixed(2)} rework` : `−$${hs.qaTaxUsd.toFixed(2)} возвраты`,
+          affectedSeats: [],
+          affectedSlices: [hs.slice],
+          epic: hs.epic,
+          qaTaxUsd: hs.qaTaxUsd,
+          qaTaxPct: hs.qaTaxPct
+        },
+        actionPlan: {
+          kind: 'open_gantt_slice',
+          label: en ? '📊 Inspect on Gantt' : '📊 Разобрать на Ганте',
+          params: { slice: hs.slice },
+          commandPreview: ''
+        }
+      });
+    }
+  }
+
   const p0 = findings.filter(f => f.severity === 'p0_urgent').length;
   const p1 = findings.filter(f => f.severity === 'p1_high').length;
   const p2 = findings.filter(f => f.severity === 'p2_medium').length;

@@ -405,6 +405,42 @@ function copyShiftDigestMarkdown() {
   }
 }
 
+async function sendShiftDigestToTelegram() {
+  if (IS_READ_ONLY_MODE) return;
+  if (!IS_LIVE) {
+    if (typeof showToast === 'function') showToast(td('digest.sentTgDemo'));
+    return;
+  }
+  const btn = document.getElementById('btnSendDigestTelegram');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await deckFetch('/api/digest/telegram', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        lang: deckLang,
+        window: activeDigestWindow === 'shift' ? 'shift' : undefined,
+        hours: typeof activeDigestWindow === 'number' ? activeDigestWindow : 8,
+        shiftId: activeDigestShiftId || ''
+      })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json && json.ok) {
+      if (typeof showToast === 'function') showToast(td('digest.sentTgOk'));
+    } else if (json && json.code === 'TELEGRAM_NOT_CONFIGURED') {
+      if (typeof showToast === 'function') showToast(td('digest.sentTgNotCfg'));
+      closeShiftDigestModal();
+      if (typeof openGuardrailsModal === 'function') openGuardrailsModal('telegram');
+    } else {
+      if (typeof showToast === 'function') showToast(`⚠️ ${(json && json.error) || `HTTP ${res.status}`}`);
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') showToast(`⚠️ ${err.message || 'Telegram send failed'}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function dispatchShiftAttentionAction(transport, seatId, payload) {
   closeShiftDigestModal();
   if (transport === 'modal_terminal' && seatId) {

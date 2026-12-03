@@ -669,6 +669,9 @@ function dispatchOntologyAction(btn) {
     focusSeatDiagnosis(seatId, findingId);
   } else if (transport === 'gantt_slice') {
     openSliceOnGantt(payload);
+  } else if (transport === 'shift_digest') {
+    if (typeof closeFleetAdvisorModal === 'function') closeFleetAdvisorModal();
+    if (typeof openShiftDigestModal === 'function') openShiftDigestModal('shift');
   } else if (transport === 'git_diff' && seatId) {
     openGitDiffModal(seatId, payload);
   } else if (transport === 'resilience_modal' && seatId) {

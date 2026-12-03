@@ -7,11 +7,12 @@ import {
 } from '../../assets/domain/shift-digest.js';
 
 import { buildRigScope, reconcileRigSelection } from '../../assets/domain/rig-scope.js';
+import { formatTelegramShiftSummary } from '../telegram-bridge.mjs';
 
 const GIT_DIFF_CACHE_TTL_MS = 5000;
 
 export function registerGitShiftRoutes({ get, post }, {
-  getPort, remoteAccess, selfUpdater, getFleetSnapshot, boundedMapSet, getTelemetryBundle, shiftHistory, shiftLedger, sseHub, actionAudit
+  getPort, remoteAccess, selfUpdater, getFleetSnapshot, boundedMapSet, getTelemetryBundle, shiftHistory, shiftLedger, sseHub, actionAudit, telegramBridge = null, readOnlyMode = false
 }) {
   const gitDiffCache = new Map();
 
@@ -142,6 +143,82 @@ export function registerGitShiftRoutes({ get, post }, {
 
   get('/api/digest', digest);
   get('/api/shift/digest', digest);
+
+  post('/api/digest/telegram', async ({ body, json }) => {
+    if (readOnlyMode) {
+      await json(403, { ok: false, code: 'READ_ONLY_MODE', error: 'Telegram delivery is disabled in --read-only mode.' });
+      return;
+    }
+    if (!telegramBridge || !telegramBridge.isConfigured()) {
+      await json(400, { ok: false, code: 'TELEGRAM_NOT_CONFIGURED', error: 'Configure Telegram Bot Token & Chat ID in Guardrails first.' });
+      return;
+    }
+    const lang = body && body.lang === 'en' ? 'en' : 'ru';
+    const rawHours = Number(body && body.hours);
+    const windowHours = Number.isFinite(rawHours) && rawHours > 0 ? Math.min(168, Math.max(0.25, rawHours)) : 8;
+    const useActiveShift = Boolean(body && body.window === 'shift');
+    const requestedShiftId = String((body && body.shiftId) || '').trim();
+    const nowMs = Date.now();
+    const activeShift = shiftLedger ? shiftLedger.getActiveShift() : null;
+    const recentShifts = shiftLedger ? shiftLedger.listShifts(12) : [];
+
+    let targetDigest = null;
+    if (requestedShiftId && shiftLedger) {
+      const archived = shiftLedger.getShiftById(requestedShiftId);
+      if (!archived) {
+        await json(404, { ok: false, error: `Shift ${requestedShiftId} not found` });
+        return;
+      }
+      targetDigest = {
+        windowHours: archived.durationHours || 8,
+        kpis: archived.kpis || {},
+        epicRollups: archived.epics || [],
+        openAttentionNow: [],
+        viewingShift: archived,
+        activeShift,
+        epicHistory: computeEpicShiftHistory(recentShifts, null),
+        shiftComparison: null
+      };
+    } else {
+      let sinceMs = 0;
+      if (useActiveShift && activeShift && activeShift.startedAt) {
+        const actStart = Date.parse(activeShift.startedAt);
+        if (Number.isFinite(actStart) && actStart > 0 && actStart < nowMs) sinceMs = actStart;
+      }
+      const cutoff = sinceMs || (nowMs - windowHours * 3600_000);
+      const bundle = await getTelemetryBundle('all', { forceRefresh: false });
+      const snap = (bundle && bundle.payload) || getFleetSnapshot() || {};
+      const events = shiftHistory.queryEvents({ sinceMs: cutoff, untilMs: nowMs, rigId: 'all', limit: 600 });
+      targetDigest = buildShiftDigest({
+        windowHours,
+        sinceMs,
+        nowMs,
+        rigFilter: 'all',
+        events,
+        ganttItems: (snap.history && snap.history.ganttItems) || [],
+        activeQueue: snap.activeQueue || [],
+        decisions: snap.decisions || [],
+        nodes: snap.nodes || [],
+        parkedSeats: snap.parkedSeats || {},
+        seatUsage: snap.seatUsage || {},
+        fleetUsageSummary: snap.fleetUsageSummary || {},
+        gitRadar: snap.gitRadar || null,
+        actionAudit: actionAudit.list(60),
+        intelligence: snap.intelligence || null
+      });
+      targetDigest.activeShift = activeShift;
+      targetDigest.epicHistory = computeEpicShiftHistory(recentShifts, targetDigest);
+      targetDigest.shiftComparison = recentShifts.length > 0 ? compareShiftRecords(targetDigest, recentShifts[0]) : null;
+    }
+
+    const msgText = formatTelegramShiftSummary(targetDigest, lang);
+    const sent = await telegramBridge.sendText(msgText, { parse_mode: 'Markdown' });
+    await json(sent && sent.ok ? 200 : 500, {
+      ok: Boolean(sent && sent.ok),
+      messageId: sent && sent.messageId,
+      shiftLabel: (targetDigest.viewingShift && targetDigest.viewingShift.label) || (activeShift && activeShift.label) || ''
+    });
+  });
 
   get('/api/shifts', async ({ url, json }) => {
     const limit = Math.min(60, Math.max(1, Number(url.searchParams.get('limit')) || 20));

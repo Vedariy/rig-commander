@@ -22,7 +22,14 @@ import {
   matchesTmuxSessionFilter
 } from './lib/universal-discovery.mjs';
 import { BudgetCircuitBreaker } from './lib/circuit-breaker.mjs';
-import { TelegramHitlBridge } from './lib/telegram-bridge.mjs';
+import {
+  TelegramHitlBridge,
+  formatTelegramShiftSummary,
+  formatTelegramEpicsSummary,
+  formatTelegramFinopsSummary
+} from './lib/telegram-bridge.mjs';
+import { computeEpicSliceFinOps } from './assets/domain/finops.js';
+import { buildShiftDigest, computeEpicShiftHistory, compareShiftRecords } from './assets/domain/shift-digest.js';
 import { RemoteAccessGuard, buildLiveManifest, detectTailscaleServeUrl } from './lib/remote-access.mjs';
 import { SelfUpdater, RESTART_FOR_UPDATE_EXIT_CODE, readInstalledVersion } from './lib/self-update.mjs';
 import { AiEvaluatorService } from './lib/ai-evaluator/index.mjs';
@@ -501,6 +508,50 @@ function formatTelegramFleetSummary(kind = 'status') {
   const working = nodes.filter(n => n.activityState && (n.activityState.display === 'working' || n.activityState.display === 'running')).length;
   const usd = Number(snap.fleetUsageSummary && snap.fleetUsageSummary.totalEstUsd) || 0;
   const cachePct = Number(snap.fleetUsageSummary && snap.fleetUsageSummary.cachedPct) || 0;
+
+  if (kind === 'finops') {
+    const fin = computeEpicSliceFinOps({
+      seatUsage: snap.seatUsage || {},
+      ganttItems: (snap.history && snap.history.ganttItems) || [],
+      openQueueItems: snap.activeQueue || [],
+      rigFilter: 'all',
+      windowKey: 'h24'
+    });
+    return formatTelegramFinopsSummary(fin, 'ru');
+  }
+
+  if (kind === 'shift' || kind === 'epics') {
+    const nowMs = Date.now();
+    const activeShift = shiftLedger ? shiftLedger.getActiveShift() : null;
+    const recentShifts = shiftLedger ? shiftLedger.listShifts(12) : [];
+    const startMs = activeShift && activeShift.startedAt ? (Date.parse(activeShift.startedAt) || 0) : 0;
+    const sinceMs = startMs > 0 && startMs < nowMs ? startMs : 0;
+    const cutoff = sinceMs || (nowMs - 8 * 3600_000);
+    const events = shiftHistory.queryEvents({ sinceMs: cutoff, untilMs: nowMs, rigId: 'all', limit: 600 });
+    const digest = buildShiftDigest({
+      windowHours: 8,
+      sinceMs,
+      nowMs,
+      rigFilter: 'all',
+      events,
+      ganttItems: (snap.history && snap.history.ganttItems) || [],
+      activeQueue: snap.activeQueue || [],
+      decisions: snap.decisions || [],
+      nodes: snap.nodes || [],
+      parkedSeats: snap.parkedSeats || {},
+      seatUsage: snap.seatUsage || {},
+      fleetUsageSummary: snap.fleetUsageSummary || {},
+      gitRadar: snap.gitRadar || null,
+      actionAudit: actionAudit.list(60),
+      intelligence: snap.intelligence || null
+    });
+    digest.activeShift = activeShift;
+    digest.epicHistory = computeEpicShiftHistory(recentShifts, digest);
+    digest.shiftComparison = recentShifts.length > 0 ? compareShiftRecords(digest, recentShifts[0]) : null;
+    return kind === 'epics'
+      ? formatTelegramEpicsSummary(digest, 'ru')
+      : formatTelegramShiftSummary(digest, 'ru');
+  }
 
   if (kind === 'budget') {
     const rows = Object.entries(snap.seatUsage || {})
@@ -1546,7 +1597,8 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
     intelligence: null
   };
 
-  fleetIntelligence.ingestSnapshot(payload);
+  const closedShiftsForEval = shiftLedger ? shiftLedger.listShifts(12) : [];
+  fleetIntelligence.ingestSnapshot({ ...payload, closedShifts: closedShiftsForEval });
   payload.intelligence = fleetIntelligence.getLatestReport(rigKey);
   if (rigKey === 'all') {
     const newShiftEvents = shiftHistory.ingestTelemetry(payload);
@@ -1613,6 +1665,17 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
     const hasActiveClient = sseHub.hasActiveSubscribers() || Date.now() - lastTelemetryClientAt < 25000;
     const autoConsentActive = !READ_ONLY_MODE && hasActiveClient && autoConsent.isObservingActive();
     const allowTelegramNotify = !READ_ONLY_MODE && telegramBridge.isConfigured();
+    if (allowTelegramNotify && payload.intelligence && Array.isArray(payload.intelligence.allFindings)) {
+      for (const f of payload.intelligence.allFindings) {
+        if (f && f.severity === 'p1_high' && (f.detectorId === 'finops.qa_tax' || f.detectorId === 'epics.stalled_shift')) {
+          try {
+            await telegramBridge.notifyEpicAlert(f);
+          } catch {
+            // non-blocking alert notification failure
+          }
+        }
+      }
+    }
     if (allowTelegramNotify || aiEvaluator.canAutoRunLocalS1() || autoConsentActive) {
       const liveBreaker = circuitBreaker.getState();
       const liveConflicts = payload.gitRadar
@@ -2139,7 +2202,7 @@ registerGuardrailRoutes(registry, {
 registerPlaybookRoutes(registry, { guardrailStatus, playbookEngine, sseHub, getFleetSnapshot, actionAudit, circuitBreaker });
 registerAutoConsentRoutes(registry, { autoConsent, invalidateTelemetryCache });
 registerGitShiftRoutes(registry, {
-  getPort, remoteAccess, selfUpdater, getFleetSnapshot, boundedMapSet, getTelemetryBundle, shiftHistory, shiftLedger, sseHub, actionAudit
+  getPort, remoteAccess, selfUpdater, getFleetSnapshot, boundedMapSet, getTelemetryBundle, shiftHistory, shiftLedger, sseHub, actionAudit, telegramBridge, readOnlyMode: READ_ONLY_MODE
 });
 async function attachSeatTerminal({ isRemote, json, body: payload }) {
   if (READ_ONLY_MODE) {

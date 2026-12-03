@@ -461,6 +461,19 @@ export function resolveActionFromFinding(actionPlan, seat = null) {
     };
   }
 
+  if (actionPlan.kind === 'open_shift_digest') {
+    const epic = (actionPlan.params && actionPlan.params.epic) || '';
+    return {
+      id: 'open_shift_digest',
+      transport: 'shift_digest',
+      seatId,
+      payload: epic,
+      label: actionPlan.label || '🌅 Открыть Сводку смены',
+      title: epic ? `Открыть Сводку смены по эпику ${epic}` : 'Открыть Сводку смены',
+      tone: 'proceed'
+    };
+  }
+
   if (actionPlan.kind === 'select_seat' && seatId) {
     return {
       id: 'focus_seat',
