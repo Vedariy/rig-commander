@@ -1,5 +1,6 @@
 # 💠 RigCommander — Operator User Guide
 
+> **Step-by-step 60-Second Onboarding:** **[docs/GET_STARTED.md](./GET_STARTED.md)** (Zero-Trust Audit, Everyday `tmux`, 15s Sandbox, OpenRig & Remote SSH Devbox).  
 > **Interactive bilingual (EN / RU) web version:** https://rig-commander.vercel.app/guide (also served locally at `http://127.0.0.1:7440/guide`).
 
 RigCommander is a zero-dependency, local-first Mission Control deck for engineers running parallel AI coding agents across **OpenRig**, **Claude Code**, **Codex CLI**, **Gemini / Antigravity**, **Devin CLI**, **Pi**, and plain **`tmux`** sessions.
@@ -29,6 +30,7 @@ Open `http://127.0.0.1:7440`.
 | `--no-session-logs` | Skip `~/.claude/` and `~/.codex/` JSONL transcripts completely (`tmux` panes only) |
 | `--tmux-socket <name>` | Isolate discovery & capture strictly to a dedicated `tmux -L <name>` server socket |
 | `--tmux-session <list>` | Allowlist comma-separated `tmux` session names/prefixes (e.g. `ai,codex-*`) |
+| `--list-panes` | Preflight dry-run: print matching `tmux` panes (`0 capture-pane`, `0` server) and exit |
 | `--raw-capture` | Disable default server-side secret redaction on the live `/api/capture` SSE stream |
 | `-p, --port <number>` | Telemetry bridge port (default: `7440`) |
 | `--universal` | Force Universal `tmux` + JSONL discovery without OpenRig |

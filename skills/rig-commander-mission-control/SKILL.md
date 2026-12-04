@@ -5,7 +5,7 @@ license: MIT
 compatibility: Node.js >= 18 on macOS or Linux; optional tmux or OpenRig daemon for live fleets, plus offline browser /demo.
 metadata:
   author: Vedariy
-  version: "3.24.0"
+  version: "3.24.1"
   homepage: https://rig-commander.vercel.app
   repository: https://github.com/Vedariy/rig-commander
   demo: https://rig-commander.vercel.app/demo
@@ -37,6 +37,9 @@ npx rig-commander@latest
 Common verified startup modes (use only documented CLI flags in [Operator Runbook](references/operator-runbook.md)):
 
 ```bash
+# Preflight dry-run: list matching tmux panes without screen capture or starting HTTP server
+npx rig-commander@latest --list-panes
+
 # Strictly read-only inspection mode (zero terminal writes or state mutations)
 npx rig-commander@latest --read-only
 

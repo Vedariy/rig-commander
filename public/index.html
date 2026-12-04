@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="app-version" content="3.24.0">
+  <meta name="app-version" content="3.24.1">
   <meta name="theme-color" content="#030712">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,7 +31,7 @@
       "description": "Local command deck for observing AI coding fleets and reviewing terminal actions.",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS, Linux",
-      "softwareVersion": "3.24.0",
+      "softwareVersion": "3.24.1",
       "license": "https://opensource.org/licenses/MIT",
       "isAccessibleForFree": true,
       "offers": {
@@ -56,7 +56,7 @@
       "@type": "HowTo",
       "@id": "https://rig-commander.vercel.app/#quickstart",
       "name": "Start the local RigCommander deck",
-      "version": "3.24.0",
+      "version": "3.24.1",
       "inLanguage": "en",
       "step": [
         {
@@ -69,7 +69,7 @@
           "@type": "HowToStep",
           "position": 2,
           "name": "Start RigCommander",
-          "text": "Run npx rig-commander@3.24.0 --read-only in a terminal."
+          "text": "Run npx rig-commander@3.24.1 --read-only in a terminal."
         },
         {
           "@type": "HowToStep",
@@ -89,7 +89,7 @@
           "name": "How do I start the live deck?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Run npx rig-commander@3.24.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440."
+            "text": "Run npx rig-commander@3.24.1 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440."
           }
         },
         {
@@ -158,14 +158,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RigCommander">
   <meta property="og:title" content="RigCommander — Mission Control for Autonomous AI Coding Fleets">
-  <meta property="og:description" content="Local-first, 0 npm dependencies, MIT command deck for parallel Claude Code, Codex CLI, Gemini CLI & tmux agents — works with or without OpenRig. Try safely: npx rig-commander@3.24.0 --read-only">
+  <meta property="og:description" content="Local-first, 0 npm dependencies, MIT command deck for parallel Claude Code, Codex CLI, Gemini CLI & tmux agents — works with or without OpenRig. Try safely: npx rig-commander@3.24.1 --read-only">
   <meta property="og:url" content="https://rig-commander.vercel.app/">
   <meta property="og:image" content="https://rig-commander.vercel.app/media/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="RigCommander — Mission Control for Autonomous AI Coding Fleets">
-  <meta name="twitter:description" content="Local-first, 0-dep MIT command deck for Claude Code, Codex CLI, Gemini CLI & tmux agents — no cloud account. Try safely: npx rig-commander@3.24.0 --read-only">
+  <meta name="twitter:description" content="Local-first, 0-dep MIT command deck for Claude Code, Codex CLI, Gemini CLI & tmux agents — no cloud account. Try safely: npx rig-commander@3.24.1 --read-only">
   <meta name="twitter:image" content="https://rig-commander.vercel.app/media/og-card.png">
 
   <style>
@@ -443,6 +443,7 @@
       gap: 8px;
       max-width: 100%;
     }
+    .cli-socket-toggle[hidden] { display: none !important; }
     .cli-socket-toggle {
       display: inline-flex;
       align-items: center;
@@ -626,6 +627,7 @@
     html[lang="en"] .operator-faq [lang="ru"], html[lang="ru"] .operator-faq [lang="en"] { display: none; }
 
     /* INTERACTIVE PRODUCT HERO SIMULATOR (SYNCHRONIZED WITH REAL /demo HEADER) */
+    .hero-preview-kicker[hidden] { display: none !important; }
     .hero-preview-kicker {
       max-width: 1160px;
       margin: 0 auto 12px;
@@ -2246,7 +2248,7 @@
     <nav class="navbar" id="primaryNavbar">
       <a href="#" class="nav-brand">
         <span>💠 RIGCOMMANDER</span>
-        <span class="nav-brand-badge" id="navVersionBadge">v3.24.0</span>
+        <span class="nav-brand-badge" id="navVersionBadge">v3.24.1</span>
       </a>
       <ul class="nav-links" id="primaryNavLinks">
         <li><a href="#architecture" data-i18n="nav.arch" onclick="closeMobileNav()">Architecture</a></li>
@@ -2287,7 +2289,7 @@
       </h1>
 
       <p class="hero-subtitle" data-i18n-html="hero.subtitle">
-        Local-first MIT command deck (0 npm deps) over tmux &amp; OpenRig for any CLI agent (Claude Code, Codex, Gemini, OpenCode, Aider, Swarms &amp; more) — start safely with <span class="nowrap-flag">--read-only</span>.
+        Instantly shows which tmux agent is waiting and the exact command it wants to run — 100% local on 127.0.0.1 (0 cloud telemetry, 0 npm deps, safe <span class="nowrap-flag">--read-only</span> start).
       </p>
 
       <div class="hero-actions">
@@ -2299,19 +2301,19 @@
           </a>
           <div class="hero-cli-group">
             <div class="hero-cli-row">
-              <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe tmux-only read-only CLI command" data-i18n-title="hero.cliTitle">
+              <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe isolated read-only CLI command" data-i18n-title="hero.cliTitle">
                 <span class="cli-prompt">$</span>
-                <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@3.24.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
+                <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@3.24.1 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span></span>
                 <span class="cli-copy-pill" data-i18n="hero.copyBtn">Copy</span>
               </div>
-              <button type="button" class="cli-socket-toggle" id="heroSocketToggle" aria-pressed="false" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
-                <span id="heroSocketToggleIcon">+</span> <span class="nowrap-flag">--tmux-socket agents</span>
+              <button type="button" class="cli-socket-toggle" id="heroSocketToggle" hidden aria-pressed="true" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
+                <span id="heroSocketToggleIcon">✓</span> <span class="nowrap-flag">--tmux-socket agents</span>
               </button>
             </div>
           </div>
         </div>
         <div class="hero-cli-note" data-i18n-html="hero.cliNote">
-          Reads only tmux panes on this socket (0 writes, no <code>~/.claude</code>/<code>~/.codex</code> logs) · Toggle <code>--tmux-socket agents</code> to isolate from prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Verify Sigstore →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>
+          Once running: 0 terminal writes (<code>--read-only</code>), strictly socket <code>agents</code>, no <code>~/.claude</code>/<code>~/.codex</code> logs · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔐 Verify Sigstore (--ignore-scripts) &amp; 60s Start Builder →</a>
         </div>
       </div>
 
@@ -2320,7 +2322,7 @@
         <p lang="en">The simulator follows a terminal approval through a fleet handoff. To inspect your own sessions, launch the local deck and follow the <a href="/guide#quickstart">operator guide</a>.</p>
         <p lang="ru">Симулятор показывает подтверждение в терминале и передачу задачи. Для работы со своими сессиями запустите локальный пульт по <a href="/guide#quickstart">руководству оператора</a>.</p>
       </noscript>
-      <div class="hero-preview-kicker">
+      <div class="hero-preview-kicker" hidden>
         <span class="hero-preview-kicker-tag" data-i18n="sim.kickerMode">2 MODES OUT OF THE BOX: PLAIN TMUX (ZERO FRAMEWORK) ⇄ COORDINATED FLEET (OPENRIG)</span>
       </div>
       <div class="hero-simulator-wrapper">
@@ -2685,7 +2687,7 @@ $ npx playwright test e2e/boundaries.spec.ts
           <div class="sec-guarantee-card">
             <span class="sec-guarantee-tag">SIGSTORE PROVENANCE</span>
             <div class="sec-guarantee-title" data-i18n="sec.g7.t">Verified Supply Chain &amp; 30-Second Audit</div>
-            <div class="sec-guarantee-desc" data-i18n-html="sec.g7.d">0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.0" target="_blank" rel="noopener">v3.24.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</div>
+            <div class="sec-guarantee-desc" data-i18n-html="sec.g7.d">0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.1" target="_blank" rel="noopener">v3.24.1 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</div>
           </div>
         </div>
       </div>
@@ -2779,7 +2781,7 @@ $ npx playwright test e2e/boundaries.spec.ts
                   <td data-i18n="cmp.r2.k">Setup &amp; code changes</td>
                   <td data-i18n="cmp.r2.c1">Manual attach &amp; pane-by-pane switching</td>
                   <td data-i18n="cmp.r2.c2">SDK instrumentation, API keys &amp; cloud account</td>
-                  <td class="col-rc" data-i18n-html="cmp.r2.c3"><code>npx rig-commander@3.24.0 --read-only</code> (0 code changes, 0 npm deps)</td>
+                  <td class="col-rc" data-i18n-html="cmp.r2.c3"><code>npx rig-commander@3.24.1 --read-only</code> (0 code changes, 0 npm deps)</td>
                 </tr>
                 <tr>
                   <td data-i18n="cmp.r3.k">Blocked prompts &amp; control</td>
@@ -3036,7 +3038,7 @@ $ npx playwright test e2e/boundaries.spec.ts
             <p class="step-desc" data-i18n="arch.s1.desc">
               Loopback-only Node.js BFF (127.0.0.1) auto-discovers OpenRig fleets OR plain Claude Code / Codex CLI / tmux sessions with zero npm dependencies.
             </p>
-            <div class="step-code">$ npx rig-commander@3.24.0 --read-only</div>
+            <div class="step-code">$ npx rig-commander@3.24.1 --read-only</div>
           </div>
 
           <div class="step-card">
@@ -3068,11 +3070,11 @@ $ npx playwright test e2e/boundaries.spec.ts
               Inspect Trust Boundaries, Operational Twin, Security Posture &amp; Verification
             </h3>
             <p style="font-size:13.5px; color:#94a3b8; line-height:1.5;" data-i18n="passport.desc">
-              Clean architectural &amp; security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 558 automated tests across 72 suites.
+              Clean architectural &amp; security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 560 automated tests across 72 suites.
             </p>
             <div class="passport-pills">
               <span class="passport-pill">0 npm deps • MIT</span>
-              <span class="passport-pill" style="color:#6ee7b7; border-color:rgba(0,255,157,0.35);">558 / 558 Automated Tests PASS</span>
+              <span class="passport-pill" style="color:#6ee7b7; border-color:rgba(0,255,157,0.35);">560 / 560 Automated Tests PASS</span>
               <span class="passport-pill" style="color:#d8b4fe; border-color:rgba(168,85,247,0.4);">Advisory-Only AI Guardrails</span>
               <span class="passport-pill">Named Shifts &amp; Epic QA Tax</span>
               <span class="passport-pill">Opt-In E2EE Multi-Host Vault</span>
@@ -3098,8 +3100,8 @@ $ npx playwright test e2e/boundaries.spec.ts
       <h2 class="section-title"><span lang="en">Operator FAQ</span><span lang="ru">Вопросы оператора</span></h2>
       <details>
         <summary><span lang="en">How do I start the live deck?</span><span lang="ru">Как запустить живой пульт?</span></summary>
-        <p lang="en">Run npx rig-commander@3.24.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440.</p>
-        <p lang="ru">С Node.js версии 18 или новее выполните npx rig-commander@3.24.0 --read-only и откройте http://127.0.0.1:7440.</p>
+        <p lang="en">Run npx rig-commander@3.24.1 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440.</p>
+        <p lang="ru">С Node.js версии 18 или новее выполните npx rig-commander@3.24.1 --read-only и откройте http://127.0.0.1:7440.</p>
       </details>
       <details>
         <summary><span lang="en">Can I try it without running agents?</span><span lang="ru">Можно попробовать без запущенных агентов?</span></summary>
@@ -3217,7 +3219,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         <span class="pulse-dot" style="background:var(--emerald); box-shadow:0 0 10px var(--emerald);"></span>
         <span data-i18n="footer.status">ALL SYSTEMS OPERATIONAL</span>
         <span>•</span>
-        <span>RigCommander v3.24.0</span>
+        <span>RigCommander v3.24.1</span>
         <span>•</span>
         <a href="/demo" style="color:var(--cyan); text-decoration:none;" data-i18n="nav.demo">Live Demo</a>
         <span>·</span>
@@ -3296,12 +3298,12 @@ $ npx playwright test e2e/boundaries.spec.ts
         'nav.ctaShort': 'Demo',
         'hero.eyebrow': 'LOCAL-FIRST AI AGENT MISSION CONTROL',
         'hero.title': 'Command your AI agent fleet&nbsp;—<br><span class="accent-cyan">zero chaos, zero blockers</span>',
-        'hero.subtitle': 'Local-first MIT command deck (0 npm deps) over tmux &amp; OpenRig for any CLI agent (Claude Code, Codex, Gemini, OpenCode, Aider, Swarms &amp; more) — start safely with <span class="nowrap-flag">--read-only</span>.',
+        'hero.subtitle': 'Instantly shows which tmux agent is waiting and the exact command it wants to run — 100% local on 127.0.0.1 (0 cloud telemetry, 0 npm deps, safe <span class="nowrap-flag">--read-only</span> start).',
         'hero.demoCta': '▶ Launch Interactive Demo',
         'hero.demoCtaShort': '▶ Interactive Demo',
         'hero.demoTag': '0 SETUP',
         'hero.copyBtn': 'Copy',
-        'hero.cliNote': 'Reads only tmux panes on this socket (0 writes, no <code>~/.claude</code>/<code>~/.codex</code> logs) · Toggle <code>--tmux-socket agents</code> to isolate from prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Verify Sigstore →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>',
+        'hero.cliNote': 'Once running: 0 terminal writes (<code>--read-only</code>), strictly socket <code>agents</code>, no <code>~/.claude</code>/<code>~/.codex</code> logs · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔐 Verify Sigstore (--ignore-scripts) &amp; 60s Start Builder →</a>',
         'hero.socketTitle': 'Add --tmux-socket agents to isolate RigCommander from adjacent prod SSH panes',
         'qr.title': '📱 Open RigCommander Mobile PWA',
         'qr.sub': 'Point your iPhone or Android camera at the QR code to launch the mobile Command Deck:',
@@ -3354,7 +3356,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sec.g6.t': 'Malicious Browser Tabs Can\'t Drive Your Terminals',
         'sec.g6.d': 'Local HTTP→tmux control checks every request\'s Host and Origin and requires per-process session auth. Quick-action buttons (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>) — CSRF and DNS-rebinding from other tabs are rejected.',
         'sec.g7.t': 'Verified Supply Chain & 30-Second Audit',
-        'sec.g7.d': '0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.0" target="_blank" rel="noopener">v3.24.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
+        'sec.g7.d': '0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.1" target="_blank" rel="noopener">v3.24.1 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
         'sec.g5.t': 'Honest Local Storage Model',
         'sec.g5.d': 'By default, local recovery & shift files are plaintext with owner-only OS permissions (0600); opt-in AES-256-GCM encryption is available for multi-host recovery vaults.',
         'pain.eyebrow': '4–8 PARALLEL AGENTS IN TMUX',
@@ -3383,7 +3385,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'cmp.r2.k': 'Setup & code changes',
         'cmp.r2.c1': 'Manual attach & pane-by-pane switching',
         'cmp.r2.c2': 'SDK instrumentation, API keys & cloud account',
-        'cmp.r2.c3': '<code>npx rig-commander@3.24.0 --read-only</code> (0 code changes, 0 npm deps)',
+        'cmp.r2.c3': '<code>npx rig-commander@3.24.1 --read-only</code> (0 code changes, 0 npm deps)',
         'cmp.r3.k': 'Blocked prompts & control',
         'cmp.r3.c1': 'Manual scan across panes to find hangs',
         'cmp.r3.c2': 'Read-only dashboards (no terminal write-back)',
@@ -3456,7 +3458,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'arch.s3.desc': 'Authorize HITL prompts in 1 click through the Security Gate (session auth + quick-action allowlist, explicit confirmation for manual input, and 403 hard-block in --read-only) and verify every postcondition automatically.',
         'passport.eyebrow': 'ARCHITECTURAL & SECURITY PASSPORT',
         'passport.title': 'Inspect Trust Boundaries, Operational Twin, Security Posture & Verification',
-        'passport.desc': 'Clean architectural & security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 558 automated tests across 72 suites.',
+        'passport.desc': 'Clean architectural & security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 560 automated tests across 72 suites.',
         'passport.cta': '📄 Open Project Passport',
         'passport.guardCta': '🛡️ Try Telegram HITL & Breaker',
         'waitlist.badge': '🚀 PRIVATE ACCESS',
@@ -3502,12 +3504,12 @@ $ npx playwright test e2e/boundaries.spec.ts
         'nav.ctaShort': 'Демо',
         'hero.eyebrow': 'ЛОКАЛЬНЫЙ ПУЛЬТ ДЛЯ ИИ-АГЕНТОВ',
         'hero.title': 'Управляй флотом ИИ-агентов&nbsp;—<br><span class="accent-cyan">без хаоса и стопперов</span>',
-        'hero.subtitle': 'Локальный пульт под лицензией MIT (0 npm-зависимостей) поверх tmux и OpenRig для любых CLI-агентов (Claude Code, Codex, Gemini, OpenCode, Aider, Swarm и др.) — безопасный старт через <span class="nowrap-flag">--read-only</span>.',
+        'hero.subtitle': 'Сразу показывает, какой агент в tmux ждёт ответа и какую команду просит запустить — локально на 127.0.0.1 (0 облаков, 0 npm-зависимостей, старт с <span class="nowrap-flag">--read-only</span>).',
         'hero.demoCta': '▶ Открыть интерактивное демо',
         'hero.demoCtaShort': '▶ Интерактивное демо',
         'hero.demoTag': 'БЕЗ УСТАНОВКИ',
         'hero.copyBtn': 'Копировать',
-        'hero.cliNote': 'Читает только панели tmux на этом сокете (0 записей, без логов <code>~/.claude</code>/<code>~/.codex</code>) · Включите <code>--tmux-socket agents</code> для изоляции от prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Проверка подписи →</a> · <a href="/passport" style="color:#7dd3fc;">Паспорт →</a>',
+        'hero.cliNote': 'После старта процесса: 0 записей в терминал (<code>--read-only</code>), строго сокет <code>agents</code>, без логов <code>~/.claude</code> и <code>~/.codex</code> · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔐 Проверить подпись (--ignore-scripts) и настроить сокет за 60с →</a>',
         'hero.socketTitle': 'Добавить --tmux-socket agents для изоляции от соседних prod SSH-панелей',
         'qr.title': '📱 Открыть мобильную PWA-версию',
         'qr.sub': 'Наведи камеру iPhone или Android на QR-код — откроется мобильный Command Deck:',
@@ -3560,7 +3562,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sec.g6.t': 'Вкладки браузера не управляют вашими терминалами',
         'sec.g6.d': 'Локальный мост HTTP→tmux проверяет Host и Origin каждого запроса и требует аутентификации сессии процесса. Кнопки быстрых действий (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>) — CSRF и DNS-rebinding из других вкладок отклоняются.',
         'sec.g7.t': 'Проверяемая цепочка поставки и аудит за 30 секунд',
-        'sec.g7.d': '0 внешних npm-зависимостей и подписанный провенанс npm через Sigstore (GitHub Actions OIDC). Проверьте через <code>npm audit signatures</code> и <code>dist.attestations</code> (<a href="/guide#quickstart">готовая команда в Гайде</a>), изучите <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.0" target="_blank" rel="noopener">исходный тег v3.24.0</a> или сообщите о проблеме в <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
+        'sec.g7.d': '0 внешних npm-зависимостей и подписанный провенанс npm через Sigstore (GitHub Actions OIDC). Проверьте через <code>npm audit signatures</code> и <code>dist.attestations</code> (<a href="/guide#quickstart">готовая команда в Гайде</a>), изучите <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.1" target="_blank" rel="noopener">исходный тег v3.24.1</a> или сообщите о проблеме в <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
         'sec.g5.t': 'Честное локальное хранение',
         'sec.g5.d': 'По умолчанию локальные файлы смен и восстановления хранятся в открытом виде с правами только владельца (0600); для мультихостового хранилища восстановления доступно опциональное шифрование AES-256-GCM.',
         'pain.eyebrow': '4–8 ПАРАЛЛЕЛЬНЫХ АГЕНТОВ В TMUX',
@@ -3589,7 +3591,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'cmp.r2.k': 'Установка и правки кода',
         'cmp.r2.c1': 'Ручной attach и переключение между панелями',
         'cmp.r2.c2': 'Встраивание SDK, API-ключи и облачный аккаунт',
-        'cmp.r2.c3': '<code>npx rig-commander@3.24.0 --read-only</code> (0 правок кода, 0 npm-зависимостей)',
+        'cmp.r2.c3': '<code>npx rig-commander@3.24.1 --read-only</code> (0 правок кода, 0 npm-зависимостей)',
         'cmp.r3.k': 'Зависшие промпты и управление',
         'cmp.r3.c1': 'Ручной обход каждой панели в поисках зависания',
         'cmp.r3.c2': 'Только дашборды чтения (нет ответа в терминал)',
@@ -3662,7 +3664,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'arch.s3.desc': 'Подтверждайте HITL-запросы в 1 клик через Security Gate (сессионная авторизация + белый список быстрых клавиш, явное подтверждение для ручного ввода и блок 403 в --read-only) с автоматической проверкой результата.',
         'passport.eyebrow': 'ПАСПОРТ АРХИТЕКТУРЫ И БЕЗОПАСНОСТИ',
         'passport.title': 'Изучите границы доверия, цифровой двойник, гарантии безопасности и верификацию',
-        'passport.desc': 'Чистый паспорт системы: C4-границы доверия, операционный цифровой двойник, гарантии localhost + защищённого Mobile PWA, опциональное E2EE-хранилище и 558 автотестов по 72 наборам.',
+        'passport.desc': 'Чистый паспорт системы: C4-границы доверия, операционный цифровой двойник, гарантии localhost + защищённого Mobile PWA, опциональное E2EE-хранилище и 560 автотестов по 72 наборам.',
         'passport.cta': '📄 Открыть паспорт проекта',
         'passport.guardCta': '🛡️ Telegram HITL и Авто-тормоз',
         'waitlist.badge': '🚀 ЗАКРЫТЫЙ ДОСТУП',
@@ -3727,9 +3729,9 @@ $ npx playwright test e2e/boundaries.spec.ts
       try { localStorage.setItem('rigcommander_lang', currentLang); } catch {}
     }
 
-    let heroUseIsolatedSocket = false;
+    let heroUseIsolatedSocket = true;
     function getHeroCliCommand() {
-      const base = 'npx rig-commander@3.24.0 --read-only --no-session-logs';
+      const base = 'npx rig-commander@3.24.1 --read-only --no-session-logs';
       return heroUseIsolatedSocket ? `${base} --tmux-socket agents` : base;
     }
     function toggleHeroSocket() {
@@ -3741,8 +3743,8 @@ $ npx playwright test e2e/boundaries.spec.ts
       if (ico) ico.textContent = heroUseIsolatedSocket ? '✓' : '+';
       if (txt) {
         txt.innerHTML = heroUseIsolatedSocket
-          ? 'npx rig-commander@3.24.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span>'
-          : 'npx rig-commander@3.24.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>';
+          ? 'npx rig-commander@3.24.1 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span>'
+          : 'npx rig-commander@3.24.1 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>';
       }
     }
     function copyHeroCli() {
@@ -4012,7 +4014,7 @@ $ npx playwright test e2e/boundaries.spec.ts
 
     // Auto-Update Watcher on Website (checks npmjs.org/rig-commander/latest via CORS)
     let landingUpdateState = {
-      currentVersion: ((document.querySelector('meta[name="app-version"]') || {}).content || '3.24.0').trim(),
+      currentVersion: ((document.querySelector('meta[name="app-version"]') || {}).content || '3.24.1').trim(),
       latestVersion: '',
       updateAvailable: false,
       releaseUrl: 'https://www.npmjs.com/package/rig-commander'

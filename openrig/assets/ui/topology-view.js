@@ -441,6 +441,40 @@ function renderQuietCollapseButton(rigId, { td, escapeHtml }, showRigName = fals
   return `<button xmlns="http://www.w3.org/1999/xhtml" type="button" class="quiet-collapse-btn" data-quiet-rig="${rig}" aria-expanded="true" aria-label="${tip}" title="${tip}" onclick="toggleQuietRigCluster(this.dataset.quietRig)">${showRigName ? '@' + rig + ' ' : ''}×</button>`;
 }
 
+export function renderRigSummaryChipsHtml(agents = [], { escapeHtml = s => String(s ?? '') } = {}) {
+  const list = Array.isArray(agents) ? agents : [];
+  const byRig = new Map();
+  for (const a of list) {
+    if (!a || typeof a !== 'object') continue;
+    const rawId = String(a.id || '');
+    const rigId = String(a.rigId || (rawId.includes('@') ? rawId.split('@').pop() : 'default')).trim() || 'default';
+    let bucket = byRig.get(rigId);
+    if (!bucket) {
+      bucket = [];
+      byRig.set(rigId, bucket);
+    }
+    bucket.push(a);
+  }
+  if (byRig.size < 2) return '';
+  return Array.from(byRig.entries()).map(([rigId, seats]) => {
+    const urgentCount = seats.filter(s => s.state === 'urgent').length;
+    const warnCount = seats.filter(s => s.state !== 'urgent' && (
+      s.state === 'waiting' ||
+      (typeof s.ctxPct === 'number' && s.ctxPct >= 65) ||
+      (s.git && (s.git.unmergedCount > 0 || s.git.conflictFilesCount > 0))
+    )).length;
+    const cls = urgentCount > 0 ? ' is-urgent' : warnCount > 0 ? ' is-warn' : '';
+    const sigHtml = urgentCount > 0
+      ? `<span class="rig-chip-sig">🔴 ${urgentCount}</span>`
+      : warnCount > 0
+        ? `<span class="rig-chip-sig">🟠 ${warnCount}</span>`
+        : `<span class="rig-chip-sig is-ok">✓</span>`;
+    const isSwarm = rigId.startsWith('swarm-');
+    const escRig = escapeHtml(rigId);
+    return `<button type="button" class="rig-summary-chip${cls}" data-rig-id="${escRig}" onclick="if(typeof focusRigCluster==='function')focusRigCluster(this.dataset.rigId)">${isSwarm ? '🐝 ' : ''}@${escRig} <b>${seats.length}</b> ${sigHtml}</button>`;
+  }).join('');
+}
+
 export function renderRigClustersHtml(clusters, { cw, ch, escapeHtml, td, collapsibleRigIds }) {
   if (!clusters || clusters.length < 2) return '';
   return clusters.map(c => {
@@ -707,6 +741,15 @@ export function renderTopology(deps) {
   }
   if (centerTitleEl && (!graphBtnEl || graphBtnEl.classList?.contains('active'))) {
     centerTitleEl.textContent = isNoEdgesFleet ? td('center.panesTitle') : td('center.graphTitle');
+  }
+  const rigSumBarEl = doc.getElementById('centerRigSummaryBar');
+  if (rigSumBarEl) {
+    const showRigSum = clustered && !isNoEdgesFleet && (!graphBtnEl || graphBtnEl.classList?.contains('active'));
+    const sumHtml = showRigSum ? renderRigSummaryChipsHtml(AGENTS, { escapeHtml }) : '';
+    if (rigSumBarEl.__lastHtml !== sumHtml) {
+      rigSumBarEl.innerHTML = sumHtml;
+      rigSumBarEl.__lastHtml = sumHtml;
+    }
   }
   cw = layoutResult.canvasWidth || cw;
   ch = layoutResult.canvasHeight || ch;

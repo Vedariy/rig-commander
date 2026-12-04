@@ -1032,8 +1032,13 @@ function renderTriageStrip() {
   const desktopSummary = blockerStats.p0 > 0
     ? td('triage.awaitingShort', { count: blockerStats.p0 })
     : p1Summary;
+  const shortTopP0 = blockerStats.topP0Agent
+    ? String(blockerStats.topP0Agent.id || blockerStats.topP0Agent.shortName || '').split('@')[0].replace(/\s*\([^)]*\)\s*$/, '').trim()
+    : '';
   const mobileSummary = blockerStats.p0 > 0
-    ? td('triage.awaitingMobile', { count: blockerStats.p0 })
+    ? (blockerStats.p0 === 1 && shortTopP0
+        ? `${td('triage.awaitingMobile', { count: 1 })} · ${shortTopP0}`
+        : td('triage.awaitingMobile', { count: blockerStats.p0 }))
     : p1Summary;
 
   if (blockerStats.p0 > 0) {
@@ -1284,6 +1289,29 @@ function toggleQuietRigCluster(rigId) {
   if (expandedQuietRigs.has(rigId)) expandedQuietRigs.delete(rigId);
   else expandedQuietRigs.add(rigId);
   renderTopology();
+}
+
+function focusRigCluster(rigId) {
+  if (!rigId) return;
+  if (calmMode && !expandedQuietRigs.has(rigId)) {
+    expandedQuietRigs.add(rigId);
+    renderTopology();
+  }
+  const rigSeats = AGENTS.filter(a => {
+    const r = a.rigId || (String(a.id || '').includes('@') ? String(a.id).split('@').pop() : 'default');
+    return r === rigId;
+  });
+  if (rigSeats.length > 0) {
+    const pick = rigSeats.find(a => a.state === 'urgent')
+      || rigSeats.find(a => a.state === 'waiting')
+      || rigSeats.slice().sort((a, b) => (Number(b.ctxPct) || 0) - (Number(a.ctxPct) || 0))[0];
+    if (pick) selectAgent(pick.id);
+  }
+  const esc = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(rigId) : rigId.replace(/["\\]/g, '\\$&');
+  const zoneEl = document.querySelector(`#rigClusterZones [data-rig-id="${esc}"]`);
+  if (zoneEl && typeof zoneEl.scrollIntoView === 'function') {
+    zoneEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+  }
 }
 
 function expandAllQuietRigs() {

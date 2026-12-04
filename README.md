@@ -1,6 +1,6 @@
 # 💠 RigCommander — Mission Control for Autonomous AI Coding Fleets
 
-**Live Demo:** https://rig-commander.vercel.app/demo · **User Guide & OpenRig Playbook:** https://rig-commander.vercel.app/guide ([Playbook MD](./openrig/docs/openrig-playbook.md)) · **Passport:** https://rig-commander.vercel.app/passport · **Changelog:** [CHANGELOG.md](./CHANGELOG.md) · **Landing:** https://rig-commander.vercel.app
+**Live Demo:** https://rig-commander.vercel.app/demo · **60s Start Guide:** [docs/GET_STARTED.md](./docs/GET_STARTED.md) ([Web EN/RU](https://rig-commander.vercel.app/guide)) · **OpenRig Playbook:** [Playbook MD](./openrig/docs/openrig-playbook.md) · **Passport:** https://rig-commander.vercel.app/passport · **Changelog:** [CHANGELOG.md](./CHANGELOG.md)
 
 RigCommander is a **zero-dependency, local-first DSS SA (L1–L3)** command deck for engineers running parallel AI coding agents across `tmux`, **Claude Code**, **Codex CLI**, **Gemini / Antigravity**, **Devin CLI**, **Pi**, and **OpenRig** fleets.
 
@@ -31,17 +31,27 @@ RigCommander is a **zero-dependency, local-first DSS SA (L1–L3)** command deck
   - 2-step SHA-256 confirmed recovery plans for both OpenRig fleets and standalone `tmux` sessions, with default `0600` local manifest storage plus opt-in **AES-256-GCM** encrypted multi-host vault (`RIGCOMMANDER_VAULT_PASSPHRASE` / `RIGCOMMANDER_VAULT_DIR`) with per-host partitions, Lamport clocks, and live Multi-Host Vault Inventory inside Fleet Health & Crash-Cart Probe.
 - **OpenRig L3 Playbook Built In:**
   - Full bilingual operational guide to OpenRig (`@openrig/cli`) — honest recovery, queue patterns, 10 advanced flows (`discover/adopt`, `set-runtime`, `fork`, `ask --wake`, `crash-cart`), and Top 7 anti-patterns.
-- **Hardened Local-First Security:** `0 npm dependencies`, loopback-only `127.0.0.1`, `--read-only` zero-write inspection mode, per-process session auth, strict `Origin` checks, allowlisted `tmux` keystrokes (including paced arrow-menu & scope-stepper dispatch for Devin CLI), paired QR+PIN Mobile PWA, Control-Plane Watchdog, 2-step Queue Hygiene & opt-in Local Service Recovery (`launchd` / `systemd-user`), additive read-only Swarm Discovery + Provider Drift Guard, opt-in `Plugin Host API v1` with declarative UI slots, **Operational Ontology v2.3** with Unified Decision Stream, and **`558 / 558`** automated unit tests across **`72`** suites.
+- **Hardened Local-First Security:** `0 npm dependencies`, loopback-only `127.0.0.1`, `--read-only` zero-write inspection mode, per-process session auth, strict `Origin` checks, allowlisted `tmux` keystrokes (including paced arrow-menu & scope-stepper dispatch for Devin CLI), paired QR+PIN Mobile PWA, Control-Plane Watchdog, 2-step Queue Hygiene & opt-in Local Service Recovery (`launchd` / `systemd-user`), additive read-only Swarm Discovery + Provider Drift Guard, opt-in `Plugin Host API v1` with declarative UI slots, **Operational Ontology v2.3** with Unified Decision Stream, and **`560 / 560`** automated unit tests across **`72`** suites.
 
-## 🚀 Quick Start
+## 🚀 Quick Start (60 Seconds)
+
+> 📘 **Full step-by-step onboarding (Zero-Trust Audit, Everyday `tmux`, 15s Sandbox, OpenRig & SSH Devbox):** **[docs/GET_STARTED.md](./docs/GET_STARTED.md)** · **[Interactive Web Builder (`/guide`)](https://rig-commander.vercel.app/guide)**
 
 ```bash
+# 1. Zero-capture preflight: inspect visible tmux panes (0 capture-pane, 0 server) & exit:
+npx rig-commander@latest --list-panes --tmux-session "ai,claude-*,codex-*"
+
+# 2. Safe zero-write inspection (0 terminal writes, 0 disk writes, skips CLI logs):
+npx rig-commander@latest --read-only --no-session-logs --tmux-socket agents
+
+# 3. Everyday interactive Mission Control (Claude Code / Codex / Gemini / OpenRig):
 npx rig-commander@latest
-# or locally from source:
+
+# 4. Run locally from source:
 npm start
 ```
 
-Open `http://127.0.0.1:7440` (or `http://127.0.0.1:7440/guide` for the bilingual Operator User Guide & OpenRig Playbook, `http://127.0.0.1:7440/passport` for the Architecture & Security Passport).
+Open `http://127.0.0.1:7440` (`http://127.0.0.1:7440/guide` for the bilingual Start Guide & OpenRig Playbook, `http://127.0.0.1:7440/passport` for the Architecture & Security Passport). For zero-script Sigstore provenance verification (`npm install --ignore-scripts` + `npm audit signatures`), see **[Track A in `docs/GET_STARTED.md`](./docs/GET_STARTED.md#track-a--zero-trust-verified-audit-work-laptop)**.
 
 ### Agent Skill (`SKILL.md`)
 Install the public [RigCommander Mission Control Skill](./skills/rig-commander-mission-control/SKILL.md) for **Claude Code**, **Codex CLI**, **Cursor**, **Copilot**, **Gemini CLI**, and **Agensi.io**:
@@ -69,7 +79,7 @@ npx skills add Vedariy/rig-commander
 ## 🧪 Development & Verification
 
 ```bash
-npm test                 # Zero-dependency Node test runner (558 tests across 72 suites, 0 deps)
+npm test                 # Zero-dependency Node test runner (560 tests across 72 suites, 0 deps)
 npm run sync:public      # Sync openrig/ + landing/ -> public/ for static showcase hosting
 npm run audit:exposure   # Verify .private-docs/ isolation, clean public showcase & zero leaks
 npm run verify:providers # Two-contour CLI version range & schema contract verification

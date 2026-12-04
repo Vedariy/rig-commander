@@ -728,3 +728,110 @@ export function enrichTerminalSeatContextFromTranscripts(
 
   return next;
 }
+
+const TMUX_LIST_PANES_FMT = '#{session_name}\t#{window_index}\t#{pane_index}\t#{pane_id}\t#{pane_current_command}\t#{pane_current_path}\t#{pane_title}\t#{pane_active}';
+
+/**
+ * Zero-capture preflight inspection (`--list-panes`):
+ * Lists which local tmux panes match the requested `--tmux-socket` and `--tmux-session`
+ * filters WITHOUT calling `capture-pane`, reading `~/.claude` / `~/.codex`, writing files,
+ * or starting an HTTP server. Never falls back to the default tmux socket when a named
+ * `--tmux-socket` is absent.
+ */
+export async function listScopedTmuxPanes({
+  tmuxSocket = '',
+  tmuxSessions = '',
+  tmuxBin = 'tmux',
+  execFileFn = execFileAsync
+} = {}) {
+  const cleanSocket = sanitizeTmuxSocketName(tmuxSocket);
+  const requestedSocketInvalid = Boolean(String(tmuxSocket || '').trim() && !cleanSocket);
+  const sessionFilter = parseTmuxSessionFilter(tmuxSessions);
+
+  if (requestedSocketInvalid) {
+    return {
+      ok: false,
+      error: 'invalid_tmux_socket_name',
+      socket: String(tmuxSocket || '').trim(),
+      sessionFilter,
+      serverRunning: false,
+      matched: [],
+      excludedCount: 0
+    };
+  }
+
+  const args = buildTmuxArgs(cleanSocket, ['list-panes', '-a', '-F', TMUX_LIST_PANES_FMT]);
+  let stdout = '';
+  try {
+    const res = await execFileFn(tmuxBin, args, { shell: false, timeout: 4000, maxBuffer: 512 * 1024 });
+    stdout = String(res?.stdout || '');
+  } catch {
+    // Never fall back to the default socket when a specific socket has no running server!
+    return {
+      ok: true,
+      socket: cleanSocket || 'default',
+      sessionFilter,
+      serverRunning: false,
+      matched: [],
+      excludedCount: 0
+    };
+  }
+
+  const allPanes = parseTmuxPaneLines(stdout);
+  const matched = [];
+  let excludedCount = 0;
+
+  for (const p of allPanes) {
+    if (!matchesTmuxSessionFilter(p.sessionName, sessionFilter)) {
+      excludedCount++;
+      continue;
+    }
+    matched.push({
+      target: p.target,
+      sessionName: p.sessionName,
+      windowPane: `${p.winIdx}.${p.paneIdx}`,
+      command: p.command,
+      runtime: inferRuntimeFromPane(p) || 'shell',
+      cwd: p.cwd
+    });
+  }
+
+  return {
+    ok: true,
+    socket: cleanSocket || 'default',
+    sessionFilter,
+    serverRunning: true,
+    matched,
+    excludedCount
+  };
+}
+
+export function formatScopedTmuxPanesReport(report) {
+  const sockDesc = report.socket === 'default' ? 'default tmux socket' : `isolated socket (-L ${report.socket})`;
+  const filterDesc = report.sessionFilter?.length ? report.sessionFilter.join(', ') : 'all sessions on socket';
+  const lines = [
+    `💠 RigCommander Preflight (--list-panes) · 0 capture-pane · 0 disk writes · 0 network`,
+    `   Scope:   ${sockDesc} | filter: ${filterDesc}`
+  ];
+  if (!report.ok) {
+    lines.push(`   Result:  ERROR (${report.error})`);
+    return lines.join('\n');
+  }
+  if (!report.serverRunning) {
+    lines.push(`   Result:  0 panes (no tmux server running on ${sockDesc}; never falls back to default socket)`);
+    return lines.join('\n');
+  }
+  lines.push(`   Result:  ${report.matched.length} visible pane(s), ${report.excludedCount} excluded by filter`);
+  if (report.matched.length > 0) {
+    lines.push('   ------------------------------------------------------------------------');
+    lines.push('   TARGET   SESSION             RUNTIME        COMMAND      WORKDIR');
+    for (const m of report.matched) {
+      const t = String(m.target).padEnd(8).slice(0, 8);
+      const s = String(m.sessionName).padEnd(19).slice(0, 19);
+      const r = String(m.runtime).padEnd(14).slice(0, 14);
+      const c = String(m.command).padEnd(12).slice(0, 12);
+      lines.push(`   ${t} ${s} ${r} ${c} ${m.cwd || ''}`);
+    }
+  }
+  return lines.join('\n');
+}

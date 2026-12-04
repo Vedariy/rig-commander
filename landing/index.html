@@ -443,6 +443,7 @@
       gap: 8px;
       max-width: 100%;
     }
+    .cli-socket-toggle[hidden] { display: none !important; }
     .cli-socket-toggle {
       display: inline-flex;
       align-items: center;
@@ -626,6 +627,7 @@
     html[lang="en"] .operator-faq [lang="ru"], html[lang="ru"] .operator-faq [lang="en"] { display: none; }
 
     /* INTERACTIVE PRODUCT HERO SIMULATOR (SYNCHRONIZED WITH REAL /demo HEADER) */
+    .hero-preview-kicker[hidden] { display: none !important; }
     .hero-preview-kicker {
       max-width: 1160px;
       margin: 0 auto 12px;
@@ -2287,7 +2289,7 @@
       </h1>
 
       <p class="hero-subtitle" data-i18n-html="hero.subtitle">
-        Local-first MIT command deck (0 npm deps) over tmux &amp; OpenRig for any CLI agent (Claude Code, Codex, Gemini, OpenCode, Aider, Swarms &amp; more) — start safely with <span class="nowrap-flag">--read-only</span>.
+        Instantly shows which tmux agent is waiting and the exact command it wants to run — 100% local on 127.0.0.1 (0 cloud telemetry, 0 npm deps, safe <span class="nowrap-flag">--read-only</span> start).
       </p>
 
       <div class="hero-actions">
@@ -2299,19 +2301,19 @@
           </a>
           <div class="hero-cli-group">
             <div class="hero-cli-row">
-              <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe tmux-only read-only CLI command" data-i18n-title="hero.cliTitle">
+              <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe isolated read-only CLI command" data-i18n-title="hero.cliTitle">
                 <span class="cli-prompt">$</span>
-                <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
+                <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span></span>
                 <span class="cli-copy-pill" data-i18n="hero.copyBtn">Copy</span>
               </div>
-              <button type="button" class="cli-socket-toggle" id="heroSocketToggle" aria-pressed="false" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
-                <span id="heroSocketToggleIcon">+</span> <span class="nowrap-flag">--tmux-socket agents</span>
+              <button type="button" class="cli-socket-toggle" id="heroSocketToggle" hidden aria-pressed="true" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
+                <span id="heroSocketToggleIcon">✓</span> <span class="nowrap-flag">--tmux-socket agents</span>
               </button>
             </div>
           </div>
         </div>
         <div class="hero-cli-note" data-i18n-html="hero.cliNote">
-          Reads only tmux panes on this socket (0 writes, no <code>~/.claude</code>/<code>~/.codex</code> logs) · Toggle <code>--tmux-socket agents</code> to isolate from prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Verify Sigstore →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>
+          Once running: 0 terminal writes (<code>--read-only</code>), strictly socket <code>agents</code>, no <code>~/.claude</code>/<code>~/.codex</code> logs · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔐 Verify Sigstore (--ignore-scripts) &amp; 60s Start Builder →</a>
         </div>
       </div>
 
@@ -2320,7 +2322,7 @@
         <p lang="en">The simulator follows a terminal approval through a fleet handoff. To inspect your own sessions, launch the local deck and follow the <a href="/guide#quickstart">operator guide</a>.</p>
         <p lang="ru">Симулятор показывает подтверждение в терминале и передачу задачи. Для работы со своими сессиями запустите локальный пульт по <a href="/guide#quickstart">руководству оператора</a>.</p>
       </noscript>
-      <div class="hero-preview-kicker">
+      <div class="hero-preview-kicker" hidden>
         <span class="hero-preview-kicker-tag" data-i18n="sim.kickerMode">2 MODES OUT OF THE BOX: PLAIN TMUX (ZERO FRAMEWORK) ⇄ COORDINATED FLEET (OPENRIG)</span>
       </div>
       <div class="hero-simulator-wrapper">
@@ -3068,11 +3070,11 @@ $ npx playwright test e2e/boundaries.spec.ts
               Inspect Trust Boundaries, Operational Twin, Security Posture &amp; Verification
             </h3>
             <p style="font-size:13.5px; color:#94a3b8; line-height:1.5;" data-i18n="passport.desc">
-              Clean architectural &amp; security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 558 automated tests across 72 suites.
+              Clean architectural &amp; security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 560 automated tests across 72 suites.
             </p>
             <div class="passport-pills">
               <span class="passport-pill">0 npm deps • MIT</span>
-              <span class="passport-pill" style="color:#6ee7b7; border-color:rgba(0,255,157,0.35);">558 / 558 Automated Tests PASS</span>
+              <span class="passport-pill" style="color:#6ee7b7; border-color:rgba(0,255,157,0.35);">560 / 560 Automated Tests PASS</span>
               <span class="passport-pill" style="color:#d8b4fe; border-color:rgba(168,85,247,0.4);">Advisory-Only AI Guardrails</span>
               <span class="passport-pill">Named Shifts &amp; Epic QA Tax</span>
               <span class="passport-pill">Opt-In E2EE Multi-Host Vault</span>
@@ -3296,12 +3298,12 @@ $ npx playwright test e2e/boundaries.spec.ts
         'nav.ctaShort': 'Demo',
         'hero.eyebrow': 'LOCAL-FIRST AI AGENT MISSION CONTROL',
         'hero.title': 'Command your AI agent fleet&nbsp;—<br><span class="accent-cyan">zero chaos, zero blockers</span>',
-        'hero.subtitle': 'Local-first MIT command deck (0 npm deps) over tmux &amp; OpenRig for any CLI agent (Claude Code, Codex, Gemini, OpenCode, Aider, Swarms &amp; more) — start safely with <span class="nowrap-flag">--read-only</span>.',
+        'hero.subtitle': 'Instantly shows which tmux agent is waiting and the exact command it wants to run — 100% local on 127.0.0.1 (0 cloud telemetry, 0 npm deps, safe <span class="nowrap-flag">--read-only</span> start).',
         'hero.demoCta': '▶ Launch Interactive Demo',
         'hero.demoCtaShort': '▶ Interactive Demo',
         'hero.demoTag': '0 SETUP',
         'hero.copyBtn': 'Copy',
-        'hero.cliNote': 'Reads only tmux panes on this socket (0 writes, no <code>~/.claude</code>/<code>~/.codex</code> logs) · Toggle <code>--tmux-socket agents</code> to isolate from prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Verify Sigstore →</a> · <a href="/passport" style="color:#7dd3fc;">Passport →</a>',
+        'hero.cliNote': 'Once running: 0 terminal writes (<code>--read-only</code>), strictly socket <code>agents</code>, no <code>~/.claude</code>/<code>~/.codex</code> logs · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔐 Verify Sigstore (--ignore-scripts) &amp; 60s Start Builder →</a>',
         'hero.socketTitle': 'Add --tmux-socket agents to isolate RigCommander from adjacent prod SSH panes',
         'qr.title': '📱 Open RigCommander Mobile PWA',
         'qr.sub': 'Point your iPhone or Android camera at the QR code to launch the mobile Command Deck:',
@@ -3456,7 +3458,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'arch.s3.desc': 'Authorize HITL prompts in 1 click through the Security Gate (session auth + quick-action allowlist, explicit confirmation for manual input, and 403 hard-block in --read-only) and verify every postcondition automatically.',
         'passport.eyebrow': 'ARCHITECTURAL & SECURITY PASSPORT',
         'passport.title': 'Inspect Trust Boundaries, Operational Twin, Security Posture & Verification',
-        'passport.desc': 'Clean architectural & security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 558 automated tests across 72 suites.',
+        'passport.desc': 'Clean architectural & security passport: C4 trust boundaries, Operational Twin model, localhost + paired Mobile PWA guarantees, opt-in E2EE multi-host vault, and 560 automated tests across 72 suites.',
         'passport.cta': '📄 Open Project Passport',
         'passport.guardCta': '🛡️ Try Telegram HITL & Breaker',
         'waitlist.badge': '🚀 PRIVATE ACCESS',
@@ -3502,12 +3504,12 @@ $ npx playwright test e2e/boundaries.spec.ts
         'nav.ctaShort': 'Демо',
         'hero.eyebrow': 'ЛОКАЛЬНЫЙ ПУЛЬТ ДЛЯ ИИ-АГЕНТОВ',
         'hero.title': 'Управляй флотом ИИ-агентов&nbsp;—<br><span class="accent-cyan">без хаоса и стопперов</span>',
-        'hero.subtitle': 'Локальный пульт под лицензией MIT (0 npm-зависимостей) поверх tmux и OpenRig для любых CLI-агентов (Claude Code, Codex, Gemini, OpenCode, Aider, Swarm и др.) — безопасный старт через <span class="nowrap-flag">--read-only</span>.',
+        'hero.subtitle': 'Сразу показывает, какой агент в tmux ждёт ответа и какую команду просит запустить — локально на 127.0.0.1 (0 облаков, 0 npm-зависимостей, старт с <span class="nowrap-flag">--read-only</span>).',
         'hero.demoCta': '▶ Открыть интерактивное демо',
         'hero.demoCtaShort': '▶ Интерактивное демо',
         'hero.demoTag': 'БЕЗ УСТАНОВКИ',
         'hero.copyBtn': 'Копировать',
-        'hero.cliNote': 'Читает только панели tmux на этом сокете (0 записей, без логов <code>~/.claude</code>/<code>~/.codex</code>) · Включите <code>--tmux-socket agents</code> для изоляции от prod SSH · <a href="/guide#verify-sigstore" style="color:#7dd3fc;">Проверка подписи →</a> · <a href="/passport" style="color:#7dd3fc;">Паспорт →</a>',
+        'hero.cliNote': 'После старта процесса: 0 записей в терминал (<code>--read-only</code>), строго сокет <code>agents</code>, без логов <code>~/.claude</code> и <code>~/.codex</code> · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔐 Проверить подпись (--ignore-scripts) и настроить сокет за 60с →</a>',
         'hero.socketTitle': 'Добавить --tmux-socket agents для изоляции от соседних prod SSH-панелей',
         'qr.title': '📱 Открыть мобильную PWA-версию',
         'qr.sub': 'Наведи камеру iPhone или Android на QR-код — откроется мобильный Command Deck:',
@@ -3662,7 +3664,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'arch.s3.desc': 'Подтверждайте HITL-запросы в 1 клик через Security Gate (сессионная авторизация + белый список быстрых клавиш, явное подтверждение для ручного ввода и блок 403 в --read-only) с автоматической проверкой результата.',
         'passport.eyebrow': 'ПАСПОРТ АРХИТЕКТУРЫ И БЕЗОПАСНОСТИ',
         'passport.title': 'Изучите границы доверия, цифровой двойник, гарантии безопасности и верификацию',
-        'passport.desc': 'Чистый паспорт системы: C4-границы доверия, операционный цифровой двойник, гарантии localhost + защищённого Mobile PWA, опциональное E2EE-хранилище и 558 автотестов по 72 наборам.',
+        'passport.desc': 'Чистый паспорт системы: C4-границы доверия, операционный цифровой двойник, гарантии localhost + защищённого Mobile PWA, опциональное E2EE-хранилище и 560 автотестов по 72 наборам.',
         'passport.cta': '📄 Открыть паспорт проекта',
         'passport.guardCta': '🛡️ Telegram HITL и Авто-тормоз',
         'waitlist.badge': '🚀 ЗАКРЫТЫЙ ДОСТУП',
@@ -3727,7 +3729,7 @@ $ npx playwright test e2e/boundaries.spec.ts
       try { localStorage.setItem('rigcommander_lang', currentLang); } catch {}
     }
 
-    let heroUseIsolatedSocket = false;
+    let heroUseIsolatedSocket = true;
     function getHeroCliCommand() {
       const base = 'npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs';
       return heroUseIsolatedSocket ? `${base} --tmux-socket agents` : base;

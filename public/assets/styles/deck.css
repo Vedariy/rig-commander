@@ -6791,6 +6791,70 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   line-height: 1.2;
   white-space: nowrap !important;
 }
+/* Track B Dark Cockpit Graph Calm + Multi-Rig Above-the-Fold Summary Strip */
+.center-rig-summary-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.rig-summary-chip {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.rig-summary-chip:hover { border-color: var(--cyan); color: #fff; }
+.rig-summary-chip.is-urgent { border-color: rgba(255, 0, 85, 0.5); background: rgba(255, 0, 85, 0.08); color: #ffe4e6; }
+.rig-summary-chip.is-warn { border-color: rgba(245, 158, 11, 0.42); background: rgba(245, 158, 11, 0.07); color: #fef3c7; }
+.rig-summary-chip .rig-chip-sig.is-ok { color: #6ee7b7; }
+.tools-lbl-mobile { display: none; }
+@media (max-width: 900px) {
+  .center-rig-summary-bar { display: none; }
+}
+.status-led.led-working .heart-anim {
+  display: inline-block;
+  filter: grayscale(1) brightness(1.35) sepia(1) hue-rotate(128deg) saturate(2.1);
+  opacity: 0.88;
+}
+.agent-node.selected.state-urgent {
+  outline: 1.5px solid rgba(248, 250, 252, 0.82) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(255, 0, 85, 0.32) !important;
+}
+.agent-node.selected.state-urgent::after {
+  display: none !important;
+}
+/* Dark Cockpit: mute routine non-P0 highways & nominal working node sub-meters until hover/select */
+.edge-group[data-edge-severity="routine"]:not(:hover):not(.selected):not(.hover-focus) {
+  opacity: 0.42;
+}
+.edge-group[data-edge-severity="routine"]:not(:hover):not(.selected):not(.hover-focus) .edge-stream {
+  filter: none !important;
+}
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="cool"] .node-bottom-meter,
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="ok"] .node-bottom-meter,
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="cool"] .node-sparkline,
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="ok"] .node-sparkline {
+  opacity: 0;
+}
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="cool"] .node-meta-row,
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="ok"] .node-meta-row {
+  opacity: 0.48;
+}
 .hitl-option-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -6838,9 +6902,15 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   letter-spacing: 0.25px;
 }
 .ctrl-prompt-options .hitl-option-list > .hitl-btn-always {
-  margin: 6px 0 !important;
-  opacity: 0.92;
+  margin: 4px 0 !important;
+  opacity: 0.88;
   border-style: dashed !important;
+  border-color: rgba(148, 163, 184, 0.34) !important;
+  background: rgba(15, 23, 42, 0.55) !important;
+  color: #cbd5e1 !important;
+  font-size: 11.5px !important;
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
 }
 .ctrl-prompt-options .hitl-option-list > .key-pill {
   box-sizing: border-box;

@@ -582,13 +582,19 @@
     overflow: hidden;
   }
   #triageBadge {
-    padding: 4px 8px !important;
-    font-size: 10px !important;
+    padding: 4px 6px !important;
+    font-size: 9.5px !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     max-width: 100% !important;
     min-width: 0 !important;
+  }
+  .tools-lbl-desktop { display: none !important; }
+  .tools-lbl-mobile { display: inline !important; font-size: 13px; line-height: 1; }
+  .triage-tools > summary {
+    padding: 4px 8px !important;
+    justify-content: center;
   }
   #btnAutoConsentTop.ac-top-is-off {
     display: none !important;

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RESTART_FOR_UPDATE_EXIT_CODE, detectInstallMode } from '../openrig/lib/self-update.mjs';
+import { listScopedTmuxPanes, formatScopedTmuxPanesReport } from '../openrig/lib/universal-discovery.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(__dirname, '..');
@@ -33,6 +34,7 @@ Options:
   --no-session-logs       Do not read ~/.claude/ or ~/.codex/ session logs (tmux panes only)
   --tmux-socket <name>    Isolate discovery & capture to a dedicated tmux server socket (tmux -L <name>)
   --tmux-session <list>   Allowlist comma-separated tmux session names/prefixes (e.g. ai,codex-*)
+  --list-panes            Preflight dry-run: print matching tmux panes (0 capture-pane, 0 server) & exit
   --raw-capture           Disable default secret redaction on live /api/capture SSE stream
   --no-open               Do not automatically open browser on startup
   -v, --version           Show version
@@ -92,6 +94,12 @@ let tmuxSessions = String(process.env.RIGCOMMANDER_TMUX_SESSIONS || '').trim();
 const sessIdx = args.findIndex(a => a === '--tmux-session' || a === '--tmux-sessions');
 if (sessIdx !== -1 && args[sessIdx + 1]) {
   tmuxSessions = String(args[sessIdx + 1]).trim();
+}
+
+if (args.includes('--list-panes') || args.includes('--dry-run-discovery')) {
+  const report = await listScopedTmuxPanes({ tmuxSocket, tmuxSessions });
+  console.log(formatScopedTmuxPanesReport(report));
+  process.exit(report.ok ? 0 : 1);
 }
 
 const noOpen = args.includes('--no-open');

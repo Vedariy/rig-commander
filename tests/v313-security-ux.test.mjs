@@ -17,10 +17,12 @@ import {
   discoverUniversalFleet,
   buildTmuxArgs,
   matchesTmuxSessionFilter,
-  sanitizeTmuxSocketName
+  sanitizeTmuxSocketName,
+  listScopedTmuxPanes,
+  formatScopedTmuxPanesReport
 } from '../openrig/lib/universal-discovery.mjs';
 import { renderAutoConsentTabHtml, renderSeatAutoConsentPickerHtml, getAutoConsentModalBadge } from '../openrig/assets/ui/auto-consent-view.js';
-import { renderStateIndicatorHtml } from '../openrig/assets/ui/topology-view.js';
+import { renderStateIndicatorHtml, renderRigSummaryChipsHtml } from '../openrig/assets/ui/topology-view.js';
 import { renderWarningSignsHtml } from '../openrig/assets/ui/inspector-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 
@@ -176,4 +178,92 @@ test('v3.13.0–v3.14.0 Dark Cockpit UI contracts: monochrome master-OFF, collap
   const landingSrc = fs.readFileSync(path.join(root, 'landing/index.html'), 'utf8');
   assert.ok(landingSrc.includes('npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs'), 'Hero CLI command matches /guide with --no-session-logs');
   assert.ok(landingSrc.includes('class="sim-panes-grid"'), 'Desktop hero simulator mirrors /demo 2x2 tmux panes layout');
+});
+
+test('v3.24 Start Guide & --list-panes preflight: 0 capture-pane calls, session exclusion count & no fallback to default socket', async () => {
+  const { stdout: helpOut } = await execFileAsync(process.execPath, [path.join(root, 'bin/cli.mjs'), '--help']);
+  assert.match(helpOut, /--list-panes\b/);
+
+  // 1. Missing named socket never falls back to default socket
+  let calledArgs = null;
+  const missingReport = await listScopedTmuxPanes({
+    tmuxSocket: 'agents',
+    execFileFn: async (_bin, args) => {
+      calledArgs = args;
+      throw new Error('no server running');
+    }
+  });
+  assert.equal(calledArgs[0], '-L');
+  assert.equal(calledArgs[1], 'agents');
+  assert.equal(missingReport.serverRunning, false);
+  assert.deepEqual(missingReport.matched, []);
+  assert.match(formatScopedTmuxPanesReport(missingReport), /never falls back to default socket/);
+
+  // 2. Session allowlist counts excluded prod SSH panes with 0 capture-pane calls
+  const invocations = [];
+  const filteredReport = await listScopedTmuxPanes({
+    tmuxSocket: 'agents',
+    tmuxSessions: 'ai,codex-*',
+    execFileFn: async (_bin, args) => {
+      invocations.push(args);
+      return {
+        stdout: [
+          'prod-ssh\t0\t0\t%1\tssh\t/srv/prod\tprod\t1',
+          'codex-api\t0\t0\t%2\tcodex\t/work/api\tcodex\t1'
+        ].join('\n')
+      };
+    }
+  });
+  assert.equal(invocations.length, 1);
+  assert.ok(!invocations[0].includes('capture-pane'), '--list-panes must never invoke capture-pane');
+  assert.equal(filteredReport.matched.length, 1);
+  assert.equal(filteredReport.excludedCount, 1);
+  assert.equal(filteredReport.matched[0].sessionName, 'codex-api');
+  assert.equal(filteredReport.matched[0].runtime, 'codex');
+
+  // 3. Invalid socket name fails closed
+  const badSock = await listScopedTmuxPanes({ tmuxSocket: '../evil' });
+  assert.equal(badSock.ok, false);
+
+  // 4. Start Guide interactive builder & Verify+Run exact binary present in landing/guide.html
+  const guideSrc = fs.readFileSync(path.join(root, 'landing/guide.html'), 'utf8');
+  assert.match(guideSrc, /selectStartTrack\('audit'\)/);
+  assert.match(guideSrc, /\.\/node_modules\/\.bin\/rig-commander/, 'Guide Verify+Run executes the exact Sigstore-verified binary');
+});
+
+test('v3.24.1 Tracks B & C: Multi-rig above-the-fold summary chips, Checks 4/4 label & symmetrical project inheritance disclosure', () => {
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  assert.equal(renderRigSummaryChipsHtml([{ id: 'lead@core-platform', state: 'working' }], { escapeHtml: esc }), '', 'Single rig hides summary strip');
+
+  const multiChips = renderRigSummaryChipsHtml([
+    { id: 'dev-check@core-platform', state: 'urgent' },
+    { id: 'dev-coder@core-platform', state: 'working' },
+    { id: 'qa@billing<xss>', state: 'waiting' }
+  ], { escapeHtml: esc });
+  assert.match(multiChips, /class="rig-summary-chip is-urgent"[^>]*data-rig-id="core-platform"/);
+  assert.match(multiChips, /@core-platform <b>2<\/b> <span class="rig-chip-sig">🔴 1<\/span>/);
+  assert.match(multiChips, /data-rig-id="billing&lt;xss&gt;"/, 'Untrusted rig IDs are HTML-escaped');
+  assert.match(multiChips, /<span class="rig-chip-sig">🟠 1<\/span>/);
+
+  assert.equal(tDeck('en', 'insp.proofAllOk'), 'Checks: 4/4');
+  assert.equal(tDeck('ru', 'insp.proofAllOk'), 'Проверки: 4/4');
+
+  const td = (k, vars) => tDeck('ru', k, vars);
+  const multiRigOffHtml = renderAutoConsentTabHtml({
+    state: {
+      config: { enabled: false, mode: 'dry_run', masterPaused: false, projects: {}, seats: {} },
+      sessionGrants: [],
+      pendingApprovals: [],
+      recentRuns: []
+    },
+    rigs: ['core-platform', 'billing-api'],
+    agents: [
+      { id: 'lead@core-platform', shortName: 'lead' },
+      { id: 'qa@billing-api', shortName: 'qa' }
+    ],
+    td,
+    deckLang: 'ru'
+  });
+  const disclosureMatches = multiRigOffHtml.match(/class="ac-inherit-disclosure"/g) || [];
+  assert.equal(disclosureMatches.length, 2, 'Both project policies and seat policies collapse symmetrically when master is OFF');
 });

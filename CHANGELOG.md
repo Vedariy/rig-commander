@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.24.1] - 2026-12-04
+
+### Added
+- **Zero-Capture Preflight CLI Flag (`--list-panes` / `--dry-run-discovery`) & 60-Second Get Started Suite:**
+  - Added `listScopedTmuxPanes()` and `formatScopedTmuxPanesReport()` (`openrig/lib/universal-discovery.mjs`, `bin/cli.mjs`) to print visible `tmux` panes and excluded session counts in `~0.1s` with **`0 capture-pane` calls** and **`0` HTTP listeners**, strictly honoring `--tmux-socket` (never falling back to the default socket when a named socket has no server) and `--tmux-session`.
+  - Added step-by-step onboarding documentation (`docs/GET_STARTED.md`, synced across `README.md`, `docs/USER_GUIDE.md`, `openrig/docs/user-guide/operator-guide.md`, and `skills/rig-commander-mission-control/SKILL.md`) plus the interactive bilingual **60-Second Start Guide** on `/guide` (`landing/guide.html`) featuring 3 situation tracks (`Zero-Trust Audit`, `Everyday tmux`, `OpenRig + Phone`), 2-step zero-execution Sigstore provenance check (`--ignore-scripts` + `npm audit signatures` + `dist.attestations`) separated from verified binary launch, progressive flag disclosure, a 15-second isolated `tmux` sandbox, and SSH loopback devbox port-forwarding.
+- **Above-the-Fold Multi-Rig Summary Strip & Dark Cockpit Ergonomics:**
+  - Added `renderRigSummaryChipsHtml()` (`openrig/assets/ui/topology-view.js`, `focusRigCluster()` in `openrig/assets/app/telemetry-sync.js`) rendering compact per-rig status chips (`@rig N 🔴/🟠/✓`) directly in `.center-panel-header` whenever `>= 2` rigs are active.
+  - Polished Dark Cockpit graph calm, mobile `390×844` unclipped triage pill (`1 ждёт · seat`), self-explanatory HITL Option 2 CLI persistence labels, `Checks: 4/4` / `Проверки: 4/4` proof bar label, and symmetrical master-OFF project/seat inheritance disclosures in Scoped Auto-Consent (`tests/v313-security-ux.test.mjs`, **`560 / 560 PASS`** across **`72` test suites**, `EXPOSURE_AUDIT_PASS`).
+
+---
+
 ## [3.24.0] - 2026-12-04
 
 ### Added

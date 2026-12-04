@@ -236,8 +236,8 @@ function initCompactTriageTools() {
   menu.id = 'triageToolsMenu';
   menu.className = 'triage-tools';
   const summary = document.createElement('summary');
-  summary.dataset.i18n = 'demo.tools';
-  summary.textContent = td('demo.tools');
+  summary.setAttribute('aria-label', td('demo.tools'));
+  summary.innerHTML = `<span class="tools-lbl-desktop" data-i18n="demo.tools">${escapeHtml(td('demo.tools'))}</span><span class="tools-lbl-mobile" aria-hidden="true">⚙️</span>`;
   const body = document.createElement('div');
   body.className = 'triage-tools-body';
   // Keep independent safety controls (Auto-Consent, Input Lock, Update) directly accessible in Zone 3.

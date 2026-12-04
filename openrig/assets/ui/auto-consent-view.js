@@ -659,7 +659,12 @@ export function renderAutoConsentTabHtml({
           `<div class="ac-section-head">` +
             `<span class="ac-section-title">🏛️ ${escapeHtml(td('autoConsent.projectsTitle'))}</span>` +
           `</div>` +
-          `<div class="ac-policy-list">${projectRowsHtml}</div>` +
+          `${(!cfg.enabled && !cfg.masterPaused && rigList.length > 0 && rigList.every((rigId) => (cfg.projects?.[rigId]?.profile || AUTO_CONSENT_PROFILES.OFF) === AUTO_CONSENT_PROFILES.OFF))
+            ? `<details class="ac-inherit-disclosure">` +
+                `<summary class="ac-inherit-summary">${escapeHtml(td('autoConsent.allProjectsInheritedSummary', { n: rigList.length, profile: getProfileLabel(AUTO_CONSENT_PROFILES.OFF, td) }))}</summary>` +
+                `<div class="ac-policy-list">${projectRowsHtml}</div>` +
+              `</details>`
+            : `<div class="ac-policy-list">${projectRowsHtml}</div>`}` +
         `</section>` +
         `<section class="ac-card">` +
           `<div class="ac-section-head">` +
