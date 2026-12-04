@@ -364,21 +364,29 @@ function syncFleetPauseUi() {
   const btn = document.getElementById('btnFleetPause');
   const lbl = document.getElementById('btnFleetPauseLabel');
   const mobLbl = document.getElementById('btnFleetPauseMobileLabel') || btn?.querySelector?.('.fleet-pause-mobile-lbl');
+  const isDemo = typeof IS_OFFLINE_DEMO !== 'undefined' && IS_OFFLINE_DEMO;
   document.body?.classList?.toggle('fleet-safety-paused', fleetSafetyPaused);
   if (btn) {
     btn.classList.toggle('is-paused', fleetSafetyPaused);
+    btn.classList.toggle('is-demo-sim', isDemo && !fleetSafetyPaused);
     btn.setAttribute('aria-pressed', fleetSafetyPaused ? 'true' : 'false');
-    btn.title = fleetSafetyPaused ? td('hud.resumeFleetTip') : td('hud.pauseFleetTip');
+    btn.title = isDemo
+      ? (fleetSafetyPaused ? td('hud.demoSimPausedTip') : td('hud.demoSimTip'))
+      : (fleetSafetyPaused ? td('hud.resumeFleetTip') : td('hud.pauseFleetTip'));
     const iconNode = btn.firstChild;
     if (iconNode && iconNode.nodeType === 3) {
-      iconNode.nodeValue = fleetSafetyPaused ? '🔒 ' : '🔓 ';
+      iconNode.nodeValue = fleetSafetyPaused ? '🔒 ' : '⏸ ';
     }
   }
   if (lbl) {
-    lbl.textContent = fleetSafetyPaused ? td('hud.resumeFleet') : td('hud.pauseFleet');
+    lbl.textContent = isDemo
+      ? (fleetSafetyPaused ? td('hud.demoSimPaused') : td('hud.demoSim'))
+      : (fleetSafetyPaused ? td('hud.resumeFleet') : td('hud.pauseFleet'));
   }
   if (mobLbl) {
-    mobLbl.textContent = fleetSafetyPaused ? td('hud.resumeFleetMobile') : td('hud.pauseFleetMobile');
+    mobLbl.textContent = isDemo
+      ? (fleetSafetyPaused ? td('hud.demoSimPausedMobile') : td('hud.demoSimMobile'))
+      : (fleetSafetyPaused ? td('hud.resumeFleetMobile') : td('hud.pauseFleetMobile'));
   }
 }
 

@@ -23,7 +23,8 @@ import {
 } from '../openrig/lib/universal-discovery.mjs';
 import { renderAutoConsentTabHtml, renderSeatAutoConsentPickerHtml, getAutoConsentModalBadge } from '../openrig/assets/ui/auto-consent-view.js';
 import { renderStateIndicatorHtml, renderRigSummaryChipsHtml } from '../openrig/assets/ui/topology-view.js';
-import { renderWarningSignsHtml } from '../openrig/assets/ui/inspector-view.js';
+import { renderWarningSignsHtml, renderInteractivePromptOptionsHtml } from '../openrig/assets/ui/inspector-view.js';
+import { computeTopologyLayout } from '../openrig/assets/domain/topology-layout.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 
 const execFileAsync = promisify(execFile);
@@ -266,4 +267,90 @@ test('v3.24.1 Tracks B & C: Multi-rig above-the-fold summary chips, Checks 4/4 l
   });
   const disclosureMatches = multiRigOffHtml.match(/class="ac-inherit-disclosure"/g) || [];
   assert.equal(disclosureMatches.length, 2, 'Both project policies and seat policies collapse symmetrically when master is OFF');
+});
+
+test('v3.25.0 Sprint 1: honest demo simulation labels, inline HITL worktree overlap & click effect, 1280x720 dual-rig fit, crisp Auto-Consent draft switches', () => {
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  // 1. EN / RU parity for Demo Pause label & Live Pause action
+  for (const lang of ['en', 'ru']) {
+    assert.ok(tDeck(lang, 'hud.demoSim').length >= 6);
+    assert.ok(tDeck(lang, 'hud.demoSimMobile').length >= 4);
+    assert.ok(tDeck(lang, 'insp.impactNone').includes('0'));
+    assert.ok(tDeck(lang, 'autoConsent.masterEnableDraft').length >= 10);
+  }
+
+  // 2. Inline HITL shared-worktree overlap warning + exact click-effect line ABOVE action buttons
+  const ruTd = (k, vars) => tDeck('ru', k, vars);
+  const hitlHtml = renderInteractivePromptOptionsHtml({
+    td: ruTd,
+    escapeHtml: esc,
+    getControlLockAttrs: () => '',
+    shortSeat: (s) => String(s || '').split('@')[0],
+    deckLang: 'ru',
+    isLive: false,
+    agents: [{
+      id: 'dev-check@core-platform',
+      shortName: 'dev-check',
+      cwd: 'core-platform',
+      state: 'urgent',
+      git: { conflictFilesCount: 1, conflictPeers: ['dev-coder4@core-platform', 'evil<xss>@rig'], isSharedCheckout: true, dirtyCount: 3 }
+    }]
+  }, 'dev-check@core-platform', '● Bash(npx playwright test)\n› 1. Да, разрешить один раз\n  2. Да, всегда разрешать в этом каталоге\n  3. Нет, отменить и сообщить агенту');
+  assert.match(hitlHtml, /class="hitl-worktree-warn-btn"/);
+  assert.ok(hitlHtml.includes('dev-coder4'));
+  assert.ok(hitlHtml.includes('evil&lt;xss&gt;'), 'Conflict peer names must be HTML-escaped');
+  assert.match(hitlHtml, /class="hitl-click-effect"/);
+  assert.ok(hitlHtml.includes('1 Enter'));
+  assert.ok(hitlHtml.indexOf('hitl-worktree-warn-btn') < hitlHtml.indexOf('hitl-command-preview'));
+  assert.ok(hitlHtml.indexOf('hitl-click-effect') < hitlHtml.indexOf('hitl-option-list'), 'Click effect summary must precede action buttons');
+
+  // 3. 1280x720 laptop canvas (936x581) keeps @core-platform and @kernel side-by-side above the fold with measuredBoxes
+  const laptopLayout = computeTopologyLayout({
+    agents: [
+      { id: 'dev-owner@core-platform', rigId: 'core-platform', state: 'working', role: 'Owner' },
+      { id: 'dev-coder@core-platform', rigId: 'core-platform', state: 'working', role: 'Coder' },
+      { id: 'dev-coder4@core-platform', rigId: 'core-platform', state: 'working', role: 'Coder 4' },
+      { id: 'dev-check@core-platform', rigId: 'core-platform', state: 'urgent', role: 'QA' },
+      { id: 'dev-coder3@core-platform', rigId: 'core-platform', state: 'waiting', role: 'Coder 3', parked: true },
+      { id: 'kernel-dev@kernel', rigId: 'kernel', state: 'working', role: 'Kernel Dev' },
+      { id: 'kernel-qa@kernel', rigId: 'kernel', state: 'working', role: 'Kernel QA' }
+    ],
+    edges: [
+      { from: 'dev-owner@core-platform', to: 'dev-coder@core-platform', liveActive: true },
+      { from: 'dev-owner@core-platform', to: 'dev-coder4@core-platform', liveActive: true },
+      { from: 'dev-coder4@core-platform', to: 'dev-check@core-platform', liveActive: true },
+      { from: 'dev-check@core-platform', to: 'dev-owner@core-platform', liveActive: true, isP0: true },
+      { from: 'kernel-dev@kernel', to: 'kernel-qa@kernel', liveActive: true }
+    ],
+    canvasWidth: 936,
+    canvasHeight: 581,
+    detailed: false,
+    mode: 'dynamic',
+    measuredBoxes: {
+      'dev-owner@core-platform': { width: 172, height: 64 },
+      'dev-coder@core-platform': { width: 160, height: 64 },
+      'dev-coder3@core-platform': { width: 124, height: 26 },
+      'dev-coder4@core-platform': { width: 166, height: 66 },
+      'dev-check@core-platform': { width: 166, height: 164 },
+      'kernel-dev@kernel': { width: 158, height: 63 },
+      'kernel-qa@kernel': { width: 158, height: 63 }
+    }
+  });
+  assert.equal(laptopLayout.rigClusters.length, 2);
+  assert.ok(
+    Math.abs(laptopLayout.rigClusters[0].yPct - laptopLayout.rigClusters[1].yPct) < 0.5,
+    'Laptop 1280x720 must keep @core-platform and @kernel side-by-side on row 0 above the fold'
+  );
+
+  // 4. Auto-Consent master-OFF shows exactly 1 inline draft note (only on checked CTX switch, not 3x redundant OFF notes)
+  const offHtml = renderAutoConsentTabHtml({
+    state: { config: { enabled: false, mode: 'dry_run', masterPaused: false, projects: {}, seats: {} }, sessionGrants: [], pendingApprovals: [], recentRuns: [] },
+    rigs: ['core-platform'],
+    agents: [{ id: 'dev-check@core-platform', shortName: 'dev-check' }],
+    td: ruTd,
+    deckLang: 'ru'
+  });
+  const noteMatches = offHtml.match(/class="ac-switch-note"/g) || [];
+  assert.equal(noteMatches.length, 1, 'Only the pre-armed ON switch carries inline draft note (zero redundant OFF notes)');
 });

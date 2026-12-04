@@ -891,12 +891,13 @@ function badgeClearsBox(badge, box, gap) {
 }
 
 /** Search outwards from the midpoint, keeping the entire rigid label on a safe tangent. */
-export function placeEdgeBadgeRect({ route, width, height = 18, canvasWidth, canvasHeight, obstacles = [], gap = 12 }) {
+export function placeEdgeBadgeRect({ route, width, height = 18, canvasWidth, canvasHeight, obstacles = [], gap = 12, horizontal = false }) {
   if (!route || ![width, height, canvasWidth, canvasHeight].every(n => Number.isFinite(n) && n > 0)) return null;
   const hw = width / 2, hh = height / 2;
   const at = t => {
-    const frame = edgeBadgeFrame(route, t);
-    if (!frame) return null;
+    const rawFrame = edgeBadgeFrame(route, t);
+    if (!rawFrame) return null;
+    const frame = horizontal ? { ...rawFrame, ux: 1, uy: 0, angle: 0 } : rawFrame;
     const { cx, cy, ux, uy } = frame;
     const extentX = Math.abs(ux) * hw + Math.abs(uy) * hh;
     const extentY = Math.abs(uy) * hw + Math.abs(ux) * hh;
@@ -1634,7 +1635,10 @@ function layoutRigClusters(list, edges, options, activity, cw, ch) {
     for (const rigId of rowRigs) {
       const sc = pass.scores.get(rigId);
       const curW = pass.geom.zoneRects.get(rigId).w;
-      if (sc && sc.score >= 40 && (availRowW - curW) > 48) {
+      const needsPromotion = Boolean(
+        sc && (sc.overflowCount > 0 || sc.overlapCount > 0 || sc.edgeThroughCardCount > 0)
+      );
+      if (needsPromotion && (availRowW - curW) > 48) {
         solo.push(rigId);
         promoted = true;
       } else {

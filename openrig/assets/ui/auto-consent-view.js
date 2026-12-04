@@ -562,7 +562,7 @@ export function renderAutoConsentTabHtml({
     const coolSec = cooldownSecFor(id);
     const isDisabled = busy || coolSec > 0;
     const inlineNote = !isMaster && !cfg.enabled
-      ? ` <span class="ac-switch-note">(${escapeHtml(checked ? td('autoConsent.switchArmedPending') : td('autoConsent.switchDraftOff'))})</span>`
+      ? (checked ? ` <span class="ac-switch-note">(${escapeHtml(td('autoConsent.switchArmedPending'))})</span>` : '')
       : (subHint ? ` <span class="ac-default-off-hint">(${escapeHtml(subHint)})</span>` : '');
     return `<label class="ac-switch${isMaster ? ' is-master' : ''}${checked ? ' is-on' : ' is-off'}${isDisabled ? ' is-disabled' : ''}${coolSec > 0 ? ' is-cooling' : ''}">` +
       `<input type="checkbox" role="switch" id="${escapeHtml(id)}" class="ac-switch-input" data-auto-consent-action="toggle-switch" data-switch-id="${escapeHtml(id)}"${checked ? ' checked' : ''}${isDisabled ? ' disabled' : ''} />` +
@@ -583,9 +583,9 @@ export function renderAutoConsentTabHtml({
         : `<div class="ac-subtitle-box">${escapeHtml(td('autoConsent.subtitle'))}</div>`}` +
 
       `<div class="ac-top-grid">` +
-        `<section class="ac-card ac-master-card">` +
+        `<section class="ac-card ac-master-card${!cfg.enabled ? ' ac-draft-card' : ''}">` +
           `<div class="ac-card-head">` +
-            `${renderSwitch({ id: 'acMasterEnable', checked: cfg.enabled, label: td('autoConsent.masterEnable'), isMaster: true })}` +
+            `${renderSwitch({ id: 'acMasterEnable', checked: cfg.enabled, label: td(!cfg.enabled ? 'autoConsent.masterEnableDraft' : 'autoConsent.masterEnable'), isMaster: true })}` +
             `<span class="ac-quota-chip">${escapeHtml(en ? 'Quota' : 'Квота')}: <b>${escapeHtml(stats.actionsLastHour)} / ${escapeHtml(cfg.maxActionsPerHour)}/h</b></span>` +
           `</div>` +
           `<div class="ac-mode-field">` +

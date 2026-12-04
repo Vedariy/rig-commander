@@ -395,14 +395,14 @@ export function buildDemoTerminalCapture(seatId, opts = {}) {
     return prefix + '\n✓ ' + actionAppliedText;
   }
   if (seatId === 'codex-tests') return `[tmux: codex-tests] ${a?.cwd || '~/projects/payments-api'} (codex • gpt-5-codex)` + (en
-    ? '\nUpdated 3 test files in tests/webhooks.test.mjs.\n• Would you like to run the following command?\n\n$ npm test\n\n› 1. Yes, allow once (y)\n  2. Yes, always allow in this directory\n  3. No, cancel and tell agent (esc)'
-    : '\nОбновлены 3 файла тестов в tests/webhooks.test.mjs.\n• Выполнить следующую команду?\n\n$ npm test\n\n› 1. Да, разрешить один раз (y)\n  2. Да, всегда разрешать в этом каталоге\n  3. Нет, отменить и сообщить агенту (esc)');
+    ? '\nUpdated 3 test files in tests/webhooks.test.mjs.\n• Would you like to run the following command?\n\n$ npm test\n\n› 1. Yes, allow once\n  2. Yes, always allow in this directory\n  3. No, cancel and tell agent'
+    : '\nОбновлены 3 файла тестов в tests/webhooks.test.mjs.\n• Выполнить следующую команду?\n\n$ npm test\n\n› 1. Да, разрешить один раз\n  2. Да, всегда разрешать в этом каталоге\n  3. Нет, отменить и сообщить агенту');
   if (seatId === 'claude-refactor') return `[tmux: claude-refactor] ${a?.cwd || '~/projects/payments-api'} (claude-code • claude-opus-4)\n$ npm run typecheck\n✓ 0 errors\nCTX: ${a?.ctxPct ?? 78}% (156K / 200K)\n` + (en ? 'Context above 75% — run /compact to reclaim window.' : 'Контекст выше 75% — выполните /compact для очистки окна.');
   if (seatId === 'claude-api') return `[tmux: claude-api] ${a?.cwd || '~/projects/payments-api'} (claude-code • claude-sonnet-4)\n$ git status --short\nM src/routes/webhooks.ts\nM src/middleware/verify-hmac.ts\n` + (en ? 'Implementing webhook signature validation…' : 'Реализует проверку подписи webhook…');
   if (seatId === 'gemini-docs') return `[tmux: gemini-docs] ${a?.cwd || '~/projects/payments-api'} (gemini-cli • gemini-2.5-pro)\n$ git status --short\nM docs/openapi.yaml\n` + (en ? 'Updating OpenAPI schema for v2 webhooks…' : 'Обновляет OpenAPI-схему для webhook v2…');
   if (String(seatId).includes('dev-check')) return header + (en
-    ? '\n12 passed; 2 boundary checks need a negative control.\nPERMISSION PROMPT (HITL):\n● Bash(npx playwright test e2e/boundaries.spec.ts)\nRun this command?\n\n› 1. Yes, allow once (y)\n  2. Yes, always allow in this worktree\n  3. No, cancel and tell agent (esc)'
-    : '\n12 тестов пройдены; 2 проверки границ требуют негативного контроля.\nЗАПРОС РАЗРЕШЕНИЯ (HITL):\n● Bash(npx playwright test e2e/boundaries.spec.ts)\nВыполнить эту команду?\n\n› 1. Да, разрешить один раз (y)\n  2. Да, всегда разрешать в этом рабочем дереве\n  3. Нет, отменить и сообщить агенту (esc)');
+    ? '\n12 passed; 2 boundary checks need a negative control.\nPERMISSION PROMPT (HITL):\n● Bash(npx playwright test e2e/boundaries.spec.ts)\nRun this command?\n\n› 1. Yes, allow once\n  2. Yes, always allow in this worktree\n  3. No, cancel and tell agent'
+    : '\n12 тестов пройдены; 2 проверки границ требуют негативного контроля.\nЗАПРОС РАЗРЕШЕНИЯ (HITL):\n● Bash(npx playwright test e2e/boundaries.spec.ts)\nВыполнить эту команду?\n\n› 1. Да, разрешить один раз\n  2. Да, всегда разрешать в этом рабочем дереве\n  3. Нет, отменить и сообщить агенту');
   if (String(seatId).includes('dev-coder3')) return header + '\n$ rig queue list --owned\n  qitem-demo-worker-01 pending\n  qitem-demo-worker-02 pending\n' + (en
     ? 'PARKED: 2 open obligations without an active wake timer.\nChoose Wake or send a command below.'
     : 'PARKED: 2 открытые задачи без активного таймера пробуждения.\nВыберите пробуждение или отправьте команду ниже.');

@@ -2368,12 +2368,13 @@
     }
     .agent-node.state-urgent {
       border-width: 1.5px;
-      animation: blink-urgent-frame 1.05s infinite ease-in-out;
+      border-color: #f43f5e;
+      animation: blink-urgent-frame 2.6s infinite ease-in-out;
     }
 
     @keyframes blink-urgent-frame {
-      0%, 100% { border-color: var(--crimson); box-shadow: 0 0 24px rgba(255, 0, 85, 0.88); }
-      50% { border-color: var(--amber); box-shadow: 0 0 10px rgba(245, 158, 11, 0.4); }
+      0%, 100% { border-color: #f43f5e; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.58), 0 0 12px rgba(244, 63, 94, 0.36); }
+      50% { border-color: rgba(244, 63, 94, 0.68); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52), 0 0 5px rgba(244, 63, 94, 0.16); }
     }
 
     /* INSPECTOR SELECTION RING (Persistent target lock after mouse leaves; preserves inner state border color) */
@@ -6057,9 +6058,21 @@ body.demo-mode .hud-header {
    - Auto-Consent modal master-OFF dimming, flat read-only legend & full 4-agent list
    ========================================================================== */
 
-/* 1. Global Fleet Pause button (Top Bar — isolated tactical hold on desktop, laptop & mobile) */
+/* 1. Global Fleet Pause button + calm Auto-Consent OFF posture indicator on desktop */
 #btnAutoConsentTop.ac-top-is-off {
-  display: none !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  background: rgba(15, 23, 42, 0.68) !important;
+  color: #94a3b8 !important;
+  font-weight: 700;
+}
+#btnAutoConsentTop.ac-top-is-off:hover {
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  color: #e2e8f0 !important;
+}
+@media (max-width: 1199px) {
+  #btnAutoConsentTop.ac-top-is-off {
+    display: none !important;
+  }
 }
 .fleet-pause-btn {
   display: inline-flex !important;
@@ -7034,18 +7047,14 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   flex: 1 1 auto;
 }
 .ac-tab-wrap.is-master-off .ac-card:not(.ac-master-card) {
-  border-color: rgba(148, 163, 184, 0.16);
-  background: rgba(10, 18, 34, 0.66);
-  opacity: 0.78;
-}
-.ac-tab-wrap.is-master-off .ac-card:not(.ac-master-card):hover,
-.ac-tab-wrap.is-master-off .ac-card:not(.ac-master-card):focus-within {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(10, 18, 34, 0.78);
   opacity: 1;
 }
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master) .ac-switch-input:checked + .ac-switch-track,
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master).is-on .ac-switch-track {
-  border-color: rgba(148, 163, 184, 0.52) !important;
-  box-shadow: none !important;
+  border-color: rgba(56, 189, 248, 0.74) !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.16) !important;
 }
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master) .ac-switch-input:checked + .ac-switch-track .ac-switch-thumb,
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master).is-on .ac-switch-thumb {
@@ -7053,10 +7062,10 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
 }
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master).is-off .ac-switch-track {
   background: rgba(15, 23, 42, 0.94) !important;
-  border-color: rgba(71, 85, 105, 0.5) !important;
+  border-color: rgba(100, 116, 139, 0.62) !important;
 }
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master).is-off .ac-switch-thumb {
-  background: #475569 !important;
+  background: #94a3b8 !important;
 }
 .ac-inherit-disclosure {
   width: 100%;
@@ -7394,21 +7403,21 @@ button.is-thermal-compact:hover:not(:disabled) .compact-thermal-bg {
   font-size: 11px;
   font-weight: 700;
   color: #e2e8f0;
-  background: rgba(30, 41, 59, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-left: 3px solid #94a3b8;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-left: 3px solid #38bdf8;
   border-radius: 6px;
-  padding: 6px 10px;
-  line-height: 1.35;
+  padding: 7px 11px;
+  line-height: 1.4;
 }
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master) .ac-switch-input:checked + .ac-switch-track,
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master).is-on .ac-switch-track {
-  background: rgba(51, 65, 85, 0.45) !important;
-  border: 1px dashed rgba(148, 163, 184, 0.62) !important;
+  background: rgba(14, 116, 144, 0.45) !important;
+  border: 1px solid rgba(56, 189, 248, 0.78) !important;
 }
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master) .ac-switch-input:checked + .ac-switch-track .ac-switch-thumb,
 .ac-tab-wrap.is-master-off .ac-switch:not(.is-master).is-on .ac-switch-thumb {
-  background: #94a3b8 !important;
+  background: #e0f2fe !important;
 }
 .ac-empty-log-disclosure {
   background: rgba(10, 18, 34, 0.56);
@@ -9028,3 +9037,79 @@ button.live-conn-pill[data-tone="offline"] .live-conn-dot {
 .ac-cmd-ref-disclosure[open] > .ac-cmd-ref-summary::before { content: '▾'; }
 .ac-cmd-ref-summary:hover { color: #e2e8f0; }
 .ac-cmd-ref-disclosure[open] > .ac-cmd-col { margin-top: 4px; }
+
+/* ==========================================================================
+   v3.25.0 SPRINT 1 — DARK COCKPIT SIGNAL DISCIPLINE & HITL BLAST-RADIUS CLARITY
+   ========================================================================== */
+.fleet-pause-btn.is-demo-sim {
+  border-color: rgba(129, 140, 248, 0.46) !important;
+  background: rgba(49, 46, 129, 0.3) !important;
+  color: #c7d2fe !important;
+}
+.fleet-pause-btn.is-demo-sim:hover {
+  border-color: rgba(165, 180, 252, 0.72) !important;
+  background: rgba(49, 46, 129, 0.48) !important;
+  color: #e0e7ff !important;
+}
+.hitl-worktree-warn-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  margin: 5px 0;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  background: rgba(120, 53, 15, 0.24);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.hitl-worktree-warn-btn:hover {
+  background: rgba(120, 53, 15, 0.42);
+  border-color: rgba(251, 191, 36, 0.72);
+  color: #fef3c7;
+}
+.hitl-click-effect {
+  width: 100%;
+  margin: 2px 0 6px;
+  padding: 4px 8px;
+  border-left: 2px solid rgba(56, 189, 248, 0.55);
+  background: rgba(15, 23, 42, 0.52);
+  border-radius: 0 5px 5px 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #e2e8f0;
+}
+.edge-group[data-edge-severity="routine"][data-selected-dim="1"]:not(:hover):not(.selected):not(.hover-focus) {
+  opacity: 0.24;
+}
+.edge-group[data-edge-severity="routine"][data-selected-dim="1"]:not(:hover):not(.selected):not(.hover-focus) .edge-badge-bg,
+.edge-group[data-edge-severity="routine"][data-selected-dim="1"]:not(:hover):not(.selected):not(.hover-focus) .edge-badge-text {
+  opacity: 0;
+}
+/* Dark Cockpit: quiet dense byte/token counters on healthy unselected nodes until hover/select */
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="cool"] .node-meta-row > :not(.node-meta-git-conflict),
+.agent-node:not(.state-urgent):not(.state-waiting):not(.selected):not(:hover)[data-thermal-tier="ok"] .node-meta-row > :not(.node-meta-git-conflict) {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.agent-node.selected.state-urgent {
+  outline: 1.5px solid rgba(248, 250, 252, 0.85) !important;
+  outline-offset: 2px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.56), 0 0 12px rgba(244, 63, 94, 0.26) !important;
+}
+@media (max-width: 768px) {
+  .fleet-pause-btn {
+    min-height: 40px !important;
+    padding: 4px 10px !important;
+  }
+}

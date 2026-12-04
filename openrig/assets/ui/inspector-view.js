@@ -315,6 +315,23 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const targetScopeHtml = options.length
     ? `<div class="hitl-target-scope">${demoSimBadgeHtml}<span class="hitl-target-seat">tmux: <b>${escapeHtml(shortName)}</b>${cwdText ? ` · <span>${escapeHtml(cwdText)}</span>` : ''}</span><span class="hitl-impact-inline ${impactToneCls}">${escapeHtml(impactText)}</span><span class="hitl-scope-meta-txt">${escapeHtml(scopeLabel)}</span></div>`
     : '';
+  const gitState = agent && agent.git ? agent.git : null;
+  const worktreeWarnHtml = (() => {
+    if (!options.length || !gitState) return '';
+    const formatPeer = (sid) => (ctx.shortSeat ? ctx.shortSeat(sid) : String(sid || '').split('@')[0]);
+    const conflictPeers = Array.isArray(gitState.conflictPeers) && gitState.conflictPeers.length > 0
+      ? gitState.conflictPeers.slice(0, 2).map(formatPeer).join(', ')
+      : '';
+    if (gitState.conflictFilesCount > 0 || gitState.unmergedCount > 0 || gitState.isSharedWriteHazard) {
+      const peersText = conflictPeers || (Array.isArray(gitState.sharedWithSeats) ? gitState.sharedWithSeats.slice(0, 2).map(formatPeer).join(', ') : 'worktree');
+      return `<button type="button" class="hitl-worktree-warn-btn" onclick="var el=document.getElementById('inspGitWorktree'); if(el && el.scrollIntoView) el.scrollIntoView({behavior:'smooth', block:'center'});">⚔️ ${escapeHtml(td('insp.hitlWorktreeOverlap', { peers: peersText || 'worktree' }))}</button>`;
+    }
+    if (gitState.isSharedCheckout && gitState.dirtyCount > 0) {
+      const sharedTotal = (Array.isArray(gitState.sharedWithSeats) ? gitState.sharedWithSeats.length : 0) + 1;
+      return `<button type="button" class="hitl-worktree-warn-btn" onclick="var el=document.getElementById('inspGitWorktree'); if(el && el.scrollIntoView) el.scrollIntoView({behavior:'smooth', block:'center'});">👥 ${escapeHtml(td('insp.hitlWorktreeShared', { n: sharedTotal }))}</button>`;
+    }
+    return '';
+  })();
   const banner = preview
     ? `<div class="hitl-command-preview" title="${escapeHtml(fullCommand)}"><strong>${escapeHtml(td('insp.hitlCmdLabel'))}</strong> <code>${escapeHtml(preview)}</code></div>`
     : '';
@@ -408,6 +425,9 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const truncatedNoteHtml = options.some(opt => /\.{3}|…/.test(opt.fullText))
     ? `<span class="hitl-always-note">${escapeHtml(td('insp.hitlTruncatedScopeNote'))}</span>`
     : '';
+  const clickEffectHtml = primaryOpt && primaryOpt.keyStroke
+    ? `<div class="hitl-click-effect">${escapeHtml(td(ctx.isLive === false ? 'insp.hitlClickEffectDemo' : 'insp.hitlClickEffectLive', { key: primaryOpt.keyStroke, seat: shortName }))}</div>`
+    : '';
   const permDisclosureHtml = alwaysOpts.length > 0
     ? `<details class="hitl-perm-disclosure"><summary class="hitl-perm-summary">▸ ${escapeHtml(td('insp.hitlPermDisclosure'))}</summary><div class="hitl-perm-body"><div class="hitl-option-list hitl-perm-list">${alwaysOpts.map(opt => renderOptBtn(opt, false)).join('')}</div><span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span></div></details>`
     : '';
@@ -415,9 +435,11 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     <div class="ctrl-prompt-options" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; padding-bottom:6px; border-bottom:1px dashed rgba(56,189,248,0.25); margin-bottom:4px;">
       ${queueStepperHtml}
       ${targetScopeHtml}
+      ${worktreeWarnHtml}
       ${banner}
       ${termContextHtml}
       ${guardBannerHtml}
+      ${clickEffectHtml}
       <span class="hitl-options-kicker" style="font-family:var(--font-mono); font-size:10.5px; color:#fbbf24; font-weight:800;">${td('insp.promptOptions')}</span>
       ${scopeStepperHtml}
       <div class="hitl-option-list">${optionsHtml}</div>

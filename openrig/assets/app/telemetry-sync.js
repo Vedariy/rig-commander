@@ -1027,9 +1027,9 @@ function renderTriageStrip() {
   const shortTopP0 = blockerStats.topP0Agent
     ? String(blockerStats.topP0Agent.id || blockerStats.topP0Agent.shortName || '').split('@')[0].replace(/\s*\([^)]*\)\s*$/, '').trim()
     : '';
-  const mobileSummary = blockerStats.p0 > 0
-    ? td('triage.awaitingMobile', { count: blockerStats.p0 })
-    : p1Summary;
+  const mobileSummary = blockerStats.p0 === 1 && shortTopP0
+    ? shortTopP0
+    : (blockerStats.p0 > 0 ? td('triage.awaitingMobile', { count: blockerStats.p0 }) : p1Summary);
 
   if (blockerStats.p0 > 0) {
     strip.classList.add('has-alert');
@@ -1060,15 +1060,16 @@ function renderTriageStrip() {
     }
     const blockingCount = blockedPeers.size;
     const isStale = !IS_OFFLINE_DEMO && !startupTelemetryFresh;
-    safetyPill.hidden = false;
-    safetyPill.classList.toggle('is-warn', blockingCount > 0 || isStale);
-    safetyPill.classList.toggle('is-calm', blockingCount === 0 && !isStale);
+    const showSafetyException = blockingCount > 0 || isStale;
+    safetyPill.hidden = !showSafetyException;
+    safetyPill.classList.toggle('is-warn', showSafetyException);
+    safetyPill.classList.toggle('is-calm', !showSafetyException);
     if (isStale) {
       safetyPill.textContent = `⚠ ${td('hud.fleetStale')}`;
     } else if (blockingCount > 0) {
       safetyPill.textContent = `⛔ ${td('hud.fleetBlockingSome', { n: blockingCount })}`;
     } else {
-      safetyPill.textContent = `✓ ${td('hud.fleetBlockingNone')}`;
+      safetyPill.textContent = '';
     }
   }
   if (typeof syncMobileRadarBadge === 'function') syncMobileRadarBadge();
@@ -1231,12 +1232,14 @@ function renderReservoirs() {
       pillBtn.classList.remove('is-crit', 'is-warn');
     }
     if (ctxPill) {
-      const showCtxWarn = peakPoolCtx >= CONTEXT_WARN_PCT;
+      // Dark Cockpit: keep 75–89% CTX thermal alerts on the agent card, Inspector & FinOps;
+      // only interrupt the global top bar at >= 90% imminent compaction risk.
+      const showCtxWarn = peakPoolCtx >= 90;
       ctxPill.hidden = !showCtxWarn;
       if (showCtxWarn) {
         ctxPill.textContent = `${td('pool.peakCtx')} ${peakPoolCtx}%`;
-        ctxPill.classList.toggle('is-crit', peakPoolCtx >= CONTEXT_CRIT_PCT);
-        ctxPill.classList.toggle('is-warn', peakPoolCtx >= CONTEXT_WARN_PCT && peakPoolCtx < CONTEXT_CRIT_PCT);
+        ctxPill.classList.toggle('is-crit', peakPoolCtx >= 90);
+        ctxPill.classList.remove('is-warn');
       }
     }
   }

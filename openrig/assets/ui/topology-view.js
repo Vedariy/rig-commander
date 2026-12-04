@@ -291,7 +291,7 @@ export function resolveEdgeVisualStyle(edge, fromNode, toNode, statusKey) {
 
 export function renderTopologyEdgesHtml({
   edges: EDGES, nodeMap, collapsedIdleIds, currentRigFilter, cw, ch, boxSizes,
-  layoutResult, hasSliceMatch, isEdgeInSlice, hoveredAgentId, deckLang, shortSeat, escapeHtml
+  layoutResult, hasSliceMatch, isEdgeInSlice, hoveredAgentId, selectedAgentId = null, deckLang, shortSeat, escapeHtml
 }) {
   // Pre-compute visible node obstacle boxes and bidirectional/parallel edge lanes once per render
   const visibleNodeBoxes = [];
@@ -387,6 +387,9 @@ export function renderTopologyEdgesHtml({
     const edgeColor = visual.color;
     const edgeMarker = visual.marker;
     const isP0 = visual.isP0;
+    const isUnselectedRoutine = Boolean(
+      !isP0 && !hoveredAgentId && selectedAgentId && edge.from !== selectedAgentId && edge.to !== selectedAgentId
+    );
 
     const showBadge = isLive || isQueuedStatic || (edge.calls && edge.calls > 0);
     const sliceLabel = edge.slice && edge.slice !== 'all' ? edge.slice : '';
@@ -406,7 +409,7 @@ export function renderTopologyEdgesHtml({
     }
     const badgeWidth = Math.max(76, badgeText.length * 7.2 + 16);
     const badge = showBadge ? placeEdgeBadgeRect({
-      route, width: badgeWidth, canvasWidth: cw, canvasHeight: ch, obstacles: badgeObstacles
+      route, width: badgeWidth, canvasWidth: cw, canvasHeight: ch, obstacles: badgeObstacles, horizontal: isP0
     }) : null;
     if (badge) badgeObstacles.push(badge);
     let tooltipText = edge.statusTooltip || `${badgeText} (${shortSeat(edge.from)} → ${shortSeat(edge.to)})`;
@@ -416,7 +419,7 @@ export function renderTopologyEdgesHtml({
     }
 
     return `
-      <g class="edge-group ${segClass} ${isP0 ? 'is-p0-anomaly' : ''} ${isCrossRig ? 'is-cross-rig' : ''} ${isDormantGhost ? 'is-dormant-edge' : ''} ${dimmedClass} ${hoverFocusClass}" style="--edge-stroke:${edgeColor};" data-from="${escapeHtml(edge.from)}" data-to="${escapeHtml(edge.to)}" data-slice="${escapeHtml(edge.slice)}" data-edge-status="${escapeHtml(statusKey)}" data-edge-severity="${isP0 ? 'p0' : 'routine'}"${isCrossRig ? ' data-cross-rig="1"' : ''} onclick="selectEdge(${edgeIdx}, event)">
+      <g class="edge-group ${segClass} ${isP0 ? 'is-p0-anomaly' : ''} ${isCrossRig ? 'is-cross-rig' : ''} ${isDormantGhost ? 'is-dormant-edge' : ''} ${dimmedClass} ${hoverFocusClass}" style="--edge-stroke:${edgeColor};" data-from="${escapeHtml(edge.from)}" data-to="${escapeHtml(edge.to)}" data-slice="${escapeHtml(edge.slice)}" data-edge-status="${escapeHtml(statusKey)}" data-edge-severity="${isP0 ? 'p0' : 'routine'}"${isUnselectedRoutine ? ' data-selected-dim="1"' : ''}${isCrossRig ? ' data-cross-rig="1"' : ''} onclick="selectEdge(${edgeIdx}, event)">
         <title>${escapeHtml(tooltipText)}</title>
         <path d="${pathD}" stroke="transparent" stroke-width="18" fill="none" style="pointer-events:stroke;" />
         <path d="${isLive ? (trunkPathD || pathD) : pathD}" class="edge-trunk" stroke="${isLive || isQueuedStatic ? edgeColor : '#334155'}" stroke-width="${trunkWidth}"${isQueuedStatic ? ` marker-end="url(#${edgeMarker || 'arr-amber'})"` : ''} />
@@ -1005,7 +1008,7 @@ export function renderTopology(deps) {
 
   const drawTopologyEdgesNow = (boxSizes = cachedBoxSizes) => {
     const nextEdgesHtml = renderTopologyEdgesHtml({ ...deps, nodeMap, collapsedIdleIds: hiddenNodeIds,
-      cw, ch, boxSizes, layoutResult, hasSliceMatch });
+      cw, ch, boxSizes, layoutResult, hasSliceMatch, selectedAgentId });
     if (svgGroup.__lastHtml !== nextEdgesHtml) {
       svgGroup.innerHTML = nextEdgesHtml;
       svgGroup.__lastHtml = nextEdgesHtml;
