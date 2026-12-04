@@ -1,0 +1,41 @@
+name: 🐛 Bug Report
+description: Report a bug in the CLI bridge, universal tmux discovery, or browser Command Deck
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug report! (**Never paste private API keys, `.env` values, or sensitive terminal transcripts.**)
+  - type: input
+    id: version
+    attributes:
+      label: RigCommander Version & Environment
+      description: Output of `npx rig-commander@latest --version`, Node.js version, OS, and tmux version
+      placeholder: "rig-commander v3.26.0 · Node v22.15.0 · macOS 15 · tmux 3.5a"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Launch Mode
+      options:
+        - "Universal tmux (Claude Code / Codex / Gemini / standalone panes)"
+        - "OpenRig Fleet (:7437 daemon)"
+        - "Read-Only Mode (--read-only)"
+        - "Browser Demo (rig-commander.vercel.app/demo)"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce & Observed Behavior
+      placeholder: "1. Launch `npx rig-commander@latest ...`\n2. Select agent pane...\n3. Observed: ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true

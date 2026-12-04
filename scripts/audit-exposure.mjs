@@ -129,7 +129,7 @@ const SECRET_AND_PATH_PATTERNS = [
 ];
 
 const SCAN_DIRS = ['openrig', 'landing', 'docs', 'scripts', 'bin', 'skills'];
-const SCAN_FILES = ['README.md', 'CHANGELOG.md', 'AGENTS.md', 'package.json'];
+const SCAN_FILES = ['README.md', 'CHANGELOG.md', 'AGENTS.md', 'SECURITY.md', 'CONTRIBUTING.md', 'package.json'];
 const TEXT_EXTS = new Set(['.md', '.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.yml', '.yaml', '.txt', '.xml']);
 
 function walkFiles(dirRel) {

@@ -1,0 +1,20 @@
+name: ✨ Feature Request
+description: Propose an improvement for multi-agent supervision, ergonomics, or CLI harness support
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Operator Pain / Problem Statement
+      description: What slows you down or creates cognitive load when supervising parallel AI coding agents?
+      placeholder: "When running 6+ parallel Claude Code and Codex panes across two repos..."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed UX / CLI Behavior
+      placeholder: "Describe how this should look or behave in the Command Deck or CLI..."
+    validations:
+      required: true

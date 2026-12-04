@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🔒 Report a Security Vulnerability (Private)
+    url: https://github.com/Vedariy/rig-commander/security/advisories/new
+    about: Please report security boundary issues privately rather than in public issues.
+  - name: ▶ Interactive Browser Demo & 60s Start Guide
+    url: https://rig-commander.vercel.app/guide
+    about: Try the live zero-install browser simulation or copy isolated launch commands.
