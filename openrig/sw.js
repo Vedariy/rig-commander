@@ -5,7 +5,7 @@
  * - Network-first with cache fallback for static assets (/assets/*, /manifest.webmanifest).
  */
 const CACHE_PREFIX = 'rigcommander-pwa-';
-const CACHE_NAME = 'rigcommander-pwa-v3.24.1';
+const CACHE_NAME = 'rigcommander-pwa-v3.24.2';
 
 const OFFLINE_FALLBACK_HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#030712"><title>RigCommander — Offline</title>
@@ -65,7 +65,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then(res => {
-          if (res && res.ok) {
+          const cc = String((res && res.headers && res.headers.get('cache-control')) || '').toLowerCase();
+          if (res && res.ok && !cc.includes('no-store')) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
           }
@@ -89,7 +90,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then(res => {
-          if (res && res.ok) {
+          const cc = String((res && res.headers && res.headers.get('cache-control')) || '').toLowerCase();
+          if (res && res.ok && !cc.includes('no-store')) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
           }

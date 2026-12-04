@@ -43,18 +43,22 @@ test('wrapped native four-option prompt retains every visible scope and ordinal'
   assert.ok(presentation.options.slice(1, 3).every(o => !o.fullText.includes('candidate.patch')));
 });
 
-test('four full labels render in native order with separately scoped second confirmations', () => {
+test('four full labels group safe one-time choices first and isolate persistent rules in disclosure', () => {
   for (const lang of ['en', 'ru']) {
     const td = (key, values) => tDeck(lang, key, values);
     const html = renderInteractivePromptOptionsHtml({ td, escapeHtml, getControlLockAttrs: () => '' }, 'qa@fixture', screen);
     const buttons = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
     assert.equal(buttons.length, 4);
-    buttons.forEach(([all, attrs, body], i) => {
-      assert.ok(attrs.includes(`data-key="${i + 1} Enter"`));
-      assert.ok(body.includes(escapeHtml(labels[i])), 'visible full native label ' + (i + 1));
-      assert.equal(attrs.includes('data-confirm-always="true"'), i === 1 || i === 2);
-      if (i === 1 || i === 2) {
-        assert.ok(attrs.includes('data-confirm-label="' + escapeHtml(td('insp.hitlConfirmAlways') + ' ' + labels[i]) + '"'));
+    assert.match(html, /class="hitl-perm-disclosure"/);
+    const expectedOrder = [0, 3, 1, 2]; // Option 1 (Allow Once), Option 4 (Cancel), then Options 2 & 3 (Always) inside disclosure
+    buttons.forEach(([_all, attrs, body], pos) => {
+      const origIdx = expectedOrder[pos];
+      assert.ok(attrs.includes(`data-key="${origIdx + 1} Enter"`));
+      assert.ok(body.includes(escapeHtml(labels[origIdx])), 'visible full native label ' + (origIdx + 1));
+      const isAlways = origIdx === 1 || origIdx === 2;
+      assert.equal(attrs.includes('data-confirm-always="true"'), isAlways);
+      if (isAlways) {
+        assert.ok(attrs.includes('data-confirm-label="' + escapeHtml(td('insp.hitlConfirmAlways') + ' ' + labels[origIdx]) + '"'));
       }
     });
     assert.ok(html.includes(td('insp.hitlTruncatedScopeNote')));
@@ -101,7 +105,7 @@ function confirmationFixture(lang = 'en', customScreen = screen) {
       querySelector: () => chip, getClientRects() { return this.closed ? [] : [{}]; },
       closest() { return this.closed ? {} : null; }
     };
-  });
+  }).sort((a, b) => parseInt(a.getAttribute('data-key') || '99', 10) - parseInt(b.getAttribute('data-key') || '99', 10));
   const advance = (ms, deliver = true) => {
     const end = now + ms;
     if (deliver) {

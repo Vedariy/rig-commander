@@ -254,7 +254,14 @@ async function executeApiSend(seat, text, type, statusElId, actionId = '', contr
       statusEl.textContent = td('ctrl.sending', { seat: shortSeat(seat), type });
     }
     try {
-      const { res, data } = await deckPostJson('/api/send', { seat, text, type, actionId }, {
+      const bodyPayload = { seat, text, type, actionId };
+      if (IS_LIVE && type === 'key' && (actionId === 'answer_prompt_option' || actionId === 'proceed_prompt')) {
+        const renderedScreen = (typeof lastScreenBySeat === 'object' && lastScreenBySeat && lastScreenBySeat[seat])
+          || (seat === selectedAgentId ? liveScreenCapture : '')
+          || '';
+        if (renderedScreen) bodyPayload.expectedScreenTail = String(renderedScreen).slice(-4000);
+      }
+      const { res, data } = await deckPostJson('/api/send', bodyPayload, {
         skipEndpointGuard: true,
         idempotencyKey
       });
@@ -262,15 +269,26 @@ async function executeApiSend(seat, text, type, statusElId, actionId = '', contr
         onBlocked({ reason: 'cooldown', remainingMs: 1500 });
         return { ok: false, deduplicated: true };
       }
-      if (!data.ok) throw new Error(data.error || 'Ошибка отправки');
+      if (res.status === 409 && data && data.code === 'TOCTOU_PROMPT_DRIFT') {
+        fetchTerminalCapture(seat, false);
+        if (modalSeatId === seat) fetchModalCapture();
+        throw new Error(deckLang === 'en'
+          ? 'Prompt changed before click — screen refreshed, please verify and retry.'
+          : 'Запрос изменился до клика — экран обновлён, проверьте команду и повторите.');
+      }
+      if (!data.ok) throw new Error(data.error || (deckLang === 'en' ? 'Send failed' : 'Ошибка отправки'));
       if (statusEl) {
         statusEl.className = 'ctrl-status ok';
-        statusEl.textContent = `✓ Отправлено [${type}]: ${text.slice(0, 45)}`;
+        statusEl.textContent = deckLang === 'en'
+          ? `✓ Sent [${type}]: ${text.slice(0, 45)}`
+          : `✓ Отправлено [${type}]: ${text.slice(0, 45)}`;
         setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 3500);
       }
       const toast = document.getElementById('copyToast');
       if (toast) {
-        toast.textContent = `Отправлено в ${shortSeat(seat)}: ${text.slice(0, 35)}`;
+        toast.textContent = deckLang === 'en'
+          ? `Sent to ${shortSeat(seat)}: ${text.slice(0, 35)}`
+          : `Отправлено в ${shortSeat(seat)}: ${text.slice(0, 35)}`;
         toast.style.display = 'block';
         setTimeout(() => { toast.style.display = 'none'; }, 2200);
       }
@@ -310,11 +328,11 @@ async function executeApiSend(seat, text, type, statusElId, actionId = '', contr
       }
       if (statusEl) {
         statusEl.className = 'ctrl-status err';
-        statusEl.textContent = `✕ Ошибка: ${err.message}`;
+        statusEl.textContent = deckLang === 'en' ? `✕ Error: ${err.message}` : `✕ Ошибка: ${err.message}`;
       }
       const errToast = document.getElementById('copyToast');
       if (errToast) {
-        errToast.textContent = `⚠️ ${shortSeat(seat)}: ${String(err.message || 'Ошибка отправки').slice(0, 120)}`;
+        errToast.textContent = `⚠️ ${shortSeat(seat)}: ${String(err.message || (deckLang === 'en' ? 'Send failed' : 'Ошибка отправки')).slice(0, 120)}`;
         errToast.style.display = 'block';
         setTimeout(() => { errToast.style.display = 'none'; }, 4200);
       }
@@ -345,18 +363,22 @@ let fleetSafetyPaused = false;
 function syncFleetPauseUi() {
   const btn = document.getElementById('btnFleetPause');
   const lbl = document.getElementById('btnFleetPauseLabel');
+  const mobLbl = document.getElementById('btnFleetPauseMobileLabel') || btn?.querySelector?.('.fleet-pause-mobile-lbl');
   document.body?.classList?.toggle('fleet-safety-paused', fleetSafetyPaused);
   if (btn) {
     btn.classList.toggle('is-paused', fleetSafetyPaused);
     btn.setAttribute('aria-pressed', fleetSafetyPaused ? 'true' : 'false');
-    btn.title = td('hud.pauseFleetTip');
+    btn.title = fleetSafetyPaused ? td('hud.resumeFleetTip') : td('hud.pauseFleetTip');
     const iconNode = btn.firstChild;
     if (iconNode && iconNode.nodeType === 3) {
-      iconNode.nodeValue = fleetSafetyPaused ? '▶ ' : '⏸ ';
+      iconNode.nodeValue = fleetSafetyPaused ? '🔒 ' : '🔓 ';
     }
   }
   if (lbl) {
     lbl.textContent = fleetSafetyPaused ? td('hud.resumeFleet') : td('hud.pauseFleet');
+  }
+  if (mobLbl) {
+    mobLbl.textContent = fleetSafetyPaused ? td('hud.resumeFleetMobile') : td('hud.pauseFleetMobile');
   }
 }
 

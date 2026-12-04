@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="app-version" content="3.24.1" />
+  <meta name="app-version" content="3.24.2" />
   <meta name="theme-color" content="#030712" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -58,12 +58,13 @@
 
     <div class="topbar-center">
       <button type="button" class="triage-badge" id="triageBadge" onclick="openFleetAdvisorModal('health')" title="Индекс здоровья и План действий (Triage)">🟢 LIVE TELEMETRY</button>
+      <span class="fleet-safety-pill" id="fleetSafetySummaryPill" hidden></span>
       <div class="topbar-exception-slot" id="topbarExceptionSlot">
         <span id="topbarResiliencePillRoot" class="topbar-exception-mount"></span>
         <button type="button" class="exception-pill is-crit" id="topbarBreakerTripPill" hidden onclick="openGuardrailsModal('guardrails')" title="Сработал лимит Circuit-Breaker — нажмите для проверки и сброса">🛡️ <span id="topbarBreakerTripLabel" data-i18n="guard.trippedShort">СТОП-КРАН</span></button>
       </div>
       <div class="finops-pill-wrap" id="finopsPillWrap">
-        <button type="button" class="triage-refresh-btn finops-pill-btn" id="btnFinopsPill" aria-expanded="false" aria-haspopup="true" onclick="toggleReservoirsPopover(event)" title="FinOps & Peak CTX">
+        <button type="button" class="triage-refresh-btn finops-pill-btn" id="btnFinopsPill" aria-expanded="false" aria-haspopup="true" onclick="toggleReservoirsPopover(event)" title="FinOps &amp; Quota Reservoirs">
           <span id="finopsPillText">—</span>
         </button>
         <div class="reservoirs-popover" id="reservoirsPopover" hidden onclick="event.stopPropagation()">
@@ -75,6 +76,7 @@
           </div>
         </div>
       </div>
+      <span class="hud-ctx-pill" id="hudPeakCtxPill" hidden></span>
     </div>
 
     <div id="headerCenterSlot">
@@ -105,7 +107,7 @@
     <div class="triage-meta topbar-right">
       <div id="autoConsentHudRoot" class="ac-hud-mount"></div>
       <button type="button" class="triage-refresh-btn ac-top-is-off" id="btnAutoConsentTop" onclick="openGuardrailsModal('auto-consent')" title="Scoped Auto-Consent Policy (Dry-Run / Armed)">⚡ <span class="ac-top-lbl-desktop" data-i18n="autoConsent.topBtn">Авто-согласие</span><span class="ac-top-lbl-mobile" data-i18n="autoConsent.mobileShort">Авто</span><span id="btnAutoConsentStateBadge" class="ac-top-badge is-off">ВЫКЛ</span></button>
-      <button type="button" class="triage-refresh-btn fleet-pause-btn" id="btnFleetPause" aria-pressed="false" onclick="toggleFleetPause()" title="Блокировка ввода (Shift+Space): останавливает авто-ответы и запрещает любую отправку команд с пульта">🔒 <span id="btnFleetPauseLabel" data-i18n="hud.pauseFleet">Блок ввода</span><span class="fleet-pause-mobile-lbl" data-i18n="hud.pauseFleetMobile">Блок</span></button>
+      <button type="button" class="triage-refresh-btn fleet-pause-btn" id="btnFleetPause" aria-pressed="false" onclick="toggleFleetPause()" title="Ввод разрешён. Нажмите (Shift+Space), чтобы заблокировать все отправки с пульта в tmux и поставить авто-ответы на паузу">🔓 <span id="btnFleetPauseLabel" data-i18n="hud.pauseFleet">Ввод разрешён</span><span class="fleet-pause-mobile-lbl" id="btnFleetPauseMobileLabel" data-i18n="hud.pauseFleetMobile">Ввод ОК</span></button>
       <div id="triageToolsStaging" hidden>
         <button type="button" class="header-icon" id="btnFleetAdvisor" onclick="openFleetAdvisorModal('findings')" data-header-label="header.advisor" title="Советник флота" aria-label="Советник флота">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>

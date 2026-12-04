@@ -14,7 +14,7 @@ const DEFAULT_PAIR_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const DEFAULT_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MAX_PAIR_FAILED_ATTEMPTS = 5;
 
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]', '0.0.0.0', '::ffff:127.0.0.1']);
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]', '::ffff:127.0.0.1']);
 
 function defaultRemoteStateFile() {
   const home = process.env.HOME || os.homedir();
@@ -374,6 +374,16 @@ export class RemoteAccessGuard {
     };
   }
 
+  peekPairingCode(rawInput) {
+    if (this.readOnly) return false;
+    this._pruneExpiredPairing();
+    if (!this.activePairing) return false;
+    const raw = String(rawInput || '').trim();
+    if (!raw) return false;
+    const normalizedPin = raw.replace(/[\s-]+/g, '').toUpperCase();
+    return timingSafeStrEqual(raw, this.activePairing.token) || timingSafeStrEqual(normalizedPin, this.activePairing.pinNormalized);
+  }
+
   consumePairingCode(rawInput, opts = {}) {
     if (this.readOnly) {
       return { ok: false, code: 'READ_ONLY_MODE', error: 'Device pairing is disabled in --read-only mode' };
@@ -572,11 +582,16 @@ export class RemoteAccessGuard {
     <h1>Pair This Device</h1>
     <p>This live telemetry bridge is locked. Open <strong>Phone QR</strong> in RigCommander on your Mac and scan the QR code — or enter the 8-character PIN shown below the QR.</p>
     ${errMsg ? `<div class="err">⚠️ ${escapeHtml(errMsg)}</div>` : ''}
-    <form method="POST" action="/pair">
-      <label for="pairCodeInput">ONE-TIME PAIRING PIN (E.G. K7M9-P2X4)</label>
-      <input id="pairCodeInput" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required />
-      <button type="submit">🔗 Connect Live RigCommander</button>
-    </form>
+    ${opts && opts.prefillCode
+      ? `<form method="POST" action="/pair">
+          <input type="hidden" name="code" value="${escapeHtml(String(opts.prefillCode))}" />
+          <button type="submit">🔗 Confirm Device Pairing</button>
+        </form>`
+      : `<form method="POST" action="/pair">
+          <label for="pairCodeInput">ONE-TIME PAIRING PIN (E.G. K7M9-P2X4)</label>
+          <input id="pairCodeInput" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required />
+          <button type="submit">🔗 Connect Live RigCommander</button>
+        </form>`}
     <div class="note">
       🍏 <strong>iPhone PWA tip:</strong> After adding RigCommander to your Home Screen, iOS creates an isolated app container. Enter the PIN once inside the installed app icon to stay paired for 30 days.
     </div>

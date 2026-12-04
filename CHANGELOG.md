@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.24.2] - 2026-12-04
+
+### Security & Hardening
+- **Authenticated Live Deck POST Routes & Evaluator Dry-Run Fix:**
+  - `deckFetch()` (`openrig/assets/app/deck-core.js`) now automatically attaches `X-Deck-Token` on all mutating same-origin `/api/*` requests; migrated `/api/attach-terminal`, `/api/shifts/rotate`, and `/api/digest/telegram` to `deckPostJson()`.
+  - Fixed `POST /api/evaluator/dry-run` (`openrig/lib/routes/guardrails.mjs`) returning `redactedCommand: undefined` by reading `{ text: redactedText }` from `stripAnsiAndRedact()`.
+- **HITL TOCTOU Guard, Bare-Shell Barrier & Safer Recovery:**
+  - Added `expectedPromptHash` verification (`409 TOCTOU_PROMPT_DRIFT`) across manual Deck clicks (`POST /api/send`) and Telegram HITL callbacks (`openrig/lib/telegram-bridge.mjs`, `openrig/server.mjs`, `openrig/assets/app/actions-console.js`).
+  - Removed unsafe `tmux send-keys` fallback after `rig send --dangerously-interact` safety refusals (`409 INTERACT_REFUSED`) and added `409 BARE_SHELL_REFUSED` protection before injecting interactive messages.
+  - Hardened `UniversalTmuxResilienceProvider` (`openrig/lib/resilience/universal-tmux-provider.mjs`) to never overwrite live running processes even when `scope === 'seat'` and to clear partial input lines (`C-u`) before relaunching allowlisted binaries.
+- **Secret Redaction, Git Diff Gate, Pairing & Plugin Host Isolation:**
+  - Expanded `stripAnsiAndRedact()` (`openrig/lib/ai-evaluator/redactor.mjs`) to mask AWS `AKIA`/`ASIA` keys, `github_pat_`, `glpat-`, `npm_`, `hf_`, `rk_live_`, `whsec_`, Telegram bot tokens, `Basic` auth headers, JSON secret fields, URI credentials, query token parameters, PGP blocks, and orphan PEM tails; added per-hunk `.env`/secret filtering to whole-repo `fetchSeatGitDiff()` (`openrig/lib/git-radar.mjs`).
+  - Converted `GET /pair?code=` into a non-mutating HTML confirmation interstitial with per-IP `POST /pair` rate limiting (`429`), removed `0.0.0.0` from loopback hosts (`openrig/lib/remote-access.mjs`), stopped `openrig/sw.js` from caching `Cache-Control: no-store` responses, blocked paired remote sessions (`403`) from `/api/plugins/*/setup/*`, parsed `--state-dir` before store initialization, and added `fs.realpathSync` + transactional rollback + `ctx.resilience.resetVaultAdapter()` to `openrig/lib/plugin-host.mjs`.
+  - Scrubbed remaining internal guidance defaults (`openrig/server.mjs` now loads optional `~/.config/rig-commander/seat-guidance.json`) and strengthened `scripts/audit-exposure.mjs`.
+
+### Performance & Reliability
+- **Subprocess & Memory Bounds at Scale:**
+  - Eliminated N× rig-filter telemetry amplification (background refresher warms only `'all'`; side-effect engines fire strictly on `rigKey === 'all'`), parallelized universal `capture-pane` with bounded concurrency (`5`), capped `claudeByMsgId` at `4000` with exact evicted totals and streaming skip for `>256KB` non-usage JSONL lines (fixing an undefined `cu` reference caught by our new live HTTP E2E suite `tests/live-security-and-routes.test.mjs`), capped `swarm-discovery.mjs` JSON reads at `4 MiB`, tightened scrypt KDF bounds (`N <= 32768`, `r <= 8`, `p <= 2`) with non-blocking async `crypto.scrypt` in `SyncFolderVaultAdapter`, and enabled live manifest persistence for Universal Mode (`tmux` without OpenRig).
+
+### UX & Onboarding Polish
+- **Dark Cockpit Safety Ergonomics & Start Guide Clarity:**
+  - Separated safe one-time HITL decisions (`1. Allow once` + `3. Cancel`) from persistent CLI rules (`2. Always allow`, now isolated inside a collapsed disclosure explaining CLI config storage) and hid keyboard hints on touch viewports.
+  - Clarified top-bar input-lock state (`🔓 Input open` / `🔒 Input locked`), added calm fleet blocking summary (`0 blocking work`), uncoupled neutral FinOps spend (`$7.76`) from `Peak CTX`, removed duplicate Auto-Consent modal status badge and framed draft flags explicitly (`ON/OFF in draft`).
+  - Restored Day-1 default-socket `npx rig-commander@3.24.2 --read-only --no-session-logs` in Hero with `1280×720` above-the-fold framing, updated Pro Waitlist copy, and split `/guide` Audit Track into 3 copyable steps with expected outputs + an `env -i` clean-env test-tmux command (`565 / 565 PASS` across `73` test suites, `EXPOSURE_AUDIT_PASS`).
+
+---
+
 ## [3.24.1] - 2026-12-04
 
 ### Added

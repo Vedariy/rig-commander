@@ -25,9 +25,9 @@ export const DEFAULT_SCRYPT_PARAMS = Object.freeze({
 
 const MIN_PASSPHRASE_LEN = 8;
 const MIN_SCRYPT_N = 1024;
-const MAX_SCRYPT_N = 65536;
-const MAX_SCRYPT_R = 16;
-const MAX_SCRYPT_P = 4;
+const MAX_SCRYPT_N = 32768;
+const MAX_SCRYPT_R = 8;
+const MAX_SCRYPT_P = 2;
 
 export class StateCryptoError extends Error {
   constructor(code, message = code) {
@@ -88,6 +88,17 @@ function deriveKey(passphrase, saltBuf, kdfParams) {
   const { N, r, p, keyLen } = validateScryptParams(kdfParams);
   const maxmem = Math.max(64 * 1024 * 1024, 256 * N * r);
   return crypto.scryptSync(passphrase, saltBuf, keyLen, { N, r, p, maxmem });
+}
+
+function deriveKeyAsync(passphrase, saltBuf, kdfParams) {
+  const { N, r, p, keyLen } = validateScryptParams(kdfParams);
+  const maxmem = Math.max(64 * 1024 * 1024, 256 * N * r);
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(passphrase, saltBuf, keyLen, { N, r, p, maxmem }, (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(derivedKey);
+    });
+  });
 }
 
 /**
@@ -177,6 +188,98 @@ export function decryptStateEnvelope(envelope, passphrase) {
     throw new StateCryptoError('integrity_mismatch', 'Decrypted payload hash does not match envelope contentSha256');
   }
 
+  return {
+    schemaVersion: envelope.schemaVersion,
+    bundleType: envelope.bundleType,
+    hostId: envelope.hostId,
+    hostLabel: envelope.hostLabel || '',
+    lamportClock: envelope.lamportClock,
+    updatedAt: envelope.updatedAt,
+    contentSha256: envelope.contentSha256,
+    encryption: { mode: 'none' },
+    payload: parsedPayload
+  };
+}
+
+/**
+ * Non-blocking async variant running scrypt on Node's libuv worker pool (zero event-loop stalls).
+ */
+export async function encryptStateEnvelopeAsync(envelope, passphrase, { scryptParams = DEFAULT_SCRYPT_PARAMS } = {}) {
+  validatePassphrase(passphrase);
+  if (!isStateBundleEnvelope(envelope)) {
+    throw new StateCryptoError('invalid_plaintext_envelope', 'Expected a valid plaintext StateBundleEnvelope v1');
+  }
+  const kdfParams = validateScryptParams(scryptParams);
+  const salt = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(12);
+  const key = await deriveKeyAsync(passphrase, salt, kdfParams);
+  try {
+    const plaintext = Buffer.from(JSON.stringify(envelope.payload), 'utf8');
+    const aad = buildEnvelopeAad(envelope);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    cipher.setAAD(aad);
+    const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+    const authTag = cipher.getAuthTag();
+    return {
+      schemaVersion: envelope.schemaVersion,
+      bundleType: envelope.bundleType,
+      hostId: envelope.hostId,
+      hostLabel: envelope.hostLabel || '',
+      lamportClock: envelope.lamportClock,
+      updatedAt: envelope.updatedAt,
+      contentSha256: envelope.contentSha256,
+      encryption: {
+        mode: 'aes-256-gcm',
+        kdf: 'scrypt',
+        kdfParams,
+        saltB64: salt.toString('base64'),
+        ivB64: iv.toString('base64'),
+        authTagB64: authTag.toString('base64')
+      },
+      payload: ciphertext.toString('base64')
+    };
+  } finally {
+    key.fill(0);
+  }
+}
+
+export async function decryptStateEnvelopeAsync(envelope, passphrase) {
+  validatePassphrase(passphrase);
+  if (!isEncryptedStateEnvelope(envelope)) {
+    throw new StateCryptoError('invalid_encrypted_envelope', 'Invalid encrypted StateBundleEnvelope v1');
+  }
+  const { kdfParams, saltB64, ivB64, authTagB64 } = envelope.encryption;
+  const salt = Buffer.from(saltB64, 'base64');
+  const iv = Buffer.from(ivB64, 'base64');
+  const authTag = Buffer.from(authTagB64, 'base64');
+  const ciphertext = Buffer.from(envelope.payload, 'base64');
+  if (salt.length < 12 || iv.length !== 12 || authTag.length !== 16) {
+    throw new StateCryptoError('invalid_encrypted_envelope', 'Malformed salt, IV, or authTag length');
+  }
+  const key = await deriveKeyAsync(passphrase, salt, kdfParams);
+  let plaintextStr;
+  try {
+    const aad = buildEnvelopeAad(envelope);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAAD(aad);
+    decipher.setAuthTag(authTag);
+    const plainBuf = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    plaintextStr = plainBuf.toString('utf8');
+  } catch {
+    throw new StateCryptoError('decryption_failed', 'Unable to decrypt state vault (wrong passphrase or tampered envelope)');
+  } finally {
+    key.fill(0);
+  }
+  let parsedPayload;
+  try {
+    parsedPayload = JSON.parse(plaintextStr);
+  } catch {
+    throw new StateCryptoError('corrupt_payload', 'Decrypted vault payload is not valid JSON');
+  }
+  const actualSha = crypto.createHash('sha256').update(JSON.stringify(parsedPayload)).digest('hex');
+  if (actualSha !== envelope.contentSha256) {
+    throw new StateCryptoError('integrity_mismatch', 'Decrypted payload hash does not match envelope contentSha256');
+  }
   return {
     schemaVersion: envelope.schemaVersion,
     bundleType: envelope.bundleType,

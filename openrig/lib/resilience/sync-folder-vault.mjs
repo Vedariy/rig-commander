@@ -13,8 +13,8 @@ import { LocalFsVaultAdapter } from './vault-interface.mjs';
 import {
   DEFAULT_SCRYPT_PARAMS,
   StateCryptoError,
-  decryptStateEnvelope,
-  encryptStateEnvelope,
+  decryptStateEnvelopeAsync,
+  encryptStateEnvelopeAsync,
   isEncryptedStateEnvelope
 } from './state-crypto.mjs';
 import { isStateBundleEnvelope } from '../../assets/domain/resilience-model.js';
@@ -47,7 +47,7 @@ export class SyncFolderVaultAdapter extends LocalFsVaultAdapter {
     const raw = await super.read(key);
     if (raw === null) return null;
     if (isEncryptedStateEnvelope(raw)) {
-      return decryptStateEnvelope(raw, this._passphrase);
+      return decryptStateEnvelopeAsync(raw, this._passphrase);
     }
     if (this._allowPlaintextMigration && isStateBundleEnvelope(raw)) {
       return raw;
@@ -56,7 +56,7 @@ export class SyncFolderVaultAdapter extends LocalFsVaultAdapter {
   }
 
   async write(key, envelope) {
-    const encrypted = encryptStateEnvelope(envelope, this._passphrase, {
+    const encrypted = await encryptStateEnvelopeAsync(envelope, this._passphrase, {
       scryptParams: this._scryptParams
     });
     await super.write(key, encrypted);

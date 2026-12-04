@@ -600,12 +600,12 @@
     display: none !important;
   }
   .fleet-pause-btn {
-    margin-left: 4px !important;
-    margin-right: 4px !important;
-    padding: 4px 10px !important;
-    font-size: 10.5px !important;
-    min-height: 36px !important;
-    min-width: 72px !important;
+    margin-left: 6px !important;
+    margin-right: 10px !important;
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    min-height: 40px !important;
+    min-width: 78px !important;
   }
   .fleet-pause-btn::before {
     display: none;

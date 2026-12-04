@@ -9,23 +9,43 @@ import crypto from 'node:crypto';
 const SECRET_PATTERNS = [
   {
     name: 'pem_block',
-    re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
+    re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/g,
     mask: '[REDACTED:PEM]'
   },
   {
+    name: 'pem_orphan_tail',
+    re: /(?:^[A-Za-z0-9+/=]{24,}\r?\n){2,}-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/gm,
+    mask: '[REDACTED:PEM_TAIL]'
+  },
+  {
     name: 'api_key',
-    re: /\b(sk-(?:proj-|live-|test-)?[a-zA-Z0-9_-]{16,}|gh[pousr]_[a-zA-Z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[a-zA-Z0-9-]{16,}|ts_[a-zA-Z0-9_-]{16,})\b/g,
+    re: /\b(sk-(?:proj-|live-|test-)?[a-zA-Z0-9_-]{16,}|(?:rk|pk)_(?:live|test)_[a-zA-Z0-9]{16,}|whsec_[a-zA-Z0-9]{20,}|gh[pousr]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{20,}|glpat-[a-zA-Z0-9_-]{20,}|npm_[a-zA-Z0-9]{20,}|hf_[a-zA-Z0-9]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[a-zA-Z0-9-]{16,}|ts_[a-zA-Z0-9_-]{16,}|\d{8,10}:AA[A-Za-z0-9_-]{30,})\b/g,
     mask: '[REDACTED:KEY]'
   },
   {
     name: 'bearer_or_jwt',
-    re: /\b(Bearer\s+[A-Za-z0-9._~+/-]{12,}=*|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
+    re: /\b((?:Bearer|Basic)\s+[A-Za-z0-9._~+/-]{12,}=*|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
     mask: '[REDACTED:TOKEN]'
+  },
+  {
+    name: 'json_secret_field',
+    re: /"([A-Za-z0-9_.-]*(?:secret|token|password|passwd|api_?key|private_?key|auth_?key|credential)[A-Za-z0-9_.-]*)"\s*:\s*"([^"\r\n]{4,})"/gi,
+    mask: '"$1":"[REDACTED:SECRET]"'
   },
   {
     name: 'env_assignment',
     re: /\b([A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|AUTH_KEY)[A-Z0-9_]*)\s*[:=]\s*("[^"\r\n]*"|'[^'\r\n]*'|[^\s"'`,;]+)/gi,
     mask: '$1=[REDACTED:SECRET]'
+  },
+  {
+    name: 'uri_credentials',
+    re: /\b([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:)([^@\s]+)@/gi,
+    mask: '$1[REDACTED:SECRET]@'
+  },
+  {
+    name: 'query_token',
+    re: /([?&](?:token|access_token|refresh_token|api_key|apikey|sig|signature|X-Amz-Signature|X-Amz-Security-Token|auth)=)([^&\s'"#]{6,})/gi,
+    mask: '$1[REDACTED:TOKEN]'
   },
   {
     name: 'ipv4_ssh',

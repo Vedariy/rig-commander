@@ -119,6 +119,13 @@ function syncReadOnlyModeUi(flag) {
 function deckFetch(resource, options) {
   // The public sandbox never discovers a bridge, even on an API-capable origin.
   if (IS_OFFLINE_DEMO && !String(resource).startsWith('data:')) return Promise.reject(new Error('Offline sandbox'));
+  const method = String((options && options.method) || 'GET').toUpperCase();
+  const urlStr = String(resource || '');
+  if (method !== 'GET' && method !== 'HEAD' && urlStr.startsWith('/api/') && typeof DECK_TOKEN === 'string' && DECK_TOKEN) {
+    const hdrs = new Headers((options && options.headers) || {});
+    if (!hdrs.has('X-Deck-Token')) hdrs.set('X-Deck-Token', DECK_TOKEN);
+    return window.fetch(resource, { ...options, headers: hdrs });
+  }
   return window.fetch(resource, options);
 }
 

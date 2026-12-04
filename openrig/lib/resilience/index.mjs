@@ -251,14 +251,34 @@ export class FleetResilienceService {
         controlPlane: snapshot.controlPlane || null
       };
     }
-    if (snapshot.discoveryMode !== 'openrig' || snapshot.requestedRig !== 'all') return;
-    const nodes = snapshot.nodes.map(n => ({ ...n, rigId: n.rigName || n.canonicalSessionName?.split('@')[1] }));
-    const rigs = snapshot.availableRigs.filter(r => typeof r.name === 'string' && SAFE_RIG_NAME_RE.test(r.name))
+    const mode = String(snapshot?.discoveryMode || '');
+    if ((mode !== 'openrig' && mode !== 'universal') || snapshot.requestedRig !== 'all') return;
+    const rawNodes = Array.isArray(snapshot.nodes) ? snapshot.nodes : [];
+    const nodes = rawNodes.map(n => ({
+      ...n,
+      rigId: n.rigName || (String(n.canonicalSessionName || '').includes('@') ? n.canonicalSessionName.split('@')[1] : 'local-tmux')
+    }));
+    const rawRigs = Array.isArray(snapshot.availableRigs) ? snapshot.availableRigs : [];
+    let rigs = rawRigs.filter(r => typeof r.name === 'string' && SAFE_RIG_NAME_RE.test(r.name))
       .map(r => {
         const seats = nodes.filter(n => n.rigId === r.name);
         return { rigId: r.name, seats, intentionallyStopped: !!seats.length &&
           seats.length === r.nodeCount && seats.every(s => s.intentionallyStopped === true) };
       }).filter(r => r.seats.length);
+    if (!rigs.length && mode === 'universal' && nodes.length > 0) {
+      const grouped = new Map();
+      for (const n of nodes) {
+        if (n?.capabilities?.canCaptureTmux === false) continue;
+        const candidateRig = SAFE_RIG_NAME_RE.test(String(n.rigId || '')) ? String(n.rigId) : 'local-tmux';
+        if (!grouped.has(candidateRig)) grouped.set(candidateRig, []);
+        grouped.get(candidateRig).push(n);
+      }
+      rigs = Array.from(grouped.entries()).map(([rigId, seats]) => ({
+        rigId,
+        seats,
+        intentionallyStopped: false
+      }));
+    }
     if (!rigs.length) return;
     const signature = JSON.stringify(rigs.map(r => [r.rigId, r.seats.map(s => [s.canonicalSessionName, !!s.intentionallyStopped])]));
     if (signature === this.observed) return;

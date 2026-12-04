@@ -74,6 +74,20 @@ export function ingestTranscriptLine(line, state) {
       const msgId = obj.message.id || `line-${state.claudeByMsgId.size}`;
       if (obj.message.model) state.lastModel = obj.message.model;
       state.claudeByMsgId.set(msgId, { ...obj.message.usage, _tsMs: tsMs });
+      // Bound map growth on multi-day shifts while preserving exact session totals
+      if (state.claudeByMsgId.size > 4000) {
+        const oldestKey = state.claudeByMsgId.keys().next().value;
+        if (oldestKey !== undefined) {
+          const evicted = state.claudeByMsgId.get(oldestKey);
+          state.claudeByMsgId.delete(oldestKey);
+          if (evicted) {
+            if (!state.claudeEvictedTotals) state.claudeEvictedTotals = { uncached: 0, cached: 0, output: 0 };
+            state.claudeEvictedTotals.uncached += (Number(evicted.input_tokens) || 0) + (Number(evicted.cache_creation_input_tokens) || 0);
+            state.claudeEvictedTotals.cached += Number(evicted.cache_read_input_tokens) || 0;
+            state.claudeEvictedTotals.output += Number(evicted.output_tokens) || 0;
+          }
+        }
+      }
     }
   } catch {
     // ignore malformed JSONL line
@@ -131,11 +145,12 @@ export function summarizeTranscriptState(state, nowMs = Date.now()) {
       }
     };
   }
-  if (state.claudeByMsgId.size > 0) {
+  if (state.claudeByMsgId.size > 0 || state.claudeEvictedTotals) {
+    const ev = state.claudeEvictedTotals || { uncached: 0, cached: 0, output: 0 };
     const sumClaude = (minTs) => {
-      let uncachedInput = 0;
-      let cachedInput = 0;
-      let output = 0;
+      let uncachedInput = minTs === 0 ? ev.uncached : 0;
+      let cachedInput = minTs === 0 ? ev.cached : 0;
+      let output = minTs === 0 ? ev.output : 0;
       for (const u of state.claudeByMsgId.values()) {
         if (minTs > 0 && u._tsMs && u._tsMs < minTs) continue;
         uncachedInput += (Number(u.input_tokens) || 0) + (Number(u.cache_creation_input_tokens) || 0);
@@ -197,6 +212,7 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
             codexTotals: cached.codexTotals,
             codexSamples: Array.isArray(cached.codexSamples) ? cached.codexSamples : [],
             claudeByMsgId: cached.claudeByMsgId,
+            claudeEvictedTotals: cached.claudeEvictedTotals || null,
             lastModel: cached.lastModel,
             firstTsMs: cached.firstTsMs || null,
             lastTsMs: cached.lastTsMs || null
@@ -205,6 +221,7 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
             codexTotals: null,
             codexSamples: [],
             claudeByMsgId: new Map(),
+            claudeEvictedTotals: null,
             lastModel: null,
             firstTsMs: null,
             lastTsMs: null
@@ -215,11 +232,13 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
       let tailLine = '';
       if (bytesToRead > 0) {
         const CHUNK_BYTES = 2 * 1024 * 1024;
+        const MAX_JSONL_LINE_BYTES = 256 * 1024;
         fh = await fs.open(transcriptPath, 'r');
         const chunkBuf = Buffer.allocUnsafe(Math.min(bytesToRead, CHUNK_BYTES));
         let pos = readOffset;
         let remaining = bytesToRead;
         let remainder = Buffer.alloc(0);
+        let skippingOversizedLine = false;
 
         while (remaining > 0) {
           const toRead = Math.min(remaining, chunkBuf.length);
@@ -228,16 +247,42 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
           pos += bytesRead;
           remaining -= bytesRead;
 
-          const slice = chunkBuf.subarray(0, bytesRead);
+          let slice = chunkBuf.subarray(0, bytesRead);
+          if (skippingOversizedLine) {
+            const nextNl = slice.indexOf(0x0a);
+            if (nextNl === -1) {
+              readOffset += bytesRead;
+              continue;
+            }
+            readOffset += nextNl + 1;
+            slice = slice.subarray(nextNl + 1);
+            skippingOversizedLine = false;
+            if (slice.length === 0) continue;
+          }
+
           const combined = remainder.length > 0 ? Buffer.concat([remainder, slice]) : slice;
           const lastNl = combined.lastIndexOf(0x0a);
           if (lastNl !== -1) {
             const completeText = combined.subarray(0, lastNl + 1).toString('utf-8');
             for (const line of completeText.split('\n')) {
-              ingestTranscriptLine(line, state);
+              if (line.length <= MAX_JSONL_LINE_BYTES || line.includes('"usage"') || line.includes('"token_count"')) {
+                ingestTranscriptLine(line, state);
+              }
             }
             readOffset += lastNl + 1;
-            remainder = Buffer.from(combined.subarray(lastNl + 1));
+            const after = combined.subarray(lastNl + 1);
+            if (after.length > MAX_JSONL_LINE_BYTES && !after.includes('"usage"') && !after.includes('"token_count"')) {
+              readOffset += after.length;
+              remainder = Buffer.alloc(0);
+              skippingOversizedLine = true;
+            } else {
+              remainder = Buffer.from(after);
+            }
+          } else if (combined.length > MAX_JSONL_LINE_BYTES && !combined.includes('"usage"') && !combined.includes('"token_count"')) {
+            // Avoid O(N^2) Buffer.concat on giant base64 screenshot / DOM dump lines
+            readOffset += combined.length;
+            remainder = Buffer.alloc(0);
+            skippingOversizedLine = true;
           } else {
             remainder = Buffer.from(combined);
           }
@@ -248,11 +293,12 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
       }
 
       let data;
-      if (tailLine) {
+      if (tailLine && (tailLine.length <= 256 * 1024 || tailLine.includes('"usage"') || tailLine.includes('"token_count"'))) {
         const snapState = {
           codexTotals: state.codexTotals,
           codexSamples: state.codexSamples.slice(),
           claudeByMsgId: new Map(state.claudeByMsgId),
+          claudeEvictedTotals: state.claudeEvictedTotals ? { ...state.claudeEvictedTotals } : null,
           lastModel: state.lastModel,
           firstTsMs: state.firstTsMs,
           lastTsMs: state.lastTsMs
@@ -270,6 +316,7 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
         codexTotals: state.codexTotals,
         codexSamples: state.codexSamples,
         claudeByMsgId: state.claudeByMsgId,
+        claudeEvictedTotals: state.claudeEvictedTotals,
         lastModel: state.lastModel,
         firstTsMs: state.firstTsMs,
         lastTsMs: state.lastTsMs,
@@ -295,11 +342,36 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
       session: { uncached: 0, cached: 0, output: 0, usd: 0 }
     };
 
-    await Promise.all((nodes || []).map(async (node) => {
+    const inFlightByPath = new Map();
+    const readDeduplicated = (p) => {
+      if (!p) return Promise.resolve(null);
+      let pr = inFlightByPath.get(p);
+      if (!pr) {
+        pr = readTranscriptTokenUsage(p);
+        inFlightByPath.set(p, pr);
+      }
+      return pr;
+    };
+
+    const nodeList = Array.isArray(nodes) ? nodes : [];
+    const parsedByIdx = new Array(nodeList.length).fill(null);
+    let readCursor = 0;
+    const IO_CONCURRENCY = 4;
+    const ioWorker = async () => {
+      while (readCursor < nodeList.length) {
+        const idx = readCursor++;
+        const tp = nodeList[idx]?.contextUsage?.transcriptPath;
+        if (tp) parsedByIdx[idx] = await readDeduplicated(tp);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(IO_CONCURRENCY, nodeList.length) }, ioWorker));
+
+    for (let idx = 0; idx < nodeList.length; idx++) {
+      const node = nodeList[idx];
       const seatId = node.canonicalSessionName || node.logicalId;
-      if (!seatId) return;
-      const cu = node.contextUsage || {};
-      const parsed = await readTranscriptTokenUsage(cu.transcriptPath);
+      if (!seatId) continue;
+      const cu = node.contextUsage || null;
+      const parsed = parsedByIdx[idx];
       const modelName = (node.modelObservation && node.modelObservation.model) || node.model || (parsed && parsed.model) || '';
       const pricing = getModelPricing(modelName);
 
@@ -317,12 +389,12 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
         source = parsed.source;
         spanDays = parsed.spanDays || 1;
         rawWindows = parsed.windows || null;
-      } else if (typeof cu.totalInputTokens === 'number' || typeof cu.totalOutputTokens === 'number') {
+      } else if (cu && (typeof cu.totalInputTokens === 'number' || typeof cu.totalOutputTokens === 'number')) {
         uncached = Number(cu.totalInputTokens) || 0;
         output = Number(cu.totalOutputTokens) || 0;
         source = 'daemon_ctx';
       } else {
-        return;
+        continue;
       }
 
       const sessionPriced = priceWindowUsage({ uncachedInputTokens: uncached, cachedInputTokens: cached, outputTokens: output }, pricing);
@@ -330,7 +402,7 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
       const d7Priced = rawWindows ? priceWindowUsage(rawWindows.d7, pricing) : sessionPriced;
 
       const profStr = `${node.codexConfigProfile || ''} ${node.profile || ''}`.toLowerCase();
-      const inferredBillingMode = /(apiko|payg|direct|api-key)/i.test(profStr) ? 'payg' : 'sub';
+      const inferredBillingMode = /(payg|direct|api-key|metered)/i.test(profStr) ? 'payg' : 'sub';
 
       seatUsage[seatId] = {
         model: modelName || 'unknown',
@@ -356,7 +428,7 @@ export function createUsageReader({ transcriptUsageCache = new Map(), maxCacheSi
         fleetWinAcc[wk].output += wObj.outputTokens;
         fleetWinAcc[wk].usd += wObj.estUsd;
       }
-    }));
+    }
 
     const summarizeFleetWin = (a) => {
       const inp = a.uncached + a.cached;

@@ -663,14 +663,6 @@ async function refreshTelemetryNow(force = false) {
         });
         const sliceEntries = allSlices.slice(0, 18);
         if (sliceEntries.length > 0) {
-          const deployedSet = new Set(['tts-strict-chunked', 'editor-load-boundaries', 'elb-001', 'elb-003', 'alert-voice-mark']);
-          const coderNameMap = {
-            'dev-coder@core-platform': '💻 dev-coder',
-            'dev-coder3@core-platform': '🔧 coder3',
-            'dev-coder4@core-platform': '⚡ coder4',
-            'dev-coder5@core-platform': '🚀 coder5 (AGY)'
-          };
-
           SLICES_LANES = sliceEntries.map(s => {
             const openRow = openQueue.find(q => (q.tags || []).includes('slice:' + s.slice));
             const qaRounds = Math.max(1, s.checkRounds || 1);
@@ -705,11 +697,11 @@ async function refreshTelemetryNow(force = false) {
                 statusNote = deckLang === 'en' ? 'In development' : 'В разработке';
                 color = '#00f0ff';
               }
-            } else if (deployedSet.has(s.slice)) {
+            } else if (/\b(?:deployed|merged|pushed)\b|выкачен/i.test(s.lastSummary || '')) {
               currentStage = 5;
-              statusNote = 'Deployed → dev';
+              statusNote = deckLang === 'en' ? 'Deployed' : 'Выкачен';
               color = '#00ff9d';
-            } else if (/zапаркован|parked|hold/i.test(s.lastSummary || '')) {
+            } else if (/запаркован|parked|hold/i.test(s.lastSummary || '')) {
               currentStage = 3;
               statusNote = deckLang === 'en' ? 'Parked / Review' : 'Parked / Сверка';
               color = '#94a3b8';
@@ -731,7 +723,7 @@ async function refreshTelemetryNow(force = false) {
             }
 
             const firstCoder = Array.isArray(s.coders) && s.coders[0] ? s.coders[0] : '';
-            const primaryCoder = (firstCoder && (coderNameMap[firstCoder] || `💻 ${shortSeat(firstCoder)}`)) || '🧭 dev-pod';
+            const primaryCoder = firstCoder ? `💻 ${shortSeat(firstCoder)}` : '🧭 dev-pod';
             const padPx = `${Math.min(12, Math.max(6, 5 + Math.round((s.turns || 1) * 0.45)))}px`;
             const barPx = `${Math.min(10, Math.max(4, 3 + qaRounds * 2))}px`;
 
@@ -1036,9 +1028,7 @@ function renderTriageStrip() {
     ? String(blockerStats.topP0Agent.id || blockerStats.topP0Agent.shortName || '').split('@')[0].replace(/\s*\([^)]*\)\s*$/, '').trim()
     : '';
   const mobileSummary = blockerStats.p0 > 0
-    ? (blockerStats.p0 === 1 && shortTopP0
-        ? `${td('triage.awaitingMobile', { count: 1 })} · ${shortTopP0}`
-        : td('triage.awaitingMobile', { count: blockerStats.p0 }))
+    ? td('triage.awaitingMobile', { count: blockerStats.p0 })
     : p1Summary;
 
   if (blockerStats.p0 > 0) {
@@ -1059,6 +1049,27 @@ function renderTriageStrip() {
     badge.style.borderColor = 'var(--emerald)';
     badge.style.color = 'var(--emerald)';
     badge.innerHTML = `🟢 <span class="triage-badge-counts">${escapeHtml(td('triage.healthy'))}</span><span class="triage-badge-seat">${escapeHtml(healthSuffix)}</span>`;
+  }
+  const safetyPill = document.getElementById('fleetSafetySummaryPill');
+  if (safetyPill) {
+    const blockedPeers = new Set();
+    for (const q of (LIVE_OPEN_QUEUE || [])) {
+      if (!q || !q.sourceSession || !q.destinationSession || q.sourceSession === q.destinationSession) continue;
+      const destAgent = scopedAgents.find(a => a && a.id === q.destinationSession);
+      if (destAgent && destAgent.state === 'urgent') blockedPeers.add(q.sourceSession);
+    }
+    const blockingCount = blockedPeers.size;
+    const isStale = !IS_OFFLINE_DEMO && !startupTelemetryFresh;
+    safetyPill.hidden = false;
+    safetyPill.classList.toggle('is-warn', blockingCount > 0 || isStale);
+    safetyPill.classList.toggle('is-calm', blockingCount === 0 && !isStale);
+    if (isStale) {
+      safetyPill.textContent = `⚠ ${td('hud.fleetStale')}`;
+    } else if (blockingCount > 0) {
+      safetyPill.textContent = `⛔ ${td('hud.fleetBlockingSome', { n: blockingCount })}`;
+    } else {
+      safetyPill.textContent = `✓ ${td('hud.fleetBlockingNone')}`;
+    }
   }
   if (typeof syncMobileRadarBadge === 'function') syncMobileRadarBadge();
 
@@ -1204,21 +1215,29 @@ function renderReservoirs() {
     </div>`;
   }).join('');
 
-  // Sync compact inline FinOps & Peak CTX summary pill in unified top bar
+  // Sync compact inline FinOps pill (neutral spend) separately from Peak CTX thermal alert
   const pillBtn = document.getElementById('btnFinopsPill');
   const pillText = document.getElementById('finopsPillText');
+  const ctxPill = document.getElementById('hudPeakCtxPill');
   if (pillText) {
     const totalUsd = activePools.reduce((sum, p) => {
       const fp = finopsByPool[p.id] || null;
       return sum + Number((fp ? fp.apiEqUsd : p.totalEstUsd) || 0);
     }, 0);
     const peakPoolCtx = activePools.reduce((mx, p) => (p.hasValidCtx ? Math.max(mx, Number(p.peakCtx) || 0) : mx), -1);
-    const ctxStr = peakPoolCtx >= 0 ? `CTX ${peakPoolCtx}%` : 'CTX —';
-    pillText.innerHTML = `<span class="finops-desktop-txt">⚡ $${totalUsd.toFixed(2)} · ${escapeHtml(ctxStr)} ▾</span><span class="finops-mobile-txt">$${totalUsd.toFixed(2)}</span>`;
+    pillText.innerHTML = `<span class="finops-desktop-txt">$${totalUsd.toFixed(2)} ▾</span><span class="finops-mobile-txt">$${totalUsd.toFixed(2)}</span>`;
     if (pillBtn) {
       pillBtn.title = td('finops.pillTip');
-      pillBtn.classList.toggle('is-crit', peakPoolCtx >= CONTEXT_CRIT_PCT);
-      pillBtn.classList.toggle('is-warn', peakPoolCtx >= CONTEXT_WARN_PCT && peakPoolCtx < CONTEXT_CRIT_PCT);
+      pillBtn.classList.remove('is-crit', 'is-warn');
+    }
+    if (ctxPill) {
+      const showCtxWarn = peakPoolCtx >= CONTEXT_WARN_PCT;
+      ctxPill.hidden = !showCtxWarn;
+      if (showCtxWarn) {
+        ctxPill.textContent = `${td('pool.peakCtx')} ${peakPoolCtx}%`;
+        ctxPill.classList.toggle('is-crit', peakPoolCtx >= CONTEXT_CRIT_PCT);
+        ctxPill.classList.toggle('is-warn', peakPoolCtx >= CONTEXT_WARN_PCT && peakPoolCtx < CONTEXT_CRIT_PCT);
+      }
     }
   }
 }
@@ -1344,12 +1363,7 @@ async function attachSeatInTerminal(seatId, fallbackCmd) {
     return;
   }
   try {
-    const res = await deckFetch('/api/attach-terminal', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seat: seatId })
-    });
-    const data = await res.json().catch(() => ({}));
+    const { res, data } = await deckPostJson('/api/attach-terminal', { seat: seatId }, { skipEndpointGuard: true });
     if (res.ok && data && data.launched) {
       const t = document.getElementById('copyToast');
       if (t) {

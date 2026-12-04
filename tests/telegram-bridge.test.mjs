@@ -71,12 +71,12 @@ test('TelegramHitlBridge sends parsed inline buttons, executes authorized callba
   }, 1_700_000_025_000);
   assert.equal(okClick.handled, true);
   assert.equal(okClick.ok, true);
-  assert.deepEqual(executed, [{
-    seatId: 'dev-check@rig',
-    keyStroke: '1 Enter',
-    actionId: 'answer_prompt_option',
-    source: 'telegram'
-  }]);
+  assert.equal(executed.length, 1);
+  assert.equal(executed[0].seatId, 'dev-check@rig');
+  assert.equal(executed[0].keyStroke, '1 Enter');
+  assert.equal(executed[0].actionId, 'answer_prompt_option');
+  assert.equal(executed[0].source, 'telegram');
+  assert.match(executed[0].expectedPromptHash, /^sha256:[a-f0-9]{64}$/, 'Telegram HITL callback must carry SHA-256 TOCTOU promptHash');
 
   // 5. Replaying same nonce is rejected as expired/consumed
   const replay = await bridge.handleUpdate({

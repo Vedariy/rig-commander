@@ -124,7 +124,8 @@ const SECRET_AND_PATH_PATTERNS = [
   { name: 'Private key block', rx: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/ },
   { name: 'GitHub PAT', rx: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
   { name: 'Slack token', rx: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
-  { name: 'Private lab path', rx: /~\/openrig-lab\/|~\/www\/EnterpriseCore/ }
+  { name: 'Private lab path', rx: /~\/openrig-lab\/|~\/www\/EnterpriseCore/ },
+  { name: 'Private commercial seat/provider marker', rx: /\b(?:sd-owner-chatgpt|owner-provider\.sh|APIKO\s+(?:Sol|Terra))\b/ }
 ];
 
 const SCAN_DIRS = ['openrig', 'landing', 'docs', 'scripts', 'bin', 'skills'];

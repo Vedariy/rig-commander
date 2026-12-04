@@ -66,7 +66,7 @@ export function registerGuardrailRoutes({ get, post }, {
 
   post('/api/evaluator/dry-run', async ({ body, json }) => {
     const rawCommand = String(body.command || '').trim().slice(0, 800);
-    const { redactedText, redactionCount } = stripAnsiAndRedact(rawCommand, { redactPaths: true });
+    const { text: redactedText, redactionCount } = stripAnsiAndRedact(rawCommand, { redactPaths: true });
     const hitl = evaluateHitlRiskRules(rawCommand);
     const cfg = aiEvaluator.getPublicConfig();
     const threshold = cfg.escalationEntropyThreshold ?? 0.65;

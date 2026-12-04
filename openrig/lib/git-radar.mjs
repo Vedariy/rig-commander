@@ -231,9 +231,21 @@ export async function fetchSeatGitDiff({
     execGitFn(topLevel, ['diff', '--cached', '--no-color', '--unified=3', ...pathArgs], { gitBin, maxBuffer: 4 * 1024 * 1024 })
   ]);
 
+  const filterSensitiveDiffHunks = (rawDiff) => {
+    if (!rawDiff) return '';
+    const chunks = rawDiff.split(/(?=^diff --git )/m);
+    return chunks.map(chunk => {
+      const m = /^diff --git a\/(.+?) b\/(.+?)(?:\r?\n|$)/.exec(chunk);
+      if (m && (isSensitiveRepoFile(m[1]) || isSensitiveRepoFile(m[2]))) {
+        return `diff --git a/${m[1]} b/${m[2]}\n# Diff hidden by RigCommander Security Gate: sensitive secret/credential file.\n`;
+      }
+      return chunk;
+    }).join('');
+  };
+
   let combined = '';
-  const stagedTxt = stagedRes.ok ? stagedRes.stdout.trim() : '';
-  const unstagedTxt = unstagedRes.ok ? unstagedRes.stdout.trim() : '';
+  const stagedTxt = stagedRes.ok ? filterSensitiveDiffHunks(stagedRes.stdout.trim()) : '';
+  const unstagedTxt = unstagedRes.ok ? filterSensitiveDiffHunks(unstagedRes.stdout.trim()) : '';
   if (stagedTxt && unstagedTxt) {
     combined = `# === STAGED CHANGES ===\n${stagedTxt}\n\n# === UNSTAGED CHANGES ===\n${unstagedTxt}`;
   } else {

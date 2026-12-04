@@ -368,6 +368,7 @@ function setDeckLang(lang, skipRerender = false) {
   localizeDemoData(deckLang);
   syncDemoHeader();
   syncReadOnlyModeUi(IS_READ_ONLY_MODE);
+  if (typeof syncFleetPauseUi === 'function') syncFleetPauseUi();
   ['cmdSendStatus', 'modalCmdStatus', 'copyToast'].forEach(id => {
     const el = document.getElementById(id);
     const feedback = el?.demoControlFeedback;

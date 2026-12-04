@@ -561,8 +561,8 @@ export function renderAutoConsentTabHtml({
   const renderSwitch = ({ id, checked, label, isMaster = false, subHint = '' }) => {
     const coolSec = cooldownSecFor(id);
     const isDisabled = busy || coolSec > 0;
-    const inlineNote = !isMaster && !cfg.enabled && checked
-      ? ` <span class="ac-switch-note">(${escapeHtml(td('autoConsent.switchArmedPending'))})</span>`
+    const inlineNote = !isMaster && !cfg.enabled
+      ? ` <span class="ac-switch-note">(${escapeHtml(checked ? td('autoConsent.switchArmedPending') : td('autoConsent.switchDraftOff'))})</span>`
       : (subHint ? ` <span class="ac-default-off-hint">(${escapeHtml(subHint)})</span>` : '');
     return `<label class="ac-switch${isMaster ? ' is-master' : ''}${checked ? ' is-on' : ' is-off'}${isDisabled ? ' is-disabled' : ''}${coolSec > 0 ? ' is-cooling' : ''}">` +
       `<input type="checkbox" role="switch" id="${escapeHtml(id)}" class="ac-switch-input" data-auto-consent-action="toggle-switch" data-switch-id="${escapeHtml(id)}"${checked ? ' checked' : ''}${isDisabled ? ' disabled' : ''} />` +
@@ -606,9 +606,9 @@ export function renderAutoConsentTabHtml({
           `</div>` +
         `</section>` +
 
-        `<section class="ac-card">` +
+        `<section class="ac-card${!cfg.enabled ? ' ac-draft-card' : ''}">` +
           `<div class="ac-section-head">` +
-            `<span class="ac-section-title">🛡️ ${escapeHtml(td('autoConsent.settingsTitle'))}</span>` +
+            `<span class="ac-section-title">🛡️ ${escapeHtml(!cfg.enabled ? td('autoConsent.settingsDraftTitle') : td('autoConsent.settingsTitle'))}</span>` +
             `${!cfg.enabled ? `<span class="ac-master-off-note">${escapeHtml(td('autoConsent.appliesWhenEnabled'))}</span>` : ''}` +
           `</div>` +
           `<div class="ac-setting-row">` +
@@ -637,19 +637,22 @@ export function renderAutoConsentTabHtml({
       `</div>` +
 
       `<div class="ac-cmd-summary" role="region" aria-label="${escapeHtml(td('autoConsent.cmdStripLabel'))}">` +
-        `<div class="ac-cmd-col is-safe">` +
-          `<span class="ac-cmd-col-title">${escapeHtml(td('autoConsent.cmdStripSafeTitle'))}:</span> ` +
-          `<span class="ac-cmd-col-body">${escapeHtml(td('autoConsent.cmdStripSafeBody'))}</span>` +
-        `</div>` +
-        `<div class="ac-cmd-col is-dev">` +
-          `<span class="ac-cmd-col-title">${escapeHtml(td('autoConsent.cmdStripDevTitle'))}:</span> ` +
-          `<span class="ac-cmd-col-body">${escapeHtml(td('autoConsent.cmdStripDevBody'))}</span>` +
-        `</div>` +
         `<div class="ac-cmd-col is-veto">` +
           `<span class="ac-cmd-col-title">${escapeHtml(td('autoConsent.cmdStripVetoTitle'))}:</span> ` +
           `<span class="ac-cmd-col-body">${escapeHtml(td('autoConsent.cmdStripVetoBody'))}</span>` +
           `<div class="ac-veto-caveat">${escapeHtml(td('autoConsent.cmdStripVetoCaveat'))}</div>` +
         `</div>` +
+        `<details class="ac-cmd-ref-disclosure">` +
+          `<summary class="ac-cmd-ref-summary">${escapeHtml(td('autoConsent.cmdRefToggle'))}</summary>` +
+          `<div class="ac-cmd-col is-safe">` +
+            `<span class="ac-cmd-col-title">${escapeHtml(td('autoConsent.cmdStripSafeTitle'))}:</span> ` +
+            `<span class="ac-cmd-col-body">${escapeHtml(td('autoConsent.cmdStripSafeBody'))}</span>` +
+          `</div>` +
+          `<div class="ac-cmd-col is-dev">` +
+            `<span class="ac-cmd-col-title">${escapeHtml(td('autoConsent.cmdStripDevTitle'))}:</span> ` +
+            `<span class="ac-cmd-col-body">${escapeHtml(td('autoConsent.cmdStripDevBody'))}</span>` +
+          `</div>` +
+        `</details>` +
       `</div>` +
 
       `${statusMessage ? `<div class="ac-status-banner" role="status">${escapeHtml(statusMessage)}</div>` : ''}` +

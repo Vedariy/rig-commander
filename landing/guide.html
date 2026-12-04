@@ -269,35 +269,65 @@
       font-size: 11px !important;
       color: #c4b5fd !important;
     }
+    .toc-ref-details {
+      display: flex;
+      flex-direction: column;
+    }
+    .toc-ref-summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 32px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    .toc-ref-summary::-webkit-details-marker { display: none; }
+    .toc-ref-summary::after { content: '▸'; color: #7dd3fc; font-size: 11px; }
+    .toc-ref-details[open] > .toc-ref-summary::after { content: '▾'; }
+    .toc-ref-summary:hover { background: rgba(56, 189, 248, 0.08); }
+    .toc-ref-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
+    }
 
-    .content { min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+    .content { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 
     .hero {
       background: linear-gradient(135deg, rgba(10, 18, 36, 0.94), rgba(8, 28, 48, 0.78));
       border: 1px solid var(--border-bright);
-      border-radius: 18px;
-      padding: 26px 26px 22px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+      border-radius: 16px;
+      padding: 18px 22px 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
     }
     .eyebrow {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 1.2px;
+      letter-spacing: 1.1px;
       color: var(--emerald);
       text-transform: uppercase;
-      margin-bottom: 8px;
+      margin-bottom: 5px;
     }
     .hero h1 {
-      font-size: clamp(24px, 3.2vw, 34px);
+      font-size: clamp(22px, 2.8vw, 30px);
       font-weight: 800;
-      letter-spacing: -0.5px;
-      line-height: 1.18;
-      margin-bottom: 10px;
+      letter-spacing: -0.45px;
+      line-height: 1.16;
+      margin-bottom: 6px;
     }
     .hero-sub {
       color: var(--muted);
-      font-size: 14.5px;
+      font-size: 13.5px;
       max-width: 780px;
       margin-bottom: 0;
     }
@@ -827,7 +857,8 @@
       text-decoration: underline;
       text-underline-offset: 2px;
     }
-    .sg-contract-box a.sg-proof-pill {
+    .sg-contract-box a.sg-proof-pill,
+    .sg-attest-expect a.sg-proof-pill {
       display: inline-flex;
       align-items: center;
       min-height: 30px;
@@ -974,20 +1005,24 @@
       <a href="#quickstart"><span data-lang-block="ru">1. Старт-гайд и конструктор</span><span data-lang-block="en">1. Start Guide &amp; Builder</span></a>
       <a href="#verify-sigstore" style="padding-left:18px; font-size:12px;"><span data-lang-block="ru">↳ Проверить и запустить</span><span data-lang-block="en">↳ Verify &amp; Run Exact</span></a>
       <div class="toc-sep"></div>
-      <div class="toc-title"><span data-lang-block="ru">Часть II · Справочник</span><span data-lang-block="en">Part II · Reference</span></div>
-      <a href="#anatomy"><span data-lang-block="ru">2. Как читать пульт (L0–L3)</span><span data-lang-block="en">2. Reading the Deck (L0–L3)</span></a>
-      <a href="#legend"><span data-lang-block="ru">3. Цвета, статусы и линии</span><span data-lang-block="en">3. Status & Highway Legend</span></a>
-      <a href="#playbooks"><span data-lang-block="ru">4. Операционные плейбуки</span><span data-lang-block="en">4. Operational Playbooks</span></a>
-      <a href="#guardrails"><span data-lang-block="ru">5. FinOps, Авто-тормоз и TG</span><span data-lang-block="en">5. FinOps, Guardrails & TG</span></a>
-      <a href="#auto-consent" style="padding-left:18px; font-size:12px;"><span data-lang-block="ru">↳ Политика авто-согласия</span><span data-lang-block="en">↳ Scoped Auto-Consent</span></a>
-      <a href="#pwa"><span data-lang-block="ru">6. Live PWA (Mac + телефон)</span><span data-lang-block="en">6. Live PWA (Mac + Phone)</span></a>
-      <a href="#shortcuts"><span data-lang-block="ru">7. Горячие клавиши и Share Card</span><span data-lang-block="en">7. Shortcuts & Share Card</span></a>
-      <a href="#faq"><span data-lang-block="ru">8. FAQ и диагностика</span><span data-lang-block="en">8. FAQ & Troubleshooting</span></a>
-      <a href="#openrig-playbook"><span data-lang-block="ru">9. OpenRig Playbook (L3)</span><span data-lang-block="en">9. OpenRig Playbook (L3)</span></a>
-      <a href="#resilience"><span data-lang-block="ru">10. Восстановление флота</span><span data-lang-block="en">10. Fleet recovery</span></a>
-      <div class="toc-sep"></div>
-      <a class="toc-mini-link" href="https://github.com/Vedariy/rig-commander/blob/main/openrig/docs/openrig-playbook.md" target="_blank" rel="noopener">🧭 OpenRig Playbook (MD)</a>
-      <a class="toc-mini-link" href="https://github.com/Vedariy/rig-commander/blob/main/CHANGELOG.md" target="_blank" rel="noopener">📜 Changelog</a>
+      <details class="toc-ref-details">
+        <summary class="toc-ref-summary"><span data-lang-block="ru">Часть II · Справочник (9)</span><span data-lang-block="en">Part II · Reference (9)</span></summary>
+        <div class="toc-ref-list">
+          <a href="#anatomy"><span data-lang-block="ru">2. Как читать пульт (L0–L3)</span><span data-lang-block="en">2. Reading the Deck (L0–L3)</span></a>
+          <a href="#legend"><span data-lang-block="ru">3. Цвета, статусы и линии</span><span data-lang-block="en">3. Status & Highway Legend</span></a>
+          <a href="#playbooks"><span data-lang-block="ru">4. Операционные плейбуки</span><span data-lang-block="en">4. Operational Playbooks</span></a>
+          <a href="#guardrails"><span data-lang-block="ru">5. FinOps, Авто-тормоз и TG</span><span data-lang-block="en">5. FinOps, Guardrails & TG</span></a>
+          <a href="#auto-consent" style="padding-left:18px; font-size:12px;"><span data-lang-block="ru">↳ Политика авто-согласия</span><span data-lang-block="en">↳ Scoped Auto-Consent</span></a>
+          <a href="#pwa"><span data-lang-block="ru">6. Live PWA (Mac + телефон)</span><span data-lang-block="en">6. Live PWA (Mac + Phone)</span></a>
+          <a href="#shortcuts"><span data-lang-block="ru">7. Горячие клавиши и Share Card</span><span data-lang-block="en">7. Shortcuts & Share Card</span></a>
+          <a href="#faq"><span data-lang-block="ru">8. FAQ и диагностика</span><span data-lang-block="en">8. FAQ & Troubleshooting</span></a>
+          <a href="#openrig-playbook"><span data-lang-block="ru">9. OpenRig Playbook (L3)</span><span data-lang-block="en">9. OpenRig Playbook (L3)</span></a>
+          <a href="#resilience"><span data-lang-block="ru">10. Восстановление флота</span><span data-lang-block="en">10. Fleet recovery</span></a>
+          <div class="toc-sep"></div>
+          <a class="toc-mini-link" href="https://github.com/Vedariy/rig-commander/blob/main/openrig/docs/openrig-playbook.md" target="_blank" rel="noopener">🧭 OpenRig Playbook (MD)</a>
+          <a class="toc-mini-link" href="https://github.com/Vedariy/rig-commander/blob/main/CHANGELOG.md" target="_blank" rel="noopener">📜 Changelog</a>
+        </div>
+      </details>
     </aside>
 
     <main class="content">
@@ -1009,27 +1044,16 @@
 
       <!-- PART I: 60-SECOND START GUIDE -->
       <section class="card" id="quickstart">
-        <div class="sec-head">
-          <h2>🚀 <span data-lang-block="ru">1. Старт за 60 секунд: выберите свой сценарий</span><span data-lang-block="en">1. 60-Second Start Guide: Choose Your Track</span></h2>
-          <span class="sec-tag">0 NPM DEPS • NODE &ge; 18</span>
-        </div>
-
-        <!-- PREREQUISITES & ZERO-RESIDUE BAR -->
-        <div class="sg-prereq-bar">
-          <span><strong>OS:</strong> macOS / Linux / WSL2</span>
-          <span class="sg-prereq-dot">·</span>
-          <span><strong>Node.js:</strong> &ge; 18.0</span>
-          <span class="sg-prereq-dot">·</span>
-          <span><strong>tmux:</strong> &ge; 3.0 <span data-lang-block="ru">(рекомендуется)</span><span data-lang-block="en">(recommended)</span></span>
-          <span class="sg-prereq-dot">·</span>
-          <span><strong>Ctrl+C:</strong> <span data-lang-block="ru">0 фоновых демонов и служб</span><span data-lang-block="en">0 background daemons or services</span></span>
+        <div class="sec-head" style="margin-bottom:10px;">
+          <h2>🚀 <span data-lang-block="ru">1. Старт за 60 секунд: выберите сценарий</span><span data-lang-block="en">1. 60-Second Start Guide: Choose Your Track</span></h2>
+          <span class="sec-tag">0 DEPS · NODE &ge; 18 · TMUX &ge; 3 · CTRL+C = 0 DAEMONS</span>
         </div>
 
         <!-- 3 SITUATION TRACKS -->
         <div class="sg-tracks" role="tablist" aria-label="Start tracks">
           <button type="button" class="sg-track-btn active" data-sg-track="audit" onclick="selectStartTrack('audit')">
             <span class="sg-track-title">🔒 <span data-lang-block="ru">Аудит на рабочем Mac/Linux</span><span data-lang-block="en">Zero-Trust Work Laptop Audit</span></span>
-            <span class="sg-track-sub"><span data-lang-block="ru">1) Проверка подписи без запуска → 2) Изолированный старт</span><span data-lang-block="en">1) Verify provenance (0 exec) → 2) Isolated read-only start</span></span>
+            <span class="sg-track-sub"><span data-lang-block="ru">1) Подпись → 2) Список панелей → 3) Осмотр отдельного сокета</span><span data-lang-block="en">1) Verify signature → 2) List panes → 3) Read-only socket</span></span>
           </button>
           <button type="button" class="sg-track-btn" data-sg-track="tmux" onclick="selectStartTrack('tmux')">
             <span class="sg-track-title">⚡ <span data-lang-block="ru">Обычный tmux (Claude / Codex)</span><span data-lang-block="en">Everyday tmux (No OpenRig)</span></span>
@@ -1043,7 +1067,7 @@
 
         <!-- INTERACTIVE COMMAND BUILDER -->
         <div class="safe-start">
-          <div class="safe-start-head" style="margin-bottom:10px;">
+          <div class="safe-start-head" style="margin-bottom:8px;">
             <span class="safe-badge" id="sgModeBadge">✓ <span data-lang-block="ru">ОСМОТР БЕЗ ЗАПИСИ В ТЕРМИНАЛ</span><span data-lang-block="en">READ-ONLY INSPECTION (ZERO TERMINAL WRITES)</span></span>
             <span class="safe-start-note" id="sgModeNote">
               <span data-lang-block="ru">после старта процесса все мутирующие маршруты возвращают 403</span>
@@ -1051,30 +1075,67 @@
             </span>
           </div>
 
-          <!-- AUDIT STEP 1: SEPARATE PACKAGE VERIFICATION (ZERO EXECUTION) -->
+          <!-- AUDIT STEP 1: VERIFY SIGNATURE (ZERO EXECUTION) -->
           <div class="sg-audit-step-box" id="sgAuditStepA">
             <div class="sg-step-kicker">
-              <span data-lang-block="ru">ШАГ 1 (БЕЗ ЗАПУСКА КОДА) · Скачать без postinstall (--ignore-scripts) и сверить подпись Sigstore + OIDC:</span>
-              <span data-lang-block="en">STEP 1 (ZERO CODE EXECUTION) · Download with --ignore-scripts &amp; verify Sigstore provenance:</span>
+              <span data-lang-block="ru">ШАГ 1 (0 ЗАПУСКА КОДА) · Проверить подпись Sigstore + OIDC без postinstall:</span>
+              <span data-lang-block="en">STEP 1 (0 CODE EXECUTION) · Verify Sigstore provenance with --ignore-scripts:</span>
             </div>
             <div class="cmd-row" style="margin:6px 0;">
               <code id="sgAuditVerifyOnlyCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">RIG_DIR=$(mktemp -d) &amp;&amp; cd "$RIG_DIR" &amp;&amp; npm init -y &gt;/dev/null &amp;&amp; npm install --ignore-scripts rig-commander@{{APP_VERSION}} &amp;&amp; npm audit signatures &amp;&amp; npm view rig-commander@{{APP_VERSION}} dist.attestations</code>
               <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyVerifyOnlyBtn" data-copy="RIG_DIR=$(mktemp -d) && cd &quot;$RIG_DIR&quot; && npm init -y >/dev/null && npm install --ignore-scripts rig-commander@{{APP_VERSION}} && npm audit signatures && npm view rig-commander@{{APP_VERSION}} dist.attestations"><span data-lang-block="ru">Копировать шаг 1</span><span data-lang-block="en">Copy step 1</span></button>
             </div>
             <div class="sg-attest-expect">
-              <span data-lang-block="ru"><strong>Что вы увидите до запуска:</strong> <code class="inline">audited 1 package · 1 package has verified registry signatures</code> (ровно 1 пакет, <strong>0</strong> транзитивных зависимостей) и OIDC-аттестацию от <a href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener">github.com/Vedariy/rig-commander (тег v{{APP_VERSION}})</a>.</span>
-              <span data-lang-block="en"><strong>Expected output before execution:</strong> <code class="inline">audited 1 package · 1 package has verified registry signatures</code> (1 package, <strong>0</strong> transitive dependencies) plus OIDC provenance tied to <a href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener">github.com/Vedariy/rig-commander (tag v{{APP_VERSION}})</a>.</span>
+              <span data-lang-block="ru"><strong>Ожидаемый вывод:</strong> <code class="inline">audited 1 package · 1 package has verified registry signatures</code> (0 транзитивных зависимостей). Процесс работает с правами вашего пользователя ОС (для чистого окружения <code class="inline">env -i</code> используйте тестовый пример ниже; для системной изоляции ФС — отдельный UID или контейнер/VM).</span>
+              <span data-lang-block="en"><strong>Expected output:</strong> <code class="inline">audited 1 package · 1 package has verified registry signatures</code> (0 transitive dependencies). Runs under your OS user UID (use the clean-env <code class="inline">env -i</code> test below to strip env vars; use a separate OS user or container/VM for OS-level filesystem isolation).</span>
+              <div><a class="sg-proof-pill" href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener"><span data-lang-block="ru">✓ Открыть исходный тег GitHub v{{APP_VERSION}} ↗</span><span data-lang-block="en">✓ Inspect GitHub release tag v{{APP_VERSION}} ↗</span></a></div>
             </div>
           </div>
 
-          <!-- AUDIT STEP 2 / MAIN TRACK COMMAND -->
+          <!-- AUDIT STEP 2: LIST PANES PREFLIGHT (SEPARATE STEP, 0 CAPTURE-PANE) -->
+          <div class="sg-audit-step-box" id="sgAuditStepB">
+            <div class="sg-step-kicker">
+              <span data-lang-block="ru">ШАГ 2 · Посмотреть список панелей (--list-panes, 0 чтения экранов):</span>
+              <span data-lang-block="en">STEP 2 · Inspect visible panes first (--list-panes, 0 screen reads):</span>
+            </div>
+            <div class="cmd-row" style="margin:6px 0;">
+              <code id="sgAuditListCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">./node_modules/.bin/rig-commander --list-panes --tmux-socket agents</code>
+              <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyListOnlyBtn" data-copy="./node_modules/.bin/rig-commander --list-panes --tmux-socket agents"><span data-lang-block="ru">Копировать шаг 2</span><span data-lang-block="en">Copy step 2</span></button>
+            </div>
+            <div class="sg-attest-expect">
+              <span data-lang-block="ru"><strong>Ожидаемый вывод:</strong> список совпавших панелей и число исключённых сессий (например, <code class="inline">socket=agents · matched=2 · excluded=0</code>; отката на дефолтный сокет никогда нет).</span>
+              <span data-lang-block="en"><strong>Expected output:</strong> matched pane inventory &amp; excluded session count (e.g. <code class="inline">socket=agents · matched=2 · excluded=0</code>; never falls back to default socket).</span>
+            </div>
+          </div>
+
+          <!-- AUDIT STEP 3 / MAIN TRACK LAUNCH -->
           <div style="font-family:var(--font-mono); font-size:11px; color:#a7f3d0; font-weight:800; margin-bottom:4px;" id="sgCmdKicker">
-            <span data-lang-block="ru">ШАГ 2 · Предпроверить список панелей (--list-panes, 0 чтения экранов) и запустить проверенный бинарник:</span>
-            <span data-lang-block="en">STEP 2 · Preflight visible panes (--list-panes, 0 screen reads) &amp; launch that exact verified binary:</span>
+            <span data-lang-block="ru">ШАГ 3 · Запустить проверенный бинарник в режиме чтения (127.0.0.1:7440):</span>
+            <span data-lang-block="en">STEP 3 · Launch that exact verified binary in read-only mode (127.0.0.1:7440):</span>
           </div>
           <div class="cmd-row" style="flex-wrap:wrap; row-gap:8px;">
-            <code id="sgCmdDisplay" style="flex:1 1 auto; min-width:240px; white-space:normal; word-break:break-word; line-height:1.45;">./node_modules/.bin/rig-commander --list-panes --tmux-socket agents &amp;&amp; ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents</code>
-            <button type="button" class="copy-btn copy-btn-primary" id="sgCopyMainBtn" data-copy="./node_modules/.bin/rig-commander --list-panes --tmux-socket agents && ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">Копировать шаг 2 (запуск)</span><span data-lang-block="en">Copy step 2 (launch)</span></button>
+            <code id="sgCmdDisplay" style="flex:1 1 auto; min-width:240px; white-space:normal; word-break:break-word; line-height:1.45;">./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents</code>
+            <button type="button" class="copy-btn copy-btn-primary" id="sgCopyMainBtn" data-copy="./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">Копировать шаг 3 (запуск)</span><span data-lang-block="en">Copy step 3 (launch)</span></button>
+          </div>
+          <div class="sg-attest-expect" id="sgLaunchExpect" style="margin-top:4px; margin-bottom:10px;">
+            <span data-lang-block="ru"><strong>Ожидаемый вывод:</strong> <code class="inline">RigCommander at http://127.0.0.1:7440 [READ-ONLY]</code>. <strong>Получает только:</strong> сокет <code class="inline">tmux</code>, <code class="inline">PATH</code> и <code class="inline">PORT</code> (0 чтения <code class="inline">~/.claude</code>, <code class="inline">~/.codex</code>, <code class="inline">~/.ssh</code> и 0 записей на диск).</span>
+            <span data-lang-block="en"><strong>Expected output:</strong> <code class="inline">RigCommander at http://127.0.0.1:7440 [READ-ONLY]</code>. <strong>Exact inputs read:</strong> targeted <code class="inline">tmux</code> socket, <code class="inline">PATH</code> &amp; <code class="inline">PORT</code> only (0 reads of <code class="inline">~/.claude</code>, <code class="inline">~/.codex</code>, <code class="inline">~/.ssh</code> and 0 disk writes).</span>
+          </div>
+
+          <!-- CLEAN-ENV TEST TMUX SANDBOX (env -i + SEPARATE SOCKET) -->
+          <div class="sg-audit-step-box" id="sgAuditSandboxBox" style="border-color:rgba(56,189,248,0.28); background:rgba(8,20,38,0.55);">
+            <div class="sg-step-kicker" style="color:#7dd3fc;">
+              <span data-lang-block="ru">🧪 ПРОВЕРКА В ЧИСТОМ ОКРУЖЕНИИ (<code class="inline">env -i</code> + ОТДЕЛЬНЫЙ ТЕСТОВЫЙ СОКЕТ <code class="inline">rc-test</code>):</span>
+              <span data-lang-block="en">🧪 CLEAN-ENV TEST RUN (<code class="inline">env -i</code> + DEDICATED TEST SOCKET <code class="inline">rc-test</code>):</span>
+            </div>
+            <div class="cmd-row" style="margin:6px 0;">
+              <code id="sgSandboxCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">env -i HOME="$RIG_DIR/home" PATH="$PATH" TMUX_TMPDIR="$RIG_DIR" sh -c 'mkdir -p "$HOME" &amp;&amp; tmux -L rc-test new -d -s demo "sleep 300" &amp;&amp; ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'</code>
+              <button type="button" class="copy-btn copy-btn-secondary" id="sgCopySandboxBtn" data-copy="env -i HOME=&quot;$RIG_DIR/home&quot; PATH=&quot;$PATH&quot; TMUX_TMPDIR=&quot;$RIG_DIR&quot; sh -c 'mkdir -p &quot;$HOME&quot; && tmux -L rc-test new -d -s demo &quot;sleep 300&quot; && ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'"><span data-lang-block="ru">Копировать тест</span><span data-lang-block="en">Copy test</span></button>
+            </div>
+            <div class="sg-attest-expect">
+              <span data-lang-block="ru">Очищает переменные окружения (<code class="inline">env -i</code>, включая <code class="inline">SSH_AUTH_SOCK</code> и API-ключи), подменяет <code class="inline">HOME</code> на пустой каталог и запускает пульт на тестовой панели <code class="inline">sleep 300</code>. Примечание: права процесса ОС остаются прежними — для жёсткого ограничения доступа к файлам запускайте под отдельной учётной записью ОС или в контейнере/VM.</span>
+              <span data-lang-block="en">Clears environment variables (<code class="inline">env -i</code>, including <code class="inline">SSH_AUTH_SOCK</code> and API keys), points <code class="inline">HOME</code> to an empty temp directory, and inspects a dummy <code class="inline">sleep 300</code> pane. Note: OS UID permissions remain unchanged — for OS-level filesystem boundaries, run under a separate OS user account or inside a container/VM.</span>
+            </div>
           </div>
 
           <!-- LIVE 3-COLUMN ACCESS CONTRACT -->
@@ -1808,9 +1869,14 @@
       else if (sgState.scope === 'session') preflightFlags.push('--tmux-session ai,codex-*');
       const preflightCmd = 'npx rig-commander@{{APP_VERSION}} ' + preflightFlags.join(' ');
 
-      const auditStep2Cmd = './node_modules/.bin/rig-commander ' + preflightFlags.join(' ') + ' && ./node_modules/.bin/rig-commander' + flagSuffix;
+      const auditStep2ListCmd = './node_modules/.bin/rig-commander ' + preflightFlags.join(' ');
+      const auditStep3LaunchCmd = './node_modules/.bin/rig-commander' + flagSuffix;
 
       const stepABox = document.getElementById('sgAuditStepA');
+      const stepBBox = document.getElementById('sgAuditStepB');
+      const sandboxBox = document.getElementById('sgAuditSandboxBox');
+      const listCodeEl = document.getElementById('sgAuditListCode');
+      const copyListBtn = document.getElementById('sgCopyListOnlyBtn');
       const cmdEl = document.getElementById('sgCmdDisplay');
       const kickerEl = document.getElementById('sgCmdKicker');
       const copyMain = document.getElementById('sgCopyMainBtn');
@@ -1824,18 +1890,22 @@
 
       const isAudit = sgState.track === 'audit';
       if (stepABox) stepABox.hidden = !isAudit;
-      const primaryDisplayed = isAudit ? auditStep2Cmd : mainCmd;
+      if (stepBBox) stepBBox.hidden = !isAudit;
+      if (sandboxBox) sandboxBox.hidden = !isAudit;
+      if (listCodeEl) listCodeEl.textContent = auditStep2ListCmd;
+      if (copyListBtn) copyListBtn.setAttribute('data-copy', auditStep2ListCmd);
+      const primaryDisplayed = isAudit ? auditStep3LaunchCmd : mainCmd;
 
       if (cmdEl) cmdEl.textContent = primaryDisplayed;
       if (copyMain) {
         copyMain.setAttribute('data-copy', primaryDisplayed);
         copyMain.innerHTML = isAudit
-          ? '<span data-lang-block="ru">Копировать шаг 2 (запуск)</span><span data-lang-block="en">Copy step 2 (launch)</span>'
+          ? '<span data-lang-block="ru">Копировать шаг 3 (запуск)</span><span data-lang-block="en">Copy step 3 (launch)</span>'
           : '<span data-lang-block="ru">Копировать запуск</span><span data-lang-block="en">Copy launch</span>';
       }
       if (kickerEl) {
         kickerEl.innerHTML = isAudit
-          ? '<span data-lang-block="ru">ШАГ 2 · Предпроверить список панелей (--list-panes, 0 чтения экранов) и запустить проверенный бинарник:</span><span data-lang-block="en">STEP 2 · Preflight visible panes (--list-panes, 0 screen reads) &amp; launch that exact verified binary:</span>'
+          ? '<span data-lang-block="ru">ШАГ 3 · Запустить проверенный бинарник в режиме чтения (127.0.0.1:7440):</span><span data-lang-block="en">STEP 3 · Launch that exact verified binary in read-only mode (127.0.0.1:7440):</span>'
           : '<span data-lang-block="ru">⚡ Команда запуска для вашей локальной среды:</span><span data-lang-block="en">⚡ Ready-to-run launch command for your local setup:</span>';
       }
       if (copyPre) {

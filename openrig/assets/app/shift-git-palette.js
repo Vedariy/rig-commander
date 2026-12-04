@@ -331,17 +331,12 @@ async function submitRotateShift() {
   const note = noteEl ? String(noteEl.value || '').trim() : '';
   try {
     if (IS_LIVE) {
-      const res = await deckFetch('/api/shifts/rotate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nextLabel,
-          note,
-          lang: deckLang,
-          rigFilter: currentRigFilter || 'all'
-        })
-      });
-      const json = await res.json();
+      const { res, data: json } = await deckPostJson('/api/shifts/rotate', {
+        nextLabel,
+        note,
+        lang: deckLang,
+        rigFilter: currentRigFilter || 'all'
+      }, { skipEndpointGuard: true });
       if (!res.ok || !json || !json.ok) {
         throw new Error((json && json.error) || `HTTP ${res.status}`);
       }
@@ -414,17 +409,12 @@ async function sendShiftDigestToTelegram() {
   const btn = document.getElementById('btnSendDigestTelegram');
   if (btn) btn.disabled = true;
   try {
-    const res = await deckFetch('/api/digest/telegram', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        lang: deckLang,
-        window: activeDigestWindow === 'shift' ? 'shift' : undefined,
-        hours: typeof activeDigestWindow === 'number' ? activeDigestWindow : 8,
-        shiftId: activeDigestShiftId || ''
-      })
-    });
-    const json = await res.json().catch(() => ({}));
+    const { res, data: json } = await deckPostJson('/api/digest/telegram', {
+      lang: deckLang,
+      window: activeDigestWindow === 'shift' ? 'shift' : undefined,
+      hours: typeof activeDigestWindow === 'number' ? activeDigestWindow : 8,
+      shiftId: activeDigestShiftId || ''
+    }, { skipEndpointGuard: true });
     if (res.ok && json && json.ok) {
       if (typeof showToast === 'function') showToast(td('digest.sentTgOk'));
     } else if (json && json.code === 'TELEGRAM_NOT_CONFIGURED') {

@@ -450,6 +450,7 @@ export async function discoverUniversalFleet({
   };
 
   // 1. Match tmux panes running AI agents (or sharing CWD with an active Claude/Codex transcript)
+  const matchedPanes = [];
   for (const pane of panes) {
     const inferredRuntime = inferRuntimeFromPane(pane);
     const matchingTr = transcripts.find(tr =>
@@ -473,8 +474,24 @@ export async function discoverUniversalFleet({
       seatId = `${baseSeat}-${suffix++}@${rigName}`;
     }
     usedSeatIds.add(seatId);
+    matchedPanes.push({ pane, matchingTr, runtime, rigName, seatId });
+  }
 
-    const screenText = await runTmux(['capture-pane', '-p', '-t', pane.target, '-S', '-30']);
+  // Bounded parallel capture-pane worker pool (prevents 30–50 pane serial subprocess stalls)
+  const CAPTURE_CONCURRENCY = 5;
+  const capturedScreens = new Array(matchedPanes.length).fill('');
+  let captureIdx = 0;
+  const captureWorker = async () => {
+    while (captureIdx < matchedPanes.length) {
+      const i = captureIdx++;
+      capturedScreens[i] = await runTmux(['capture-pane', '-p', '-t', matchedPanes[i].pane.target, '-S', '-30']);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CAPTURE_CONCURRENCY, matchedPanes.length) }, captureWorker));
+
+  for (let i = 0; i < matchedPanes.length; i++) {
+    const { pane, matchingTr, runtime, rigName, seatId } = matchedPanes[i];
+    const screenText = capturedScreens[i];
     const trAgeMs = matchingTr ? Math.max(0, nowMs - matchingTr.mtimeMs) : Infinity;
     const actState = detectUniversalPaneState(screenText, trAgeMs);
     const model = (matchingTr && matchingTr.model) || (runtime === 'claude-code' ? 'claude-sonnet-4' : runtime === 'codex' ? 'codex' : pane.command || 'terminal');

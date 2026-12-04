@@ -425,12 +425,13 @@ test('HITL fat-finger safety: destination+scope, native order and 2-step confirm
     assert.ok(html.includes(ctx.td('insp.hitlScopeSingle')));
     assert.ok(html.indexOf('hitl-target-scope') < html.indexOf('hitl-command-preview'));
 
-    // 2. Each native option keeps its ordinal order; Cancel is not moved before broader permissions.
+    // 2. Safe one-time options (Allow Once + Cancel) precede persistent CLI rules inside disclosure.
     assert.match(html, /class="action-pill key-pill key-proceed hitl-btn-primary"/);
     assert.match(html, /class="hitl-option-list"/);
+    assert.match(html, /class="hitl-perm-disclosure"/);
     const cancelIdx = html.indexOf('key-cancel hitl-btn-secondary');
     const alwaysIdx = html.indexOf('key-neutral hitl-btn-secondary');
-    assert.ok(alwaysIdx > 0 && cancelIdx > alwaysIdx, `${lang}: native Option 2 must precede Cancel`);
+    assert.ok(cancelIdx > 0 && alwaysIdx > cancelIdx, `${lang}: Cancel must precede elevated persistent rule disclosure`);
     assert.match(html, /data-key="2 Enter"[^>]*data-confirm-always="true"/);
   }
 

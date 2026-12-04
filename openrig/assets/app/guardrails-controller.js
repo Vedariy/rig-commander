@@ -939,13 +939,18 @@ function renderGuardrailsModal() {
   const body = document.getElementById('guardrailsModalBody');
   if (!body) return;
   if (activeGuardrailsTab === 'auto-consent' && autoConsentUi && typeof AutoConsentView !== 'undefined') {
+    const acState = autoConsentUi.getState();
     body.innerHTML = autoConsentUi.renderTabHtml();
     const badge = document.getElementById('modalGuardStatusBadge');
     if (badge) {
-      const b = AutoConsentView.getAutoConsentModalBadge(autoConsentUi.getState(), td);
-      badge.textContent = b.text;
-      badge.style.borderColor = b.borderColor;
-      badge.style.color = b.color;
+      const isOff = !acState?.config?.enabled && !acState?.config?.masterPaused;
+      badge.hidden = isOff;
+      if (!isOff) {
+        const b = AutoConsentView.getAutoConsentModalBadge(acState, td);
+        badge.textContent = b.text;
+        badge.style.borderColor = b.borderColor;
+        badge.style.color = b.color;
+      }
     }
     return;
   }
@@ -962,6 +967,7 @@ function renderGuardrailsModal() {
   body.innerHTML = view.html;
   const badge = document.getElementById('modalGuardStatusBadge');
   if (badge) {
+    badge.hidden = false;
     badge.textContent = view.badge.text;
     badge.style.borderColor = view.badge.borderColor;
     badge.style.color = view.badge.color;

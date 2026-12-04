@@ -56,7 +56,7 @@ import { ShiftHistoryStore } from './lib/shift-history.mjs';
 import { ShiftLedgerStore } from './lib/shift-ledger.mjs';
 import { SsePushHub, formatSseFrame } from './lib/sse-hub.mjs';
 import { SafePlaybookEngine } from './lib/playbook-engine.mjs';
-import { AutoConsentEngine, deriveSeatSessionEpoch } from './lib/auto-consent-engine.mjs';
+import { AutoConsentEngine, deriveSeatSessionEpoch, computePromptHash } from './lib/auto-consent-engine.mjs';
 import { stripAnsiAndRedact } from './lib/ai-evaluator/redactor.mjs';
 import { FleetResilienceService } from './lib/resilience/index.mjs';
 import { OpenRigResilienceProvider } from './lib/resilience/openrig-provider.mjs';
@@ -134,6 +134,10 @@ const NO_SESSION_LOGS_MODE = resolveNoSessionLogsMode();
 const REDACT_LIVE_CAPTURE = resolveRedactLiveCapture();
 const TMUX_SOCKET = resolveTmuxSocket();
 const TMUX_SESSION_FILTER = resolveTmuxSessionFilter();
+const _stateDirArgIdx = process.argv.indexOf('--state-dir');
+const resolvedStateDir = (_stateDirArgIdx >= 0 && process.argv[_stateDirArgIdx + 1])
+  ? String(process.argv[_stateDirArgIdx + 1]).trim()
+  : (process.env.RIGCOMMANDER_STATE_DIR || process.env.RIG_COMMANDER_STATE_DIR || '');
 const READ_ONLY_ERROR_BODY = Object.freeze({
   ok: false,
   code: 'READ_ONLY_MODE',
@@ -149,8 +153,14 @@ fleetIntelligence.registerDetector({
   id: 'provider-drift-guard',
   evaluate: () => (Array.isArray(latestDriftFindings) ? latestDriftFindings : [])
 });
-const shiftHistory = new ShiftHistoryStore({ readOnly: READ_ONLY_MODE });
-const shiftLedger = new ShiftLedgerStore({ readOnly: READ_ONLY_MODE });
+const shiftHistory = new ShiftHistoryStore({
+  readOnly: READ_ONLY_MODE,
+  ...(resolvedStateDir ? { filePath: path.join(resolvedStateDir, 'shift-events.jsonl') } : {})
+});
+const shiftLedger = new ShiftLedgerStore({
+  readOnly: READ_ONLY_MODE,
+  ...(resolvedStateDir ? { filePath: path.join(resolvedStateDir, 'shifts.jsonl') } : {})
+});
 const actionAudit = new ActionAuditLog({
   maxRecords: 100,
   onRecordChange: (entry) => {
@@ -158,7 +168,9 @@ const actionAudit = new ActionAuditLog({
     if (entry.transport !== 'resilience') shiftHistory.recordOperatorAction(entry);
   }
 });
-const aiEvaluator = new AiEvaluatorService();
+const aiEvaluator = new AiEvaluatorService({
+  ...(resolvedStateDir ? { configFile: path.join(resolvedStateDir, 'ai-evaluator.json') } : {})
+});
 const sendIdempotency = new ServerIdempotencyCache();
 const latestSeatBaselines = new Map();
 const universalTmuxTargets = new Map();
@@ -227,7 +239,38 @@ async function sendAllowedTmuxKeys(tmuxTarget, keyArgs) {
   return safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, ...keyArgs]));
 }
 
-async function executeSeatKeyAction(seatId, keyStroke, actionId = '', evalId = null) {
+const BARE_OS_SHELL_RE = /^(?:-?(?:ba|z|da|k|c|tc|fi)?sh|login)$/i;
+
+async function isPaneInBareShell(tmuxTarget) {
+  if (!tmuxTarget) return false;
+  const res = await execWithStatus(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['display-message', '-p', '-t', tmuxTarget, '#{pane_current_command}']), 2500);
+  if (!res.ok || !res.stdout) return false;
+  return BARE_OS_SHELL_RE.test(res.stdout.trim());
+}
+
+async function verifyManualHitlPromptUnchanged(seatId, { expectedPromptHash = null, expectedScreenTail = null } = {}) {
+  const rawHash = typeof expectedPromptHash === 'string' ? expectedPromptHash.trim().toLowerCase() : '';
+  const cleanHash = /^(?:sha256:)?[a-f0-9]{16,64}$/i.test(rawHash)
+    ? (rawHash.startsWith('sha256:') ? rawHash : `sha256:${rawHash}`)
+    : '';
+  const hasTail = typeof expectedScreenTail === 'string' && expectedScreenTail.trim().length > 0;
+  if (!cleanHash && !hasTail) return { ok: true, checked: false };
+  const targetHash = cleanHash || computePromptHash(expectedScreenTail);
+  const liveScreen = await captureSeatScreen(seatId, 48);
+  const liveHitl = detectLiveHitlPrompt(liveScreen);
+  const liveHash = computePromptHash(liveScreen);
+  if (!liveHitl || liveHash !== targetHash) {
+    return {
+      ok: false,
+      statusCode: 409,
+      code: 'TOCTOU_PROMPT_DRIFT',
+      error: 'Prompt changed or cleared before dispatch — refresh screen and confirm again.'
+    };
+  }
+  return { ok: true, checked: true, liveHash };
+}
+
+async function executeSeatKeyAction(seatId, keyStroke, actionId = '', evalId = null, opts = {}) {
   if (READ_ONLY_MODE) {
     return { ok: false, code: 'READ_ONLY_MODE', error: READ_ONLY_ERROR_BODY.error };
   }
@@ -242,6 +285,13 @@ async function executeSeatKeyAction(seatId, keyStroke, actionId = '', evalId = n
   }
   if (!isSeatAllowedByTmuxFilter(seatId)) {
     return { ok: false, code: 'TMUX_SCOPE_DENIED', error: 'Seat is outside --tmux-session allowlist' };
+  }
+  if (opts && (opts.expectedPromptHash || opts.expectedScreenTail)) {
+    const check = await verifyManualHitlPromptUnchanged(seatId, opts);
+    if (!check.ok) {
+      actionAudit.record({ actionId, evalId, seatId, type: 'key', payload: keyStroke, httpStatus: 409, ok: false, baseline });
+      return check;
+    }
   }
   const universalTarget = universalTmuxTargets.get(seatId);
   const tmuxTarget = universalTarget && isValidTmuxTarget(universalTarget) ? universalTarget : seatId;
@@ -587,10 +637,10 @@ function formatTelegramFleetSummary(kind = 'status') {
 }
 
 const telegramBridge = new TelegramHitlBridge({
-  onExecuteAction: ({ seatId, keyStroke, actionId }) =>
+  onExecuteAction: ({ seatId, keyStroke, actionId, expectedPromptHash }) =>
     READ_ONLY_MODE
       ? Promise.resolve({ ok: false, code: 'READ_ONLY_MODE', error: READ_ONLY_ERROR_BODY.error })
-      : executeSeatKeyAction(seatId, keyStroke, actionId),
+      : executeSeatKeyAction(seatId, keyStroke, actionId, null, { expectedPromptHash }),
   getFleetSummary: (kind) => formatTelegramFleetSummary(kind),
   onBreakerModeToggle: (mode) => (READ_ONLY_MODE ? circuitBreaker.getState() : circuitBreaker.updateConfig({ mode })),
   onPauseAutoConsent: () => (READ_ONLY_MODE ? { ok: false, code: 'READ_ONLY_MODE' } : autoConsent.pauseAll(true))
@@ -669,7 +719,9 @@ async function executePlaybookRawAction(cand) {
 }
 
 const playbookEngine = new SafePlaybookEngine({
-  ...(READ_ONLY_MODE ? { configPath: null, initialConfig: { enabled: false, mode: 'dry_run' } } : {}),
+  ...(READ_ONLY_MODE
+    ? { configPath: null, initialConfig: { enabled: false, mode: 'dry_run' } }
+    : (resolvedStateDir ? { configPath: path.join(resolvedStateDir, 'playbooks.json') } : {})),
   onCompact: (cand) => executePlaybookRawAction(cand),
   onWake: async (cand) => {
     const res = await executeSeatKeyAction(cand.seatId, 'Enter', 'wake_parked_seat', `playbook:${cand.ruleId}`);
@@ -740,7 +792,8 @@ const BIND_HOST = process.env.RIGCOMMANDER_HOST || '127.0.0.1';
 const remoteAccess = new RemoteAccessGuard({
   port: PORT,
   publicUrl: process.env.RIGCOMMANDER_PUBLIC_URL || '',
-  readOnly: READ_ONLY_MODE
+  readOnly: READ_ONLY_MODE,
+  ...(resolvedStateDir ? { stateFile: path.join(resolvedStateDir, 'remote-sessions.json') } : {})
 });
 const selfUpdater = new SelfUpdater({
   currentVersion: APP_VERSION,
@@ -808,164 +861,22 @@ function resolveOpenRigDaemonUrl() {
   return 'http://127.0.0.1:7437';
 }
 const DAEMON_URL = resolveOpenRigDaemonUrl();
-const DECISIONS_DIR = process.env.OPENRIG_DECISIONS_DIR || (process.env.HOME ? path.join(process.env.HOME, 'openrig-lab/core-platform/decisions') : path.join(process.cwd(), 'decisions'));
+const DECISIONS_DIR = process.env.OPENRIG_DECISIONS_DIR || path.join(process.cwd(), 'decisions');
 const RIGS_TOPOLOGY_DIR = process.env.OPENRIG_TOPOLOGY_DIR || (process.env.HOME ? path.join(process.env.HOME, '.openrig/topology/rigs') : path.join(process.cwd(), '.openrig/topology/rigs'));
 
-const DEFAULT_SEAT_GUIDANCE = {
-  'dev-owner@core-platform': {
-    roleName: 'Архитектор и Оркестратор',
-    specRef: 'orchestration/orchestrator',
-    duties: [
-      'Ведёт продуктовые цели CorePlatform через слайсы очереди rig queue',
-      'Оркестрация и декомпозиция задач (docs/tasks/<slice>.md)',
-      'Локальная приёмка готовых кандидатов после вердикта dev-check (GREEN)',
-      'Финальный прогон npm run e2e, git pull --rebase, коммит и git push в origin/dev'
-    ],
-    boundaries: [
-      'Запрещён push в dev без зелёных тестов и независимого отчёта QA',
-      'Запрещено передавать в работу слайс без согласованной постановки',
-      'Не коммитит напрямую чужую недопроверенную работу'
-    ],
-    harness: 'codex (gpt-6.1-sol medium)',
-    profile: 'sd-owner-chatgpt (ChatGPT OAuth Pro 100)',
-    fallbackRoute: 'При исчерпании квоты: tools/owner-provider.sh -> APIKO Sol medium (prepaid)'
-  },
-  'dev-senior-architect@core-platform': {
-    roleName: 'Старший Архитектор (Spec & Arch)',
-    specRef: 'agents/senior-architect',
-    duties: [
-      'Проектирование схем БД, API и доменной декомпозиции (docs/adr/)',
-      'Применение методологии arch-insight-analyzer и паттернов api-gateway',
-      'Конвенции: TimeTick BIGINT primary keys, database-first, minimal tables',
-      'Ревью интеграционных контрактов и архитектурных границ модулей'
-    ],
-    boundaries: [
-      'Запрещено накатывать DDL/миграции или выполнять реальные записи в БД',
-      'Запрещены бекенд-деплои, манипуляции с платежами и смена custody очереди',
-      'Не коммитит и не пушит код'
-    ],
-    harness: 'codex (gpt-6.1-sol)',
-    profile: 'default (OpenAI subscription)',
-    fallbackRoute: 'Резерв: claude-code Sonnet / APIKO Terra'
-  },
-  'dev-operator@core-platform': {
-    roleName: 'Оператор рига • Watchdog 15m',
-    specRef: 'orchestration/orchestrator',
-    duties: [
-      'Периодический обход очереди и здоровья агентов каждые 15 минут',
-      'Наблюдение за context-usage: превентивный компакт свободных агентов',
-      'Контроль watchdog 75% на dev-check и маршрутизация задач',
-      'Сверка зависших обязательств (parked seats diagnosis)'
-    ],
-    boundaries: [
-      'Только чтение и координация: не пишет продуктовый код',
-      'Не меняет статус задач в обход владельца очереди'
-    ],
-    harness: 'codex (gpt-6.1-sol medium)',
-    profile: 'default',
-    fallbackRoute: 'Watchdog scheduler в OpenRig daemon'
-  },
-  'dev-check@core-platform': {
-    roleName: 'Доказательный QA • Проверяющий',
-    specRef: 'development/qa',
-    duties: [
-      'Доказательная независимая проверка (proof, not code reading)',
-      'Свой негативный контроль: временно ломает поведение, доказывая реакцию теста',
-      'Обязательная таблица границ ввода (empty, negative, huge, wrong type, framing)',
-      'Каждая находка P1–P3 воспроизводится падающим тестом в отчёте'
-    ],
-    boundaries: [
-      'Браузерные прогоны — ТОЛЬКО через обёртку tools/check-pw (вне песочницы)',
-      'Запрещены конвейеры shell (| && ;) — только одиночные команды',
-      'Не правит код слайса сам — только findings с падающими тестами'
-    ],
-    harness: 'codex (deepseek-v4-pro / gpt-6.1-terra)',
-    profile: 'sd-check (APIKO prepaid Terra high / Direct DeepSeek)',
-    fallbackRoute: 'tools/check-provider.sh apiko|chatgpt (переключение за секунду)'
-  },
-  'dev-coder@core-platform': {
-    roleName: 'Основной кодер (Main Copy)',
-    specRef: 'development/implementer',
-    duties: [
-      'Реализация слайса строго по постановке docs/tasks/<slice>.md',
-      'Локальные точечные тесты (npx vitest <file>, npx playwright test <spec>)',
-      'Сдача через rig queue handoff на dev-check с описанием диффа',
-      'Новый чистый контекст (/clear) на каждый новый слайс'
-    ],
-    boundaries: [
-      'НЕ коммитит и НЕ пушит (это делает dev-owner после приёмки)',
-      'Без shell-конвейеров (| && ;) — команды запускать по одной',
-      'Запрещено читать и трогать .env*, ~/.ssh, секреты'
-    ],
-    harness: 'claude-code (glm-5.3-flash, 1M окно)',
-    profile: 'GLM Coding Plan (flat)',
-    fallbackRoute: 'Claude Sonnet 5.5 / Codex gpt-6.1-sol'
-  },
-  'dev-coder3@core-platform': {
-    roleName: 'Кодер 3 (Pi Isolated)',
-    specRef: 'development/implementer',
-    duties: [
-      'Параллельная реализация изолированных слайсов в core-platform-coder3',
-      'Работа в рантайме Pi на DeepSeek flash',
-      'Сдача диффа на dev-check по процедуре рига'
-    ],
-    boundaries: [
-      'Не коммитит, не пушит, не трогает секреты',
-      'Без shell конвейеров'
-    ],
-    harness: 'pi (deepseek-flash)',
-    profile: 'DeepSeek API direct (Keychain key)',
-    fallbackRoute: 'z.ai PAYG резервная запись в Pi'
-  },
-  'dev-coder4@core-platform': {
-    roleName: 'Кодер 4 (Parallel Worktree)',
-    specRef: 'development/implementer',
-    duties: [
-      'Параллельная реализация задач в core-platform-coder4',
-      'Строгая TDD-разработка, локальные тесты vitest',
-      'Handoff на dev-check'
-    ],
-    boundaries: [
-      'Не коммитит, не пушит, не трогает секреты',
-      'Без shell конвейеров'
-    ],
-    harness: 'codex (gpt-6.1-sol)',
-    profile: 'default (OpenAI ChatGPT plan)',
-    fallbackRoute: 'Делит квоту ChatGPT Pro 100 / резерв Sonnet'
-  },
-  'dev-coder5@core-platform': {
-    roleName: 'Кодер 5 • Terminal Seat (AGY)',
-    specRef: 'builtin:terminal',
-    duties: [
-      'Интерактивное терминальное сиденье agy (Antigravity CLI)',
-      'Быстрая реализация и правка слайсов (режим accept-edits)',
-      'Локальная верификация и handoff на dev-check'
-    ],
-    boundaries: [
-      'Не коммитит напрямую, сдаёт через очередь на dev-check',
-      'Не выходит за границы рабочей копии'
-    ],
-    harness: 'terminal / agy (Gemini 3.8 Flash / Gemini 4 Argon)',
-    profile: 'Google AI Pro (OAuth via Antigravity)',
-    fallbackRoute: 'Переключение моделей через agy /effort или /model'
-  },
-  'operator-agent@kernel': {
-    roleName: 'Диспетчер ядра OpenRig',
-    specRef: 'orchestration/orchestrator',
-    duties: [
-      'Координация уровня ядра OpenRig и мост между ригами',
-      'Помощь человеку-оператору в формулировании команд рига',
-      'Взаимодействие с dev-owner и queue-worker'
-    ],
-    boundaries: [
-      'Не правит код сервисов продуктов',
-      'Соблюдает границы ядра OpenRig'
-    ],
-    harness: 'codex (gpt-6.1-sol)',
-    profile: 'default',
-    fallbackRoute: 'TUI / operator-human'
+function loadLocalSeatGuidance() {
+  try {
+    const stateDir = process.env.RIG_COMMANDER_STATE_DIR || path.join(process.env.HOME || os.homedir(), '.config', 'rig-commander');
+    const p = path.join(stateDir, 'seat-guidance.json');
+    if (!fs.existsSync(p)) return {};
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
   }
-};
+}
+
+const DEFAULT_SEAT_GUIDANCE = loadLocalSeatGuidance();
 
 const seatGuidanceCache = new Map();
 const transcriptUsageCache = new Map();
@@ -1672,7 +1583,7 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
   }
   sseHub.publishTelemetryBundle(rigKey, payload);
 
-  setImmediate(async () => {
+  if (rigKey === 'all') setImmediate(async () => {
     try {
       const prevEventsLen = (circuitBreaker.getState().events || []).length;
       await circuitBreaker.evaluate({
@@ -1940,6 +1851,18 @@ async function sendToSeat({ req, json, body: payload }) {
         await json(400, errBody);
         return;
       }
+      if (payload.expectedPromptHash || payload.expectedScreenTail) {
+        const toctou = await verifyManualHitlPromptUnchanged(seat, {
+          expectedPromptHash: payload.expectedPromptHash,
+          expectedScreenTail: payload.expectedScreenTail
+        });
+        if (!toctou.ok) {
+          actionAudit.record({ actionId, evalId, seatId: seat, type, payload: text, httpStatus: 409, ok: false, baseline });
+          idem.complete(409, toctou);
+          await json(409, toctou);
+          return;
+        }
+      }
       output = await sendAllowedTmuxKeys(tmuxTarget, keyArgs);
       terminalPromptProbeCache.delete(seat);
     } else if (type === 'raw') {
@@ -1978,6 +1901,13 @@ async function sendToSeat({ req, json, body: payload }) {
       output = rawRes.output;
     } else if (type === 'interact') {
       if (universalTarget) {
+        if (await isPaneInBareShell(tmuxTarget)) {
+          actionAudit.record({ actionId, evalId, seatId: seat, type, payload: text, httpStatus: 409, ok: false, baseline });
+          const errBody = { ok: false, code: 'BARE_SHELL_REFUSED', error: 'Target pane is at a bare OS shell — refusing to send prompt text as a shell command.' };
+          idem.complete(409, errBody);
+          await json(409, errBody);
+          return;
+        }
         await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, '-l', text]));
         output = await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, 'Enter']));
       } else {
@@ -1988,14 +1918,24 @@ async function sendToSeat({ req, json, body: payload }) {
           seat,
           text
         ]);
-        if (!output || output.includes('Error') || output.includes('refused')) {
-          await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, '-l', text]));
-          output += '\n' + await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, 'Enter']));
+        if (!output || /\b(?:Error|refused)\b/i.test(output)) {
+          actionAudit.record({ actionId, evalId, seatId: seat, type, payload: text, httpStatus: 409, ok: false, baseline });
+          const errBody = { ok: false, code: 'INTERACT_REFUSED', error: (output || 'OpenRig refused interactive send (target process unverified or exited to shell).').trim().slice(0, 220) };
+          idem.complete(409, errBody);
+          await json(409, errBody);
+          return;
         }
       }
     } else {
       // Standard rig send (or direct tmux send-keys for universal standalone tmux panes)
       if (universalTarget) {
+        if (await isPaneInBareShell(tmuxTarget)) {
+          actionAudit.record({ actionId, evalId, seatId: seat, type, payload: text, httpStatus: 409, ok: false, baseline });
+          const errBody = { ok: false, code: 'BARE_SHELL_REFUSED', error: 'Target pane is at a bare OS shell — refusing to send message as a shell command.' };
+          idem.complete(409, errBody);
+          await json(409, errBody);
+          return;
+        }
         await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, '-l', text]));
         output = await safeTextExec(TMUX_BIN, buildTmuxArgs(TMUX_SOCKET, ['send-keys', '-t', tmuxTarget, 'Enter']));
       } else {
@@ -2031,8 +1971,7 @@ const guardrailStatus = ({ json }) => json(200, {
   playbooks: playbookEngine.getState()
 });
 
-const stateDirArg = process.argv.indexOf('--state-dir');
-const resolvedStateDir = stateDirArg >= 0 ? process.argv[stateDirArg + 1] : process.env.RIGCOMMANDER_STATE_DIR;
+// resolvedStateDir is parsed early near top-of-file so all stateful stores honor --state-dir.
 
 const seatPaneEpochCache = new Map();
 async function resolveLiveSeatSessionEpoch(seatId, seatNode = null, { fresh = false } = {}) {
@@ -2397,6 +2336,10 @@ async function dispatchApi(req, res, url, isRemote) {
   if (isRemote && updateAction) {
     return deny(403, 'Updates can only be triggered locally on the host machine.');
   }
+  const pluginSetupAction = /^\/api\/plugins\/[^/]+\/setup(?:\/|$)/.test(url.pathname);
+  if (isRemote && pluginSetupAction) {
+    return deny(403, 'Plugin credentials, vaults, and SSH host setup can only be managed locally on the host machine.');
+  }
   if (!route) return deny(404, 'Not found');
   if (req.method !== route.method) return deny(405, 'Method not allowed');
 
@@ -2440,6 +2383,20 @@ async function dispatchApi(req, res, url, isRemote) {
   }
 }
 
+const pairRateByIp = new Map();
+function checkPairIpRateLimit(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const now = Date.now();
+  const rec = pairRateByIp.get(ip);
+  if (!rec || now - rec.windowStart > 60_000) {
+    pairRateByIp.set(ip, { windowStart: now, count: 1 });
+    if (pairRateByIp.size > 256) pairRateByIp.delete(pairRateByIp.keys().next().value);
+    return true;
+  }
+  rec.count += 1;
+  return rec.count <= 10;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const isRemote = remoteAccess.isRemoteRequest(req);
@@ -2462,25 +2419,18 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET') {
-      const code = url.searchParams.get('code') || '';
-      const result = remoteAccess.consumePairingCode(code, {
-        secure: remoteAccess.isHttpsRequest(req),
-        userAgent: req.headers['user-agent'] || ''
-      });
-      if (result.ok) {
-        res.writeHead(302, {
-          Location: '/?source=qr',
-          'Set-Cookie': result.cookieHeader,
-          'Cache-Control': 'no-store'
-        });
-        res.end();
-        return;
-      }
-      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(remoteAccess.renderPairRequiredHtml({ error: result.error }));
+      // Non-mutating interstitial prevents link previews/scanners from burning one-time QR tokens on GET.
+      const code = String(url.searchParams.get('code') || '').trim();
+      const hasValid = code && remoteAccess.peekPairingCode(code);
+      res.writeHead(hasValid ? 200 : 401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(remoteAccess.renderPairRequiredHtml(hasValid ? { prefillCode: code } : { error: code ? 'Invalid or expired pairing code.' : '' }));
       return;
     }
     if (req.method === 'POST') {
+      if (!checkPairIpRateLimit(req)) {
+        await sendJson(req, res, 429, { ok: false, error: 'Too many pairing attempts. Wait 60s and retry.' });
+        return;
+      }
       let bodyStr = '';
       let tooLarge = false;
       req.on('data', chunk => {
@@ -2694,16 +2644,12 @@ if (isMainModule) {
     setTimeout(() => {
       void getTelemetryBundle('all', { forceRefresh: true }).catch(() => {});
     }, 150).unref();
-    // Keep telemetry warm strictly while at least one SSE subscriber is open OR a client polled within 25s (zero idle CPU!)
+    // Keep telemetry warm strictly while at least one SSE subscriber is open OR a client polled within 25s (zero idle CPU!).
+    // Warm only canonical 'all' snapshot once per tick (eliminates N*rig subprocess amplification).
     setInterval(() => {
       if (sseHub.hasActiveSubscribers() || Date.now() - lastTelemetryClientAt < 25000) {
         void resilience.checkWallClockJump().catch(err => console.warn('Resilience advisory failed:', err.code || err.name));
-        const rigsToWarm = new Set(telemetryCacheByRig.keys());
-        for (const c of sseHub.eventClients) rigsToWarm.add(c.rigKey || 'all');
-        if (rigsToWarm.size === 0) rigsToWarm.add('all');
-        for (const rigKey of rigsToWarm) {
-          void getTelemetryBundle(rigKey, { forceRefresh: false }).catch(() => {});
-        }
+        void getTelemetryBundle('all', { forceRefresh: false }).catch(() => {});
       }
     }, 2600).unref();
     if (!READ_ONLY_MODE) {

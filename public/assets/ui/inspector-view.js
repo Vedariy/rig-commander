@@ -308,11 +308,12 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const impactText = blockingCount > 0
     ? `${td('insp.impactBlocking')} ${blockingCount}`
     : td('insp.impactNone');
+  const impactToneCls = blockingCount > 0 ? 'hitl-impact-pill is-blocking' : 'hitl-impact-pill is-clear';
   const demoSimBadgeHtml = ctx.isLive === false
     ? `<span class="hitl-demo-sim-badge">${escapeHtml(td('insp.hitlDemoSimBadge'))}</span>`
     : '';
   const targetScopeHtml = options.length
-    ? `<div class="hitl-target-scope">${demoSimBadgeHtml}tmux: <b>${escapeHtml(shortName)}</b>${cwdText ? ` · <span>${escapeHtml(cwdText)}</span>` : ''} · <span class="hitl-impact-inline">${escapeHtml(impactText)}</span> · <span>${escapeHtml(scopeLabel)}</span></div>`
+    ? `<div class="hitl-target-scope">${demoSimBadgeHtml}<span class="hitl-target-seat">tmux: <b>${escapeHtml(shortName)}</b>${cwdText ? ` · <span>${escapeHtml(cwdText)}</span>` : ''}</span><span class="hitl-impact-inline ${impactToneCls}">${escapeHtml(impactText)}</span><span class="hitl-scope-meta-txt">${escapeHtml(scopeLabel)}</span></div>`
     : '';
   const banner = preview
     ? `<div class="hitl-command-preview" title="${escapeHtml(fullCommand)}"><strong>${escapeHtml(td('insp.hitlCmdLabel'))}</strong> <code>${escapeHtml(preview)}</code></div>`
@@ -370,16 +371,26 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     const countdown = isAlways ? '<span class="hitl-confirm-countdown" hidden></span>' : '';
     const badgeText = /^\d+$/.test(String(opt.badge || '')) ? `${opt.badge}.` : String(opt.badge || '');
     const alwaysTag = isAlways ? `<span class="hitl-always-badge">${escapeHtml(td('insp.hitlAlwaysInlineTag'))}</span>` : '';
-    const hasInlineParenKey = /\((?:y|n|yes|no|esc|escape|enter)\)\s*$/i.test(String(opt.fullText || '').trim());
+    const fullTextStr = String(opt.fullText || '').trim();
+    const parenMatch = fullTextStr.match(/^(.*?)(\s*\((?:y|n|yes|no|esc|escape|enter)\))$/i);
+    const optionTextHtml = parenMatch
+      ? `${escapeHtml(parenMatch[1])}<span class="hitl-kbd-hint">${escapeHtml(parenMatch[2])}</span>`
+      : escapeHtml(fullTextStr);
+    const hasInlineParenKey = Boolean(parenMatch);
     const keyHintTag = (opt.keyStroke && !hasInlineParenKey)
       ? `<span class="hitl-key-chip" aria-hidden="true">→ ${escapeHtml(opt.keyStroke)}</span>`
       : '';
-    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${escapeHtml(opt.fullText)}</span>${alwaysTag}${keyHintTag}`;
+    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${optionTextHtml}</span>${alwaysTag}${keyHintTag}`;
     const btnTitle = isAlways ? `${opt.fullText} (${opt.keyStroke}) — ${td('insp.hitlAlwaysScopeNote')}` : `${opt.fullText} (${opt.keyStroke})`;
     return `<button type="button" class="${cls}" title="${escapeHtml(btnTitle)}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(opt.keyStroke)}" data-status="${escapeHtml(statusElId)}"${confirmAttrs}${lockAttrs} onclick="triggerPromptOption(this)">${labelHtml}</button>`;
   };
 
-  const optionsHtml = options.map(opt => renderOptBtn(opt, opt === primaryOpt)).join('');
+  // Safe one-time options (Allow once + Deny/Cancel) stay together at the top;
+  // persistent "Always allow" CLI options are isolated below inside an explicit disclosure
+  // so operators on mobile or at 23:00 never accidentally tap a persistent rule between Allow & Deny.
+  const oneTimeOpts = options.filter(opt => !isAlwaysOption(opt));
+  const alwaysOpts = options.filter(opt => isAlwaysOption(opt));
+  const optionsHtml = oneTimeOpts.map(opt => renderOptBtn(opt, opt === primaryOpt)).join('');
   let scopeStepperHtml = '';
   if (scopeControl && scopeControl.hasScopeToggle) {
     const renderScopeBtn = (keyStr, labelKey) => {
@@ -394,11 +405,11 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     const scopeValHtml = scopeControl.currentScope ? `<code class="hitl-scope-val">${escapeHtml(scopeControl.currentScope)}</code>` : '';
     scopeStepperHtml = `<div class="hitl-scope-stepper" role="group" aria-label="${escapeHtml(td('insp.hitlScopeLabel'))}"><span class="hitl-scope-meta"><span class="hitl-scope-lbl">${escapeHtml(td('insp.hitlScopeLabel'))}:</span>${sliderHtml}${scopeValHtml}</span><span class="hitl-scope-actions">${renderScopeBtn(scopeControl.prevKey || 'Left', 'insp.hitlScopePrev')}${renderScopeBtn(scopeControl.nextKey || 'Right', 'insp.hitlScopeNext')}</span></div>`;
   }
-  const alwaysNoteHtml = options.some(isAlwaysOption)
-    ? `<span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span>`
-    : '';
   const truncatedNoteHtml = options.some(opt => /\.{3}|…/.test(opt.fullText))
     ? `<span class="hitl-always-note">${escapeHtml(td('insp.hitlTruncatedScopeNote'))}</span>`
+    : '';
+  const permDisclosureHtml = alwaysOpts.length > 0
+    ? `<details class="hitl-perm-disclosure"><summary class="hitl-perm-summary">▸ ${escapeHtml(td('insp.hitlPermDisclosure'))}</summary><div class="hitl-perm-body"><div class="hitl-option-list hitl-perm-list">${alwaysOpts.map(opt => renderOptBtn(opt, false)).join('')}</div><span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span></div></details>`
     : '';
   return `
     <div class="ctrl-prompt-options" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; padding-bottom:6px; border-bottom:1px dashed rgba(56,189,248,0.25); margin-bottom:4px;">
@@ -410,7 +421,7 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       <span class="hitl-options-kicker" style="font-family:var(--font-mono); font-size:10.5px; color:#fbbf24; font-weight:800;">${td('insp.promptOptions')}</span>
       ${scopeStepperHtml}
       <div class="hitl-option-list">${optionsHtml}</div>
-      ${alwaysNoteHtml}
+      ${permDisclosureHtml}
       ${truncatedNoteHtml}
     </div>
   `;

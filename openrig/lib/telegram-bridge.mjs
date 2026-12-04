@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getLiveHitlOptions } from '../assets/domain/prompt-parser.js';
+import { computePromptHash } from './auto-consent-engine.mjs';
 
 /**
  * Telegram HITL & Guardrail Bridge (Zero-dependency, native Node fetch).
@@ -130,6 +131,7 @@ export function maskBotToken(token) {
 
 export function buildHitlTelegramPayload(seatId, screenText, registerNonce) {
   const options = getLiveHitlOptions(screenText);
+  const expectedPromptHash = computePromptHash(screenText);
   const tailLines = String(screenText || '')
     .split(/\r?\n/)
     .map(l => l.trimEnd())
@@ -157,20 +159,21 @@ export function buildHitlTelegramPayload(seatId, screenText, registerNonce) {
         seatId,
         keyStroke: opt.keyStroke,
         actionId: opt.isCancel ? 'cancel_prompt' : 'answer_prompt_option',
-        label: `${opt.badge}. ${opt.shortLabel}`
+        label: `${opt.badge}. ${opt.shortLabel}`,
+        expectedPromptHash: opt.isCancel ? null : expectedPromptHash
       });
       keyboardRows.push([{ text: `${icon} ${opt.badge}. ${opt.shortLabel}`, callback_data: `hitl:${nonce}` }]);
     }
   } else {
-    const nProceed = registerNonce({ seatId, keyStroke: '1 Enter', actionId: 'proceed_prompt', label: '1 (Proceed)' });
-    const nCancel = registerNonce({ seatId, keyStroke: 'Escape', actionId: 'cancel_prompt', label: 'Cancel (Esc)' });
+    const nProceed = registerNonce({ seatId, keyStroke: '1 Enter', actionId: 'proceed_prompt', label: '1 (Proceed)', expectedPromptHash });
+    const nCancel = registerNonce({ seatId, keyStroke: 'Escape', actionId: 'cancel_prompt', label: 'Cancel (Esc)', expectedPromptHash: null });
     keyboardRows.push([
       { text: '✅ 1 (Proceed)', callback_data: `hitl:${nProceed}` },
       { text: '❌ Cancel (Esc)', callback_data: `hitl:${nCancel}` }
     ]);
   }
 
-  const nStop = registerNonce({ seatId, keyStroke: 'C-c', actionId: 'interrupt_execution', label: 'Interrupt (C-c)' });
+  const nStop = registerNonce({ seatId, keyStroke: 'C-c', actionId: 'interrupt_execution', label: 'Interrupt (C-c)', expectedPromptHash: null });
   keyboardRows.push([{ text: '🛑 Interrupt (Ctrl+C)', callback_data: `hitl:${nStop}` }]);
 
   return {
@@ -367,6 +370,7 @@ export class TelegramHitlBridge {
           seatId: entry.seatId,
           keyStroke: entry.keyStroke,
           actionId: entry.actionId,
+          expectedPromptHash: entry.expectedPromptHash || null,
           source: 'telegram'
         });
       }

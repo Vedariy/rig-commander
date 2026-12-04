@@ -41,21 +41,21 @@ function evaluatePostcondition(rec, cur) {
       typeof base.ctxPct === 'number' &&
       (cur.ctxPct <= base.ctxPct - 10 || (base.ctxPct >= 65 && cur.ctxPct < 50))
     ) {
-      return { verified: true, detail: `Контекст снизился: ${base.ctxPct}% → ${cur.ctxPct}%` };
+      return { verified: true, code: 'context_reduced', detail: `Context reduced: ${base.ctxPct}% → ${cur.ctxPct}%` };
     }
     return { verified: false };
   }
 
   if (id === 'answer_prompt_option' || id === 'proceed_prompt' || id === 'confirm_yes' || id === 'cancel_prompt') {
     if (cur.needsInputCount === 0 && cur.displayState !== 'needs-input') {
-      return { verified: true, detail: `Вышел из NEEDS INPUT (${cur.displayState})` };
+      return { verified: true, code: 'exited_hitl', detail: `Exited NEEDS INPUT (${cur.displayState})` };
     }
     return { verified: false };
   }
 
   if (id === 'wake_parked_seat') {
     if (!cur.parked || (cur.lastActivityAt && cur.lastActivityAt !== base.lastActivityAt)) {
-      return { verified: true, detail: !cur.parked ? 'Снят с PARKED' : 'Активность возобновлена' };
+      return { verified: true, code: !cur.parked ? 'unparked' : 'activity_resumed', detail: !cur.parked ? 'Unparked' : 'Activity resumed' };
     }
     return { verified: false };
   }
@@ -67,14 +67,14 @@ function evaluatePostcondition(rec, cur) {
       (base.parked && !cur.parked) ||
       (cur.lastActivityAt && cur.lastActivityAt !== base.lastActivityAt)
     ) {
-      return { verified: true, detail: `Сиденье взяло очередь (${cur.displayState})` };
+      return { verified: true, code: 'queue_picked_up', detail: `Seat picked up queue (${cur.displayState})` };
     }
     return { verified: false };
   }
 
   if (id === 'interrupt_execution') {
     if (cur.displayState !== 'working' && cur.displayState !== 'running') {
-      return { verified: true, detail: `Выполнение остановлено (${cur.displayState})` };
+      return { verified: true, code: 'execution_stopped', detail: `Execution stopped (${cur.displayState})` };
     }
     return { verified: false };
   }
@@ -84,7 +84,7 @@ function evaluatePostcondition(rec, cur) {
     (cur.lastActivityAt && cur.lastActivityAt !== base.lastActivityAt) ||
     (cur.displayState && base.displayState && cur.displayState !== base.displayState)
   ) {
-    return { verified: true, detail: `Сиденье отреагировало (${cur.displayState})` };
+    return { verified: true, code: 'seat_responded', detail: `Seat responded (${cur.displayState})` };
   }
   return { verified: false };
 }
@@ -114,9 +114,10 @@ export class ActionAuditLog {
       ok: Boolean(ok),
       baseline,
       postconditionStatus: ok ? (immediateVerified ? 'verified' : 'pending') : 'failed',
+      postconditionCode: ok ? (immediateVerified ? 'scope_updated' : 'pending') : 'rejected',
       postconditionDetail: ok
-        ? (immediateVerified ? 'Область разрешения переключена' : 'Ожидание подтверждения телеметрией…')
-        : `Отклонено (HTTP ${httpStatus || 500})`,
+        ? (immediateVerified ? 'Permission scope updated' : 'Awaiting telemetry confirmation…')
+        : `Rejected (HTTP ${httpStatus || 500})`,
       verifiedAt: immediateVerified ? new Date(nowMs).toISOString() : null
     };
     this.records.unshift(entry);
@@ -145,6 +146,7 @@ export class ActionAuditLog {
         const check = evaluatePostcondition(rec, cur);
         if (check.verified) {
           rec.postconditionStatus = 'verified';
+          rec.postconditionCode = check.code || 'verified';
           rec.postconditionDetail = check.detail;
           rec.verifiedAt = new Date(nowMs).toISOString();
           if (this.onRecordChange) {
@@ -155,7 +157,8 @@ export class ActionAuditLog {
       }
       if (nowMs - rec.executedMs >= this.timeoutMs) {
         rec.postconditionStatus = 'unchanged';
-        rec.postconditionDetail = `Состояние узла не изменилось за ${Math.round(this.timeoutMs / 1000)}с`;
+        rec.postconditionCode = 'timeout_unchanged';
+        rec.postconditionDetail = `No state change after ${Math.round(this.timeoutMs / 1000)}s`;
         if (this.onRecordChange) {
           try { this.onRecordChange(rec); } catch {}
         }

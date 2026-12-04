@@ -116,6 +116,9 @@ async function readJsonCached(filePath, { useCache = true } = {}) {
   if (isStatFresh(cached, st)) {
     return { ...cached.data, stat: st, fromCache: true };
   }
+  if (st.size > 4n * 1024n * 1024n) {
+    return { ok: false, parsed: null, mtimeMs: Number(st.mtimeMs), stat: st, fromCache: false };
+  }
   try {
     const raw = await fs.readFile(filePath, 'utf8');
     const parsed = JSON.parse(raw);

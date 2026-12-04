@@ -214,6 +214,7 @@ export function createPluginHost({
       return fullPath;
     };
 
+    const defaultVaultAdapter = resilience?.store?.vault || null;
     const ctx = Object.freeze({
       apiVersion: PLUGIN_API_VERSION,
       readOnly: Boolean(readOnly),
@@ -230,6 +231,11 @@ export function createPluginHost({
           assertValidStateVaultAdapter(adapter);
           resilience.store.vault = adapter;
           registeredCapabilities.vaultAdapter = adapter.id;
+        },
+        resetVaultAdapter() {
+          if (!resilience?.store || !defaultVaultAdapter) return;
+          resilience.store.vault = defaultVaultAdapter;
+          registeredCapabilities.vaultAdapter = null;
         }
       }),
       routes: Object.freeze({
@@ -285,6 +291,10 @@ export function createPluginHost({
       })
     });
 
+    const uiSlotsBeforeLen = uiSlots.length;
+    const slotResolversSnapshot = new Map(slotDataResolvers);
+    const prevVaultAdapter = resilience?.store?.vault || null;
+
     try {
       await pluginObj.register(ctx);
       const record = {
@@ -297,6 +307,13 @@ export function createPluginHost({
       loadedPlugins.set(id, record);
       return { ok: true, plugin: record };
     } catch (err) {
+      // Transactional rollback on partial plugin registration failure
+      uiSlots.length = uiSlotsBeforeLen;
+      slotDataResolvers.clear();
+      for (const [k, v] of slotResolversSnapshot.entries()) slotDataResolvers.set(k, v);
+      if (prevVaultAdapter && resilience?.store) {
+        resilience.store.vault = prevVaultAdapter;
+      }
       errors.push({ id, code: 'plugin_register_failed', detail: String(err?.message || 'error').slice(0, 120) });
       return { ok: false, error: 'plugin_register_failed' };
     }
@@ -311,7 +328,18 @@ export function createPluginHost({
     for (const filePath of resolved.paths) {
       const label = path.basename(filePath);
       try {
-        const mod = await importModule(pathToFileURL(filePath).href);
+        let canonicalPath = filePath;
+        try {
+          canonicalPath = fs.realpathSync(filePath);
+        } catch {
+          errors.push({ id: label, code: 'plugin_path_unresolved', detail: 'Plugin entry path does not exist or cannot be resolved' });
+          continue;
+        }
+        if (!isSafeLocalPluginPath(canonicalPath)) {
+          errors.push({ id: label, code: 'unsafe_plugin_realpath', detail: 'Resolved symlink target is outside safe local module rules' });
+          continue;
+        }
+        const mod = await importModule(pathToFileURL(canonicalPath).href);
         const pluginObj = mod?.default || mod?.plugin || mod;
         await registerPluginObject(pluginObj, label);
       } catch (err) {

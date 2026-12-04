@@ -264,12 +264,13 @@ export class UniversalTmuxResilienceProvider {
       if (livePane) {
         const inferred = inferRuntimeFromPane(livePane);
         const shellExited = !inferred && BARE_SHELL_RE.test(String(livePane.command || '').trim());
-        if (!shellExited && request.scope !== 'seat') continue;
+        // Never type a binary name into an active running agent (even on single-seat scope).
+        if (!shellExited) continue;
         steps.push({
           seatId: s.seatId,
           rigId: s.rigId,
           mode: 'send-keys',
-          argv: ['send-keys', '-t', livePane.target, bin, 'Enter']
+          argv: ['send-keys', '-t', livePane.target, 'C-u', bin, 'Enter']
         });
       } else {
         const args = ['new-session', '-d', '-s', s.sessionName];

@@ -196,4 +196,4 @@ Then open **`http://127.0.0.1:7440`** in your local laptop browser — full SSE 
 
 - 📖 **[Operator User Guide (`docs/USER_GUIDE.md`)](./USER_GUIDE.md)** — full CLI flags table, keyboard shortcuts, Crash-Cart recovery, FinOps & Telegram HITL.
 - 🧭 **[OpenRig L3 Playbook (`openrig/docs/openrig-playbook.md`)](../openrig/docs/openrig-playbook.md)** — multi-agent queue orchestration, `discover/adopt`, `fork`, and Top 7 anti-patterns.
-- 🛡️ **[Architecture & Security Passport](https://rig-commander.vercel.app/passport)** — C4 trust boundaries, CSRF/DNS-rebinding defenses, and `560 / 560` test matrix.
+- 🛡️ **[Architecture & Security Passport](https://rig-commander.vercel.app/passport)** — C4 trust boundaries, CSRF/DNS-rebinding defenses, and `565 / 565` test matrix.

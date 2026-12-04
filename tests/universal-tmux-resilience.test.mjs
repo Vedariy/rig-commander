@@ -62,9 +62,9 @@ test('UniversalTmuxResilienceProvider detects shell-exited standalone panes and 
   assert.equal(geminiNode.shellExited, true);
   assert.equal(p2.liveRigs.find(r => r.rigId === 'api').running, false);
 
-  // 3. Plan & execute seat relaunch (send-keys) for shell-exited solo-gemini
+  // 3. Plan & execute seat relaunch (send-keys with C-u line clear) for shell-exited solo-gemini
   const seatPlan = await prov.planRecover({ scope: 'seat', target: 'solo-gemini@app' });
-  assert.equal(seatPlan.commandPreview, 'tmux -L agents send-keys -t %10 gemini Enter');
+  assert.equal(seatPlan.commandPreview, 'tmux -L agents send-keys -t %10 C-u gemini Enter');
   const seatRec = await prov.executeRecover({ scope: 'seat', target: 'solo-gemini@app' });
   assert.equal(seatRec.status, 'restored');
   assert.equal(seatRec.seats[0].target, 'solo-gemini@app');
@@ -107,7 +107,7 @@ test('FleetResilienceService runs 2-step SHA-256 planHash confirmation for unive
 
   const { plan, planHash } = await svc.gate.createPlan({ providerId: 'universal-tmux', scope: 'seat', target: 'solo-claude@web' });
   assert.ok(/^[a-f0-9]{64}$/.test(planHash));
-  assert.ok(plan.commandPreview.includes('send-keys -t %7 claude Enter'));
+  assert.ok(plan.commandPreview.includes('send-keys -t %7 C-u claude Enter'));
 
   const receipt = await svc.gate.executeRecovery({
     providerId: 'universal-tmux',
