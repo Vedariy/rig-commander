@@ -300,10 +300,10 @@ test('v3.25.0 Sprint 1: honest demo simulation labels, inline HITL worktree over
   assert.match(hitlHtml, /class="hitl-worktree-warn-btn"/);
   assert.ok(hitlHtml.includes('dev-coder4'));
   assert.ok(hitlHtml.includes('evil&lt;xss&gt;'), 'Conflict peer names must be HTML-escaped');
-  assert.match(hitlHtml, /class="hitl-click-effect"/);
-  assert.ok(hitlHtml.includes('1 Enter'));
+  const effectMatches = hitlHtml.match(/class="hitl-btn-effect"/g) || [];
+  assert.equal(effectMatches.length, 2, 'Both Allow and Cancel buttons must embed their own exact action effect');
+  assert.ok(hitlHtml.includes('1 Enter') && hitlHtml.includes('3 Enter'));
   assert.ok(hitlHtml.indexOf('hitl-worktree-warn-btn') < hitlHtml.indexOf('hitl-command-preview'));
-  assert.ok(hitlHtml.indexOf('hitl-click-effect') < hitlHtml.indexOf('hitl-option-list'), 'Click effect summary must precede action buttons');
 
   // 3. 1280x720 laptop canvas (936x581) keeps @core-platform and @kernel side-by-side above the fold with measuredBoxes
   const laptopLayout = computeTopologyLayout({
@@ -353,4 +353,21 @@ test('v3.25.0 Sprint 1: honest demo simulation labels, inline HITL worktree over
   });
   const noteMatches = offHtml.match(/class="ac-switch-note"/g) || [];
   assert.equal(noteMatches.length, 1, 'Only the pre-armed ON switch carries inline draft note (zero redundant OFF notes)');
+});
+
+test('v3.25.0 Sprint 2: Hero Verify-before-npx CTA inversion, Guide Data-Access Scope Table & Passport 3-column Verify layout', () => {
+  const landingSrc = fs.readFileSync(path.join(root, 'landing/index.html'), 'utf8');
+  const guideSrc = fs.readFileSync(path.join(root, 'landing/guide.html'), 'utf8');
+  const passportSrc = fs.readFileSync(path.join(root, 'landing/passport.html'), 'utf8');
+
+  assert.match(landingSrc, /class="btn-verify-hero"/);
+  assert.ok(landingSrc.indexOf('btn-verify-hero') < landingSrc.indexOf('heroCliCopyBox'), 'Verify package CTA must precede copyable npx command');
+  assert.match(landingSrc, /data-i18n="pain\.hTopic"/, 'Mid-page pain comparison uses 4-row structured table');
+
+  assert.match(guideSrc, /class="sg-scope-table"/, 'Guide displays explicit Data-Access Scope Table for --read-only --no-session-logs');
+  assert.match(guideSrc, /publish\.yml/, 'Guide specifies expected Sigstore attestation workflow');
+  assert.match(guideSrc, /--cap-drop=ALL/, 'Guide documents OS-level container isolation boundary');
+
+  assert.match(passportSrc, /'sg\.c3': 'Проверка'/);
+  assert.match(passportSrc, /'sg\.c3': 'Verify'/);
 });

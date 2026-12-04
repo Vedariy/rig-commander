@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.25.0] - 2026-12-04
+
+### UX, Dark Cockpit Ergonomics & Trust-Chain Clarity
+- **Sprint 1 — Dark Cockpit Signal Discipline, Inline HITL Blast-Radius & `1280×720` Dual-Rig Fit:**
+  - **2-Axis Dark Cockpit Top Bar (`openrig/assets/app/actions-console.js`, `openrig/assets/app/telemetry-sync.js`, `openrig/assets/styles/deck.css`):** Differentiated offline `/demo` simulation pause (`⏸ Pause (demo)` / `⏸ Пауза (демо)`) from live input hold, surfaced calm desktop `Auto-Consent: OFF` posture, named the single waiting agent directly in the `390×844` mobile triage pill (`🔴 dev-check`), and silenced nominal `0 blocking` / sub-90% topbar CTX chrome.
+  - **Inline Worktree Overlap & Per-Button Action Effects (`openrig/assets/ui/inspector-view.js`, `openrig/assets/demo/demo-fixtures.js`):** Added an inline amber shared-worktree / file-overlap jump chip (`⚔️ Shared worktree · overlaps with dev-coder4 →`) directly above the HITL command preview, removed contradictory `(y)` suffixes on numbered CLI prompts, and embedded exact per-button click effects inside both **Allow once** (`1 Enter`) and **Cancel** (`3 Enter`) buttons across desktop and mobile.
+  - **Side-by-Side Dual-Rig Fit on `1280×720` Laptops (`openrig/assets/domain/topology-layout.js`, `openrig/assets/ui/topology-view.js`):** Restricted Pass 2 multi-rig row promotion strictly to real geometry collisions (`overflowCount`, `overlapCount`, `edgeThroughCardCount`), keeping `@core-platform` and `@kernel` side-by-side above the fold on `1280×720` viewports; kept P0 `HITL` edge badges horizontal with obstacle clearance (`placeEdgeBadgeRect`), softened urgent frame pulse, muted unselected routine edges/labels, and kept compact selected graph cards sleek while Inspector displays full metadata.
+  - **Crisp Editable Draft vs Active Reality in Scoped Auto-Consent (`openrig/assets/ui/auto-consent-view.js`):** Removed washed-out `opacity: 0.78` dimming and repetitive `(OFF in draft)` suffixes on unchecked switches, unified both draft cards under explicit draft framing (`Activate on save (draft)` / `Save Draft (Stays OFF)`), and styled pre-armed draft switches in crisp editable sky-blue.
+- **Sprint 2 — Hero Verify-First CTA Inversion, Data-Access Scope Table & Scannable Passport:**
+  - **Refined Hero Copy & Verify-Before-Run Hierarchy (`landing/index.html`):** Updated bilingual Hero headline (*"Work with a team of AI agents on one screen — with the full picture of state and actions"* / *«Работайте с командой ИИ-агентов на одном экране — с полной картиной состояния и действий»*), placed `🔒 Verify package & run →` alongside `▶ Launch Interactive Demo` above the unclipped copyable `npx` command with explicit OS-user read-permission boundary notes, raised mobile simulator touch targets to `46px`, and replaced the two-column pain prose with a structured 4-row comparison table.
+  - **Explicit `--read-only --no-session-logs` Data-Access Scope Table (`landing/guide.html`):** Added an above-the-fold 4-row data-source & boundary matrix (`tmux`, `Files & writes`, `SSE redaction`, `OS UID / container boundary`), inline expected OIDC attestation fields (`Vedariy/rig-commander`, `publish.yml`), and container isolation guidance (`--cap-drop=ALL --user 65534`).
+  - **3-Column Verifiable Security Passport (`landing/passport.html`):** Placed guarantee mode badges directly beneath guarantee titles and dedicated Column 3 (`Verify` / `Проверка`) to property-specific verification links (`567 / 567 PASS` across `73` test suites, `EXPOSURE_AUDIT_PASS`).
+
+---
+
 ## [3.24.2] - 2026-12-04
 
 ### Security & Hardening

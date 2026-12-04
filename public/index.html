@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="app-version" content="3.24.2">
+  <meta name="app-version" content="3.25.0">
   <meta name="theme-color" content="#030712">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,7 +31,7 @@
       "description": "Local command deck for observing AI coding fleets and reviewing terminal actions.",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS, Linux",
-      "softwareVersion": "3.24.2",
+      "softwareVersion": "3.25.0",
       "license": "https://opensource.org/licenses/MIT",
       "isAccessibleForFree": true,
       "offers": {
@@ -56,7 +56,7 @@
       "@type": "HowTo",
       "@id": "https://rig-commander.vercel.app/#quickstart",
       "name": "Start the local RigCommander deck",
-      "version": "3.24.2",
+      "version": "3.25.0",
       "inLanguage": "en",
       "step": [
         {
@@ -69,7 +69,7 @@
           "@type": "HowToStep",
           "position": 2,
           "name": "Start RigCommander",
-          "text": "Run npx rig-commander@3.24.2 --read-only in a terminal."
+          "text": "Run npx rig-commander@3.25.0 --read-only in a terminal."
         },
         {
           "@type": "HowToStep",
@@ -89,7 +89,7 @@
           "name": "How do I start the live deck?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Run npx rig-commander@3.24.2 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440."
+            "text": "Run npx rig-commander@3.25.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440."
           }
         },
         {
@@ -158,14 +158,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RigCommander">
   <meta property="og:title" content="RigCommander — Mission Control for Autonomous AI Coding Fleets">
-  <meta property="og:description" content="Local-first, 0 npm dependencies, MIT command deck for parallel Claude Code, Codex CLI, Gemini CLI & tmux agents — works with or without OpenRig. Try safely: npx rig-commander@3.24.2 --read-only">
+  <meta property="og:description" content="Local-first, 0 npm dependencies, MIT command deck for parallel Claude Code, Codex CLI, Gemini CLI & tmux agents — works with or without OpenRig. Try safely: npx rig-commander@3.25.0 --read-only">
   <meta property="og:url" content="https://rig-commander.vercel.app/">
   <meta property="og:image" content="https://rig-commander.vercel.app/media/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="RigCommander — Mission Control for Autonomous AI Coding Fleets">
-  <meta name="twitter:description" content="Local-first, 0-dep MIT command deck for Claude Code, Codex CLI, Gemini CLI & tmux agents — no cloud account. Try safely: npx rig-commander@3.24.2 --read-only">
+  <meta name="twitter:description" content="Local-first, 0-dep MIT command deck for Claude Code, Codex CLI, Gemini CLI & tmux agents — no cloud account. Try safely: npx rig-commander@3.25.0 --read-only">
   <meta name="twitter:image" content="https://rig-commander.vercel.app/media/og-card.png">
 
   <style>
@@ -398,6 +398,11 @@
       -webkit-text-fill-color: transparent;
     }
     .hero-title span.accent-cyan {
+      display: inline-block;
+      font-size: 0.78em;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 2px;
       background: linear-gradient(135deg, #00f0ff 0%, #38bdf8 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -504,12 +509,14 @@
       border-color: rgba(52, 211, 153, 0.72);
     }
     @media (max-height: 780px) and (min-width: 900px) {
-      .hero { padding-top: 16px; padding-bottom: 36px; }
-      .hero-title { font-size: clamp(26px, 3vw, 38px); margin-bottom: 8px; }
-      .hero-subtitle { margin-bottom: 14px; font-size: 14.5px; line-height: 1.45; }
-      .hero-actions { gap: 8px; margin-bottom: 14px; }
-      .sim-body.radar-collapsed.inspector-collapsed .sim-canvas { padding: 10px 44px !important; }
-      .sim-fleet-svg { max-height: 238px !important; }
+      .hero { padding-top: 12px; padding-bottom: 32px; }
+      .hero-title { font-size: clamp(24px, 2.8vw, 36px); margin-bottom: 6px; }
+      .hero-subtitle { margin-bottom: 10px; font-size: 14px; line-height: 1.4; }
+      .hero-actions { gap: 6px; margin-bottom: 10px; }
+      .btn-demo-hero, .btn-verify-hero { min-height: 42px; padding: 9px 18px; }
+      .cli-copy-box { min-height: 36px; padding: 5px 12px; font-size: 12px; }
+      .sim-body.radar-collapsed.inspector-collapsed .sim-canvas { padding: 8px 44px !important; }
+      .sim-fleet-svg { max-height: 215px !important; }
     }
     .hero-secondary-links {
       display: flex;
@@ -585,24 +592,47 @@
       filter: brightness(1.04);
       color: #000;
     }
+    .btn-verify-hero {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+      color: #a7f3d0;
+      background: rgba(6, 78, 59, 0.26);
+      border: 1.5px solid rgba(52, 211, 153, 0.52);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-verify-hero:hover {
+      transform: translateY(-1px);
+      background: rgba(6, 78, 59, 0.45);
+      border-color: #34d399;
+      color: #ecfdf5;
+    }
     .btn-demo-label-short { display: none; }
     .btn-demo-tag { display: none; }
     .cli-copy-box {
-      background: rgba(8, 16, 32, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.32);
-      border-radius: 10px;
-      padding: 10px 15px;
-      min-height: 46px;
+      background: rgba(8, 16, 32, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 9px;
+      padding: 7px 13px;
+      min-height: 40px;
       max-width: 100%;
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       font-family: var(--font-mono);
-      font-size: 13px;
-      color: #e2e8f0;
+      font-size: 12.5px;
+      color: #cbd5e1;
       cursor: pointer;
       transition: all 0.2s ease;
-      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6);
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
     }
     .cli-copy-box .cli-cmd-text {
       overflow-x: auto;
@@ -1218,14 +1248,14 @@
     }
     .sim-m-primary {
       width: 100%;
-      min-height: 44px;
-      padding: 10px 12px;
-      border-radius: 8px;
+      min-height: 48px;
+      padding: 11px 14px;
+      border-radius: 9px;
       background: rgba(0, 255, 157, 0.16);
       border: 1.5px solid rgba(0, 255, 157, 0.72);
       color: #6ee7b7;
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 800;
       text-align: left;
       cursor: pointer;
@@ -1241,7 +1271,8 @@
     .sim-m-secondary-row {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 8px;
+      gap: 10px;
+      margin-top: 2px;
     }
     .sim-m-sim-kicker {
       font-size: 10px;
@@ -1250,14 +1281,14 @@
       letter-spacing: 0.2px;
     }
     .sim-m-sec-btn {
-      min-height: 38px;
-      padding: 8px 10px;
-      border-radius: 8px;
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: 9px;
       background: rgba(15, 23, 42, 0.85);
       border: 1px solid rgba(148, 163, 184, 0.28);
       color: #cbd5e1;
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       text-align: center;
@@ -2138,14 +2169,15 @@
         align-items: stretch;
         gap: 8px;
       }
-      .btn-demo-hero {
+      .btn-demo-hero,
+      .btn-verify-hero {
         width: 100%;
         justify-content: center;
         flex-wrap: wrap;
         row-gap: 4px;
         padding: 10px 14px;
-        min-height: 42px;
-        font-size: 14px;
+        min-height: 44px;
+        font-size: 13.5px;
         text-align: center;
       }
       .btn-demo-label-full { display: none; }
@@ -2155,24 +2187,30 @@
       }
       .cli-copy-box {
         width: 100%;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-        font-size: 11.5px;
-        padding: 8px 10px;
-        min-height: 40px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+        padding: 7px 10px;
+        min-height: 44px;
       }
       .cli-copy-box .cli-cmd-text {
-        white-space: pre-wrap;
+        white-space: normal;
         word-break: break-word;
         overflow-x: visible;
         line-height: 1.38;
+        text-align: left;
       }
       .cli-copy-box .cli-copy-pill {
         margin-left: 0;
-        width: 100%;
+        width: auto;
         text-align: center;
-        padding: 5px 10px;
+        padding: 6px 10px;
+        flex-shrink: 0;
+      }
+      .sim-finops-pill {
+        display: none !important;
       }
       .hero-cli-note {
         font-size: 10.5px;
@@ -2214,14 +2252,14 @@
         line-height: 1.35 !important;
       }
       .sim-m-primary {
-        min-height: 38px !important;
-        padding: 7px 10px !important;
-        font-size: 11.5px !important;
+        min-height: 46px !important;
+        padding: 9px 12px !important;
+        font-size: 12px !important;
       }
       .sim-m-sec-btn {
-        min-height: 34px !important;
-        padding: 5px 8px !important;
-        font-size: 10.5px !important;
+        min-height: 46px !important;
+        padding: 9px 12px !important;
+        font-size: 11.5px !important;
       }
       .sim-header {
         padding: 8px 12px;
@@ -2270,7 +2308,7 @@
     <nav class="navbar" id="primaryNavbar">
       <a href="#" class="nav-brand">
         <span>💠 RIGCOMMANDER</span>
-        <span class="nav-brand-badge" id="navVersionBadge">v3.24.2</span>
+        <span class="nav-brand-badge" id="navVersionBadge">v3.25.0</span>
       </a>
       <ul class="nav-links" id="primaryNavLinks">
         <li><a href="#architecture" data-i18n="nav.arch" onclick="closeMobileNav()">Architecture</a></li>
@@ -2306,8 +2344,8 @@
     <!-- HERO SECTION -->
     <section class="hero container">
       <h1 class="hero-title" data-i18n-html="hero.title">
-        Command your AI agent fleet&nbsp;—<br>
-        <span class="accent-cyan">zero chaos, zero blockers</span>
+        Work with a team of AI agents<br>
+        <span class="accent-cyan">on one screen — with the full picture of state and actions</span>
       </h1>
 
       <p class="hero-subtitle" data-i18n-html="hero.subtitle">
@@ -2321,21 +2359,22 @@
             <span class="btn-demo-label-short" data-i18n="hero.demoCtaShort">▶ Interactive Demo</span>
             <span>→</span>
           </a>
-          <div class="hero-cli-group">
-            <div class="hero-cli-row">
-              <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe read-only CLI command" data-i18n-title="hero.cliTitle">
-                <span class="cli-prompt">$</span>
-                <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@3.24.2 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
-                <span class="cli-copy-pill" data-i18n="hero.copyBtn">Copy</span>
-              </div>
-              <button type="button" class="cli-socket-toggle" id="heroSocketToggle" hidden aria-pressed="false" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
-                <span id="heroSocketToggleIcon">+</span> <span class="nowrap-flag">--tmux-socket agents</span>
-              </button>
-            </div>
-          </div>
+          <a href="/guide#quickstart" class="btn-verify-hero" data-i18n="hero.verifyCta">🔒 Verify package &amp; run →</a>
         </div>
-        <div class="hero-cli-note" data-i18n-html="hero.cliNote">
-          0 writes (<code>--read-only</code>), skips <code>~/.claude</code>/<code>~/.codex</code> logs · runs under your OS user permissions · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔒 Verify package &amp; isolated run →</a>
+        <div class="hero-cli-group">
+          <div class="hero-cli-row">
+            <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe read-only CLI command" data-i18n-title="hero.cliTitle">
+              <span class="cli-prompt">$</span>
+              <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@3.25.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
+              <span class="cli-copy-pill" data-i18n="hero.copyBtn">Copy</span>
+            </div>
+            <button type="button" class="cli-socket-toggle" id="heroSocketToggle" hidden aria-pressed="false" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
+              <span id="heroSocketToggleIcon">+</span> <span class="nowrap-flag">--tmux-socket agents</span>
+            </button>
+          </div>
+          <div class="hero-cli-note" data-i18n-html="hero.cliNote">
+            First run downloads from npm · after start: <code>0</code> writes &amp; <code>0</code> log reads · inherits OS user read rights (separate UID/container for strict FS isolation).
+          </div>
         </div>
       </div>
 
@@ -2709,7 +2748,7 @@ $ npx playwright test e2e/boundaries.spec.ts
           <div class="sec-guarantee-card">
             <span class="sec-guarantee-tag">SIGSTORE PROVENANCE</span>
             <div class="sec-guarantee-title" data-i18n="sec.g7.t">Verified Supply Chain &amp; 30-Second Audit</div>
-            <div class="sec-guarantee-desc" data-i18n-html="sec.g7.d">0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.2" target="_blank" rel="noopener">v3.24.2 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</div>
+            <div class="sec-guarantee-desc" data-i18n-html="sec.g7.d">0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.25.0" target="_blank" rel="noopener">v3.25.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</div>
           </div>
         </div>
       </div>
@@ -2724,55 +2763,39 @@ $ npx playwright test e2e/boundaries.spec.ts
           One AI agent in your editor feels effortless. Once 4–8 parallel sessions run across separate tmux panes and worktrees, blocked prompts, context drift, and spend disappear into a black box.
         </p>
 
-        <div class="comparison-grid">
-          <div class="compare-card bad">
-            <div class="compare-header" style="color: var(--coral);">
-              <span>✕</span>
-              <span data-i18n="pain.badTitle">Without RigCommander: Chaos</span>
-            </div>
-            <ul class="compare-list">
-              <li>
-                <span style="color:var(--coral);">•</span>
-                <span data-i18n-html="pain.bad1"><b>Blind Terminal Hopping:</b> Scrambling through 12 detached tmux panes trying to figure out which agent is blocked or waiting in queue.</span>
-              </li>
-              <li>
-                <span style="color:var(--coral);">•</span>
-                <span data-i18n-html="pain.bad2"><b>Silent Permission Hangs:</b> An agent sits idle for 4 hours waiting for a numbered confirmation prompt you never saw.</span>
-              </li>
-              <li>
-                <span style="color:var(--coral);">•</span>
-                <span data-i18n-html="pain.bad3"><b>Circular Rework Loops:</b> QA rejects coder's PR 5 times in a loop, burning 300,000 tokens without anyone noticing wait bottlenecks.</span>
-              </li>
-              <li>
-                <span style="color:var(--coral);">•</span>
-                <span data-i18n-html="pain.bad4"><b>Blind Token Spend & Unverified Commands:</b> No visibility into per-seat `$` burn, cache-hit rates, or whether `/compact` actually reduced context.</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="compare-card good">
-            <div class="compare-header" style="color: var(--emerald);">
-              <span>✓</span>
-              <span data-i18n="pain.goodTitle">With RigCommander: Deterministic Control</span>
-            </div>
-            <ul class="compare-list">
-              <li>
-                <span style="color:var(--emerald);">•</span>
-                <span data-i18n-html="pain.good1"><b>One Live Map for Every Agent:</b> Auto-discover parallel Claude Code, Codex CLI, Gemini CLI &amp; tmux sessions, then flip between live graph and task timeline (<code>G</code>) to spot waits and rework loops.</span>
-              </li>
-              <li>
-                <span style="color:var(--emerald);">•</span>
-                <span data-i18n-html="pain.good2"><b>1-Click Terminal HITL with Safety Guards:</b> Read the live <code>tmux</code> prompt and parsed approval options before clicking; quick-action buttons dispatch strictly allowlisted control keys (optional manual input requires explicit typing + confirmation), deduplicated and verified after send.</span>
-              </li>
-              <li>
-                <span style="color:var(--emerald);">•</span>
-                <span data-i18n-html="pain.good3"><b>Proactive Context &amp; Spend Guardrails:</b> Catch overheating sessions (≥75% context) with 1-click <code>/compact</code>, flag repeating QA loops, and cap token burn with a local circuit-breaker.</span>
-              </li>
-              <li>
-                <span style="color:var(--emerald);">•</span>
-                <span data-i18n-html="pain.good4"><b>Local-First Cost Clarity &amp; Zero-Write Start:</b> Compare subscription usage (<code>SUB</code>) vs estimated API spend (<code>PAYG</code>), evaluate safely with <code>--read-only</code>, and keep all logs on your machine.</span>
-              </li>
-            </ul>
+        <div class="compare-matrix-wrap" style="margin-top:0; margin-bottom:24px;">
+          <div class="table-scroll">
+            <table class="compare-matrix">
+              <thead>
+                <tr>
+                  <th data-i18n="pain.hTopic">Workflow</th>
+                  <th data-i18n="pain.badTitle">Plain tmux</th>
+                  <th class="col-rc" data-i18n="pain.goodTitle">With RigCommander</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-i18n="pain.r1Topic">Waiting agents</td>
+                  <td data-i18n-html="pain.bad1">Cycling through detached tmux panes to find which agent is blocked or idle.</td>
+                  <td class="col-rc" data-i18n-html="pain.good1">One live map auto-discovers Claude Code, Codex CLI, Gemini CLI &amp; tmux panes and flags blocked seats immediately.</td>
+                </tr>
+                <tr>
+                  <td data-i18n="pain.r2Topic">Approvals (HITL)</td>
+                  <td data-i18n-html="pain.bad2">An agent waits for hours on a hidden confirmation prompt in a background pane.</td>
+                  <td class="col-rc" data-i18n-html="pain.good2">Inspect the exact live command and worktree overlap before clicking; allowlisted quick keys are deduplicated and verified after send.</td>
+                </tr>
+                <tr>
+                  <td data-i18n="pain.r3Topic">Context &amp; QA loops</td>
+                  <td data-i18n-html="pain.bad3">Overheated context and repeated QA rejections burn hundreds of thousands of tokens unnoticed.</td>
+                  <td class="col-rc" data-i18n-html="pain.good3">Catch ≥75% CTX with 1-click <code>/compact</code> and spot QA bounce loops in Task Gantt (<code>G</code>).</td>
+                </tr>
+                <tr>
+                  <td data-i18n="pain.r4Topic">Spend &amp; safe start</td>
+                  <td data-i18n-html="pain.bad4">No view of per-session <code>$</code> burn, cache hit %, or whether <code>/compact</code> reclaimed context.</td>
+                  <td class="col-rc" data-i18n-html="pain.good4">Local <code>SUB</code> vs <code>PAYG</code> tracking, spend circuit-breaker, and zero-write evaluation via <code>--read-only</code>.</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -2803,7 +2826,7 @@ $ npx playwright test e2e/boundaries.spec.ts
                   <td data-i18n="cmp.r2.k">Setup &amp; code changes</td>
                   <td data-i18n="cmp.r2.c1">Manual attach &amp; pane-by-pane switching</td>
                   <td data-i18n="cmp.r2.c2">SDK instrumentation, API keys &amp; cloud account</td>
-                  <td class="col-rc" data-i18n-html="cmp.r2.c3"><code>npx rig-commander@3.24.2 --read-only</code> (0 code changes, 0 npm deps)</td>
+                  <td class="col-rc" data-i18n-html="cmp.r2.c3"><code>npx rig-commander@3.25.0 --read-only</code> (0 code changes, 0 npm deps)</td>
                 </tr>
                 <tr>
                   <td data-i18n="cmp.r3.k">Blocked prompts &amp; control</td>
@@ -3060,7 +3083,7 @@ $ npx playwright test e2e/boundaries.spec.ts
             <p class="step-desc" data-i18n="arch.s1.desc">
               Loopback-only Node.js BFF (127.0.0.1) auto-discovers OpenRig fleets OR plain Claude Code / Codex CLI / tmux sessions with zero npm dependencies.
             </p>
-            <div class="step-code">$ npx rig-commander@3.24.2 --read-only</div>
+            <div class="step-code">$ npx rig-commander@3.25.0 --read-only</div>
           </div>
 
           <div class="step-card">
@@ -3122,8 +3145,8 @@ $ npx playwright test e2e/boundaries.spec.ts
       <h2 class="section-title"><span lang="en">Operator FAQ</span><span lang="ru">Вопросы оператора</span></h2>
       <details>
         <summary><span lang="en">How do I start the live deck?</span><span lang="ru">Как запустить живой пульт?</span></summary>
-        <p lang="en">Run npx rig-commander@3.24.2 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440.</p>
-        <p lang="ru">С Node.js версии 18 или новее выполните npx rig-commander@3.24.2 --read-only и откройте http://127.0.0.1:7440.</p>
+        <p lang="en">Run npx rig-commander@3.25.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440.</p>
+        <p lang="ru">С Node.js версии 18 или новее выполните npx rig-commander@3.25.0 --read-only и откройте http://127.0.0.1:7440.</p>
       </details>
       <details>
         <summary><span lang="en">Can I try it without running agents?</span><span lang="ru">Можно попробовать без запущенных агентов?</span></summary>
@@ -3241,7 +3264,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         <span class="pulse-dot" style="background:var(--emerald); box-shadow:0 0 10px var(--emerald);"></span>
         <span data-i18n="footer.status">ALL SYSTEMS OPERATIONAL</span>
         <span>•</span>
-        <span>RigCommander v3.24.2</span>
+        <span>RigCommander v3.25.0</span>
         <span>•</span>
         <a href="/demo" style="color:var(--cyan); text-decoration:none;" data-i18n="nav.demo">Live Demo</a>
         <span>·</span>
@@ -3319,13 +3342,14 @@ $ npx playwright test e2e/boundaries.spec.ts
         'nav.cta': 'Live Demo',
         'nav.ctaShort': 'Demo',
         'hero.eyebrow': 'LOCAL-FIRST AI AGENT MISSION CONTROL',
-        'hero.title': 'Command your AI agent fleet&nbsp;—<br><span class="accent-cyan">zero chaos, zero blockers</span>',
+        'hero.title': 'Work with a&nbsp;team of AI agents<br><span class="accent-cyan">on&nbsp;one screen&nbsp;— with the&nbsp;full picture of&nbsp;state and&nbsp;actions</span>',
         'hero.subtitle': 'Instantly shows which tmux agent is waiting and the exact command it wants to run — 100% local on 127.0.0.1 (0 cloud telemetry, 0 npm deps, safe <span class="nowrap-flag">--read-only</span> start).',
         'hero.demoCta': '▶ Launch Interactive Demo',
         'hero.demoCtaShort': '▶ Interactive Demo',
+        'hero.verifyCta': '🔒 Verify package & run →',
         'hero.demoTag': '0 SETUP',
         'hero.copyBtn': 'Copy',
-        'hero.cliNote': '0 writes (<code>--read-only</code>), skips <code>~/.claude</code>/<code>~/.codex</code> logs · runs under your OS user permissions · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔒 Verify package &amp; isolated run →</a>',
+        'hero.cliNote': 'First run downloads from npm · after start: <code>0</code> writes &amp; <code>0</code> log reads · inherits OS user read rights (separate UID/container for strict FS isolation).',
         'hero.socketTitle': 'Add --tmux-socket agents to isolate RigCommander from adjacent prod SSH panes',
         'qr.title': '📱 Open RigCommander Mobile PWA',
         'qr.sub': 'Point your iPhone or Android camera at the QR code to launch the mobile Command Deck:',
@@ -3358,12 +3382,12 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sim.card3Fleet': 'NEEDS INPUT: npx playwright test — 3 parsed options ready for 1-click HITL.',
         'sim.ganttTitle': '📊 TASK GANTT TIMELINE • LAST 6H (HATCHED = QUEUE WAIT)',
         'sim.inspector': 'INSPECTOR & HITL',
-        'sim.opt1': '✓ 1. Allow npm test once (y)',
-        'sim.opt1Fleet': '✓ 1. Allow once (y)',
+        'sim.opt1': '✓ 1. Allow npm test once',
+        'sim.opt1Fleet': '✓ 1. Allow once',
         'sim.opt2': '2. Always allow in worktree',
-        'sim.opt3': '3. Cancel (esc)',
+        'sim.opt3': '3. Cancel',
         'sim.opt2Short': '▸ Always (dir)',
-        'sim.opt3Short': '✕ Cancel (esc)',
+        'sim.opt3Short': '✕ Cancel',
         'sim.auditTitle': 'ACTION AUDIT (POSTCONDITION)',
         'sec.eyebrow': 'SECURITY & PRIVACY GUARANTEES AT A GLANCE',
         'sec.title': 'Local-First by Default. Zero Cloud Traps.',
@@ -3379,22 +3403,27 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sec.g6.t': 'Malicious Browser Tabs Can\'t Drive Your Terminals',
         'sec.g6.d': 'Local HTTP→tmux control checks every request\'s Host and Origin and requires per-process session auth. Quick-action buttons (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>) — CSRF and DNS-rebinding from other tabs are rejected.',
         'sec.g7.t': 'Verified Supply Chain & 30-Second Audit',
-        'sec.g7.d': '0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.2" target="_blank" rel="noopener">v3.24.2 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
+        'sec.g7.d': '0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.25.0" target="_blank" rel="noopener">v3.25.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
         'sec.g5.t': 'Honest Local Storage Model',
         'sec.g5.d': 'By default, local recovery & shift files are plaintext with owner-only OS permissions (0600); opt-in AES-256-GCM encryption is available for multi-host recovery vaults.',
         'pain.eyebrow': '4–8 PARALLEL AGENTS IN TMUX',
         'pain.title': 'Why Multi-Agent Terminal Sessions Break Down',
         'pain.desc': 'One AI agent in your editor feels effortless. Once 4–8 parallel sessions run across separate tmux panes and worktrees, blocked prompts, context drift, and spend disappear into a black box.',
-        'pain.badTitle': 'Without RigCommander: Chaos',
-        'pain.bad1': '<b>Blind Terminal Hopping:</b> Cycling through detached tmux panes to find which agent is blocked or waiting.',
-        'pain.bad2': '<b>Silent Permission Hangs:</b> An agent sits idle for hours waiting on a numbered confirmation prompt you never saw.',
-        'pain.bad3': '<b>Circular Rework Loops:</b> QA bounces a PR 5 times in a row, burning 300k tokens before anyone notices the bottleneck.',
-        'pain.bad4': '<b>Blind Token Spend &amp; Unverified Commands:</b> No view of per-agent $ burn, cache-hit %, or whether /compact reduced context.',
-        'pain.goodTitle': 'With RigCommander: Deterministic Control',
-        'pain.good1': '<b>One Live Map for Every Agent:</b> Auto-discover Claude Code, Codex CLI, Gemini CLI &amp; tmux panes, and toggle Task Gantt (<code>G</code>) to spot waits.',
-        'pain.good2': '<b>1-Click Terminal HITL with Guards:</b> Inspect the live <code>tmux</code> command before clicking; allowlisted quick keys are deduplicated and postcondition-verified.',
-        'pain.good3': '<b>Context &amp; Spend Guardrails:</b> Catch overheating sessions (≥75% CTX) with 1-click <code>/compact</code>, flag QA loops, and cap spend with a local breaker.',
-        'pain.good4': '<b>Local Cost Clarity &amp; Zero-Write Start:</b> Compare <code>SUB</code> vs estimated <code>PAYG</code> spend, start safely with <code>--read-only</code>, and keep logs local.',
+        'pain.hTopic': 'Workflow',
+        'pain.r1Topic': 'Waiting agents',
+        'pain.r2Topic': 'Approvals (HITL)',
+        'pain.r3Topic': 'Context & QA loops',
+        'pain.r4Topic': 'Spend & safe start',
+        'pain.badTitle': 'Plain tmux',
+        'pain.bad1': 'Cycling through detached tmux panes to find which agent is blocked or idle.',
+        'pain.bad2': 'An agent waits for hours on a hidden confirmation prompt in a background pane.',
+        'pain.bad3': 'Overheated context and repeated QA rejections burn hundreds of thousands of tokens unnoticed.',
+        'pain.bad4': 'No view of per-session <code>$</code> burn, cache hit %, or whether <code>/compact</code> reclaimed context.',
+        'pain.goodTitle': 'With RigCommander',
+        'pain.good1': '<b>One live fleet map:</b> auto-discovers Claude Code, Codex CLI, Gemini CLI &amp; tmux panes and flags blocked seats immediately.',
+        'pain.good2': '<b>Command &amp; worktree overlap visible before clicking:</b> inspect the live prompt first; allowlisted quick keys are deduplicated and postcondition-verified.',
+        'pain.good3': '<b>≥75% CTX alert &amp; QA bounce radar:</b> run 1-click <code>/compact</code> and spot rework loops in Task Gantt (<code>G</code>).',
+        'pain.good4': '<b>Zero-write <code>--read-only</code> start &amp; local spend:</b> track <code>SUB</code> vs <code>PAYG</code> locally with a hard circuit-breaker.',
         'cmp.title': 'Raw tmux vs Cloud Tracing vs RigCommander',
         'cmp.sub': 'DIFFERENT JOBS • COMPLEMENTARY STACK',
         'cmp.h0': 'Dimension',
@@ -3408,7 +3437,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'cmp.r2.k': 'Setup & code changes',
         'cmp.r2.c1': 'Manual attach & pane-by-pane switching',
         'cmp.r2.c2': 'SDK instrumentation, API keys & cloud account',
-        'cmp.r2.c3': '<code>npx rig-commander@3.24.2 --read-only</code> (0 code changes, 0 npm deps)',
+        'cmp.r2.c3': '<code>npx rig-commander@3.25.0 --read-only</code> (0 code changes, 0 npm deps)',
         'cmp.r3.k': 'Blocked prompts & control',
         'cmp.r3.c1': 'Manual scan across panes to find hangs',
         'cmp.r3.c2': 'Read-only dashboards (no terminal write-back)',
@@ -3526,13 +3555,14 @@ $ npx playwright test e2e/boundaries.spec.ts
         'nav.cta': 'Живое демо',
         'nav.ctaShort': 'Демо',
         'hero.eyebrow': 'ЛОКАЛЬНЫЙ ПУЛЬТ ДЛЯ ИИ-АГЕНТОВ',
-        'hero.title': 'Управляй флотом ИИ-агентов&nbsp;—<br><span class="accent-cyan">без хаоса и стопперов</span>',
+        'hero.title': 'Работайте с&nbsp;командой ИИ-агентов<br><span class="accent-cyan">на&nbsp;одном экране&nbsp;— с&nbsp;полной картиной состояния и&nbsp;действий</span>',
         'hero.subtitle': 'Сразу показывает, какой агент в tmux ждёт ответа и какую команду просит запустить — локально на 127.0.0.1 (0 облаков, 0 npm-зависимостей, старт с <span class="nowrap-flag">--read-only</span>).',
         'hero.demoCta': '▶ Открыть интерактивное демо',
         'hero.demoCtaShort': '▶ Интерактивное демо',
+        'hero.verifyCta': '🔒 Проверить пакет и запуск →',
         'hero.demoTag': 'БЕЗ УСТАНОВКИ',
         'hero.copyBtn': 'Копировать',
-        'hero.cliNote': '0 записей (<code>--read-only</code>), без логов <code>~/.claude</code> / <code>~/.codex</code> · работает с правами вашего пользователя ОС · <a href="/guide#quickstart" style="color:#6ee7b7; font-weight:700;">🔒 Проверить пакет и запуск →</a>',
+        'hero.cliNote': 'Первый запуск скачивает пакет с npm · после старта: <code>0</code> записей и <code>0</code> чтения логов · права чтения как у пользователя ОС (отдельный UID/контейнер для изоляции ФС).',
         'hero.socketTitle': 'Добавить --tmux-socket agents для изоляции от соседних prod SSH-панелей',
         'qr.title': '📱 Открыть мобильную PWA-версию',
         'qr.sub': 'Наведи камеру iPhone или Android на QR-код — откроется мобильный Command Deck:',
@@ -3565,12 +3595,12 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sim.card3Fleet': 'ЖДЁТ ВВОДА: npx playwright test — 3 варианта распарсены для HITL в 1 клик.',
         'sim.ganttTitle': '📊 ДИАГРАММА ГАНТА • ПОСЛЕДНИЕ 6Ч (ШТРИХОВКА = ОЖИДАНИЕ)',
         'sim.inspector': 'ИНСПЕКТОР И HITL',
-        'sim.opt1': '✓ 1. Разрешить npm test один раз (y)',
-        'sim.opt1Fleet': '✓ 1. Разрешить один раз (y)',
+        'sim.opt1': '✓ 1. Разрешить npm test один раз',
+        'sim.opt1Fleet': '✓ 1. Разрешить один раз',
         'sim.opt2': '2. Всегда разрешать в worktree',
-        'sim.opt3': '3. Отменить (esc)',
+        'sim.opt3': '3. Отменить',
         'sim.opt2Short': '▸ Всегда (папка)',
-        'sim.opt3Short': '✕ Отменить (esc)',
+        'sim.opt3Short': '✕ Отменить',
         'sim.auditTitle': 'ЖУРНАЛ ДЕЙСТВИЙ (POSTCONDITION)',
         'sec.eyebrow': 'ГАРАНТИИ БЕЗОПАСНОСТИ И ПРИВАТНОСТИ',
         'sec.title': 'Локально по умолчанию. Без облачных ловушек.',
@@ -3586,22 +3616,27 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sec.g6.t': 'Вкладки браузера не управляют вашими терминалами',
         'sec.g6.d': 'Локальный мост HTTP→tmux проверяет Host и Origin каждого запроса и требует аутентификации сессии процесса. Кнопки быстрых действий (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>) — CSRF и DNS-rebinding из других вкладок отклоняются.',
         'sec.g7.t': 'Проверяемая цепочка поставки и аудит за 30 секунд',
-        'sec.g7.d': '0 внешних npm-зависимостей и подписанный провенанс npm через Sigstore (GitHub Actions OIDC). Проверьте через <code>npm audit signatures</code> и <code>dist.attestations</code> (<a href="/guide#quickstart">готовая команда в Гайде</a>), изучите <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.24.2" target="_blank" rel="noopener">исходный тег v3.24.2</a> или сообщите о проблеме в <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
+        'sec.g7.d': '0 внешних npm-зависимостей и подписанный провенанс npm через Sigstore (GitHub Actions OIDC). Проверьте через <code>npm audit signatures</code> и <code>dist.attestations</code> (<a href="/guide#quickstart">готовая команда в Гайде</a>), изучите <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.25.0" target="_blank" rel="noopener">исходный тег v3.25.0</a> или сообщите о проблеме в <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
         'sec.g5.t': 'Честное локальное хранение',
         'sec.g5.d': 'По умолчанию локальные файлы смен и восстановления хранятся в открытом виде с правами только владельца (0600); для мультихостового хранилища восстановления доступно опциональное шифрование AES-256-GCM.',
         'pain.eyebrow': '4–8 ПАРАЛЛЕЛЬНЫХ АГЕНТОВ В TMUX',
         'pain.title': 'Почему работа с несколькими агентами ломается',
         'pain.desc': 'Один ИИ-агент в редакторе работает предсказуемо. Как только в tmux параллельно крутятся 4–8 сессий в разных worktree, блокировки, перегрев контекста и расход уходят в чёрный ящик.',
-        'pain.badTitle': 'Без RigCommander: хаос',
-        'pain.bad1': '<b>Слепые прыжки по терминалам:</b> перебор detached tmux-панелей в поисках того, кто заблокирован или ждёт ввода.',
-        'pain.bad2': '<b>Тихие зависания на промптах:</b> агент простаивает часами на меню подтверждения, которое вы не заметили.',
-        'pain.bad3': '<b>Циклы переделок и простои:</b> QA возвращает PR 5 раз подряд, сжигая сотни тысяч токенов без видимости узких мест.',
-        'pain.bad4': '<b>Слепой расход и команды без сверки:</b> не видно расхода $ по агентам и сессиям, % кэша и эффекта от /compact.',
-        'pain.goodTitle': 'С RigCommander: детерминированный контроль',
-        'pain.good1': '<b>Единая карта всех агентов:</b> автообнаружение Claude Code, Codex CLI, Gemini CLI и <code>tmux</code> плюс Гант задач (<code>G</code>) для поиска простоев.',
-        'pain.good2': '<b>HITL в 1 клик с защитой:</b> видите живую команду <code>tmux</code> до клика; быстрые клавиши идут по allowlist с защитой от дублей и проверкой результата.',
-        'pain.good3': '<b>Контроль контекста и бюджета:</b> перегрев ≥75% виден сразу с <code>/compact</code> в 1 клик, циклы QA подсвечены, локальный авто-тормоз ограничивает расход.',
-        'pain.good4': '<b>Ясная экономика и старт без записи:</b> сравнение подписки (<code>SUB</code>) и API (<code>PAYG</code>), безопасный старт через <code>--read-only</code> и логи только локально.',
+        'pain.hTopic': 'Сценарий',
+        'pain.r1Topic': 'Ожидание',
+        'pain.r2Topic': 'Подтверждения (HITL)',
+        'pain.r3Topic': 'Контекст и QA',
+        'pain.r4Topic': 'Расход и старт',
+        'pain.badTitle': 'Только tmux',
+        'pain.bad1': 'Ручной обход detached-панелей в поисках того, кто заблокирован или простаивает.',
+        'pain.bad2': 'Агент часами ждёт меню подтверждения в фоновой панели, которую вы не открывали.',
+        'pain.bad3': 'Перегрев окна и возвраты QA сжигают сотни тысяч токенов незаметно.',
+        'pain.bad4': 'Не видно расхода <code>$</code> по сессиям, % кэша и эффекта от <code>/compact</code>.',
+        'pain.goodTitle': 'С RigCommander',
+        'pain.good1': '<b>Единая карта флота:</b> автообнаруживает Claude Code, Codex CLI, Gemini CLI и tmux и сразу выделяет ожидающих.',
+        'pain.good2': '<b>Команда и пересечение worktree видны до клика:</b> быстрые клавиши идут по allowlist с проверкой результата.',
+        'pain.good3': '<b>Сигнал ≥75% CTX и циклы QA:</b> <code>/compact</code> в 1 клик и подсветка возвратов на Ганте (<code>G</code>).',
+        'pain.good4': '<b>Первый осмотр в <code>--read-only</code> и локальный учёт $:</b> <code>SUB</code> vs <code>PAYG</code> и авто-тормоз бюджета.',
         'cmp.title': 'Обычный tmux vs Облачная трассировка vs RigCommander',
         'cmp.sub': 'РАЗНЫЕ ЗАДАЧИ • ВЗАИМОДОПОЛНЯЮЩИЙ СТЕК',
         'cmp.h0': 'Критерий',
@@ -3615,7 +3650,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'cmp.r2.k': 'Установка и правки кода',
         'cmp.r2.c1': 'Ручной attach и переключение между панелями',
         'cmp.r2.c2': 'Встраивание SDK, API-ключи и облачный аккаунт',
-        'cmp.r2.c3': '<code>npx rig-commander@3.24.2 --read-only</code> (0 правок кода, 0 npm-зависимостей)',
+        'cmp.r2.c3': '<code>npx rig-commander@3.25.0 --read-only</code> (0 правок кода, 0 npm-зависимостей)',
         'cmp.r3.k': 'Зависшие промпты и управление',
         'cmp.r3.c1': 'Ручной обход каждой панели в поисках зависания',
         'cmp.r3.c2': 'Только дашборды чтения (нет ответа в терминал)',
@@ -3755,7 +3790,7 @@ $ npx playwright test e2e/boundaries.spec.ts
 
     let heroUseIsolatedSocket = false;
     function getHeroCliCommand() {
-      const base = 'npx rig-commander@3.24.2 --read-only --no-session-logs';
+      const base = 'npx rig-commander@3.25.0 --read-only --no-session-logs';
       return heroUseIsolatedSocket ? `${base} --tmux-socket agents` : base;
     }
     function toggleHeroSocket() {
@@ -3767,8 +3802,8 @@ $ npx playwright test e2e/boundaries.spec.ts
       if (ico) ico.textContent = heroUseIsolatedSocket ? '✓' : '+';
       if (txt) {
         txt.innerHTML = heroUseIsolatedSocket
-          ? 'npx rig-commander@3.24.2 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span>'
-          : 'npx rig-commander@3.24.2 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>';
+          ? 'npx rig-commander@3.25.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span>'
+          : 'npx rig-commander@3.25.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>';
       }
     }
     function copyHeroCli() {
@@ -4038,7 +4073,7 @@ $ npx playwright test e2e/boundaries.spec.ts
 
     // Auto-Update Watcher on Website (checks npmjs.org/rig-commander/latest via CORS)
     let landingUpdateState = {
-      currentVersion: ((document.querySelector('meta[name="app-version"]') || {}).content || '3.24.2').trim(),
+      currentVersion: ((document.querySelector('meta[name="app-version"]') || {}).content || '3.25.0').trim(),
       latestVersion: '',
       updateAvailable: false,
       releaseUrl: 'https://www.npmjs.com/package/rig-commander'

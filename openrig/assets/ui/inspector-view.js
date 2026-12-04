@@ -397,7 +397,15 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     const keyHintTag = (opt.keyStroke && !hasInlineParenKey)
       ? `<span class="hitl-key-chip" aria-hidden="true">→ ${escapeHtml(opt.keyStroke)}</span>`
       : '';
-    const labelHtml = `${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${optionTextHtml}</span>${alwaysTag}${keyHintTag}`;
+    const effectSublineHtml = (!isAlways && opt.keyStroke)
+      ? (() => {
+          const effKey = opt.isCancel
+            ? (ctx.isLive === false ? 'insp.hitlBtnEffectCancelDemo' : 'insp.hitlBtnEffectCancelLive')
+            : (ctx.isLive === false ? 'insp.hitlBtnEffectAllowDemo' : 'insp.hitlBtnEffectAllowLive');
+          return `<span class="hitl-btn-effect">${escapeHtml(td(effKey, { key: opt.keyStroke, seat: shortName }))}</span>`;
+        })()
+      : '';
+    const labelHtml = `<span class="hitl-btn-main">${countdown}${icon} <b>${escapeHtml(badgeText)}</b> <span class="hitl-option-label">${optionTextHtml}</span>${alwaysTag}${keyHintTag}</span>${effectSublineHtml}`;
     const btnTitle = isAlways ? `${opt.fullText} (${opt.keyStroke}) — ${td('insp.hitlAlwaysScopeNote')}` : `${opt.fullText} (${opt.keyStroke})`;
     return `<button type="button" class="${cls}" title="${escapeHtml(btnTitle)}" data-seat="${escapeHtml(seatId)}" data-key="${escapeHtml(opt.keyStroke)}" data-status="${escapeHtml(statusElId)}"${confirmAttrs}${lockAttrs} onclick="triggerPromptOption(this)">${labelHtml}</button>`;
   };
@@ -425,9 +433,6 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const truncatedNoteHtml = options.some(opt => /\.{3}|…/.test(opt.fullText))
     ? `<span class="hitl-always-note">${escapeHtml(td('insp.hitlTruncatedScopeNote'))}</span>`
     : '';
-  const clickEffectHtml = primaryOpt && primaryOpt.keyStroke
-    ? `<div class="hitl-click-effect">${escapeHtml(td(ctx.isLive === false ? 'insp.hitlClickEffectDemo' : 'insp.hitlClickEffectLive', { key: primaryOpt.keyStroke, seat: shortName }))}</div>`
-    : '';
   const permDisclosureHtml = alwaysOpts.length > 0
     ? `<details class="hitl-perm-disclosure"><summary class="hitl-perm-summary">▸ ${escapeHtml(td('insp.hitlPermDisclosure'))}</summary><div class="hitl-perm-body"><div class="hitl-option-list hitl-perm-list">${alwaysOpts.map(opt => renderOptBtn(opt, false)).join('')}</div><span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span></div></details>`
     : '';
@@ -439,7 +444,6 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
       ${banner}
       ${termContextHtml}
       ${guardBannerHtml}
-      ${clickEffectHtml}
       <span class="hitl-options-kicker" style="font-family:var(--font-mono); font-size:10.5px; color:#fbbf24; font-weight:800;">${td('insp.promptOptions')}</span>
       ${scopeStepperHtml}
       <div class="hitl-option-list">${optionsHtml}</div>

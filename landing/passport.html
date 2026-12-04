@@ -561,7 +561,7 @@
         <span>·</span>
         <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener"><span data-lang-block="ru">Сообщить об уязвимости</span><span data-lang-block="en">Security Advisories</span></a>
         <span>·</span>
-        <a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:#6ee7b7;">565/565 PASS (CI) ↗</a>
+        <a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:#6ee7b7;">567/567 PASS (CI) ↗</a>
         <span>·</span>
         <a href="https://github.com/Vedariy/rig-commander/tree/v{{APP_VERSION}}/tests" target="_blank" rel="noopener"><span data-lang-block="ru">Тесты v{{APP_VERSION}}</span><span data-lang-block="en">Tests v{{APP_VERSION}}</span></a>
       </div>
@@ -577,51 +577,51 @@
         <table>
           <thead>
             <tr>
-              <th data-i18n="sg.c1">Guarantee</th>
-              <th data-i18n="sg.c2">Default Behavior &amp; Boundary</th>
-              <th data-i18n="sg.c3">Mode / Verification</th>
+              <th data-i18n="sg.c1">Guarantee &amp; Mode</th>
+              <th data-i18n="sg.c2">Behavior &amp; Boundary</th>
+              <th data-i18n="sg.c3">Verify</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><b><span data-lang-block="en">Loopback &amp; Zero Telemetry</span><span data-lang-block="ru">Только 127.0.0.1 и 0 телеметрии</span></b></td>
-              <td><span data-lang-block="en">Once started, the RigCommander process binds strictly to <code>127.0.0.1</code> with 0 outbound network requests by default — no cloud account, no hidden telemetry upload.</span><span data-lang-block="ru">После старта процесс RigCommander слушает строго <code>127.0.0.1</code> и делает 0 исходящих сетевых запросов по умолчанию — без облачного аккаунта и скрытой телеметрии.</span></td>
-              <td><span class="badge-ok"><span data-lang-block="en">BY DEFAULT</span><span data-lang-block="ru">ПО УМОЛЧАНИЮ</span></span></td>
+              <td><b><span data-lang-block="en">Loopback &amp; Zero Telemetry</span><span data-lang-block="ru">Только 127.0.0.1 и 0 телеметрии</span></b><div style="margin-top:4px;"><span class="badge-ok"><span data-lang-block="en">BY DEFAULT</span><span data-lang-block="ru">ПО УМОЛЧАНИЮ</span></span></div></td>
+              <td><span data-lang-block="en">Once started, the process binds strictly to <code>127.0.0.1</code> with 0 outbound network requests — no cloud account and no hidden telemetry upload.</span><span data-lang-block="ru">После старта процесс слушает строго <code>127.0.0.1</code> и делает 0 исходящих сетевых запросов — без облачного аккаунта и скрытой телеметрии.</span></td>
+              <td style="white-space:nowrap;"><a href="https://github.com/Vedariy/rig-commander/tree/v{{APP_VERSION}}/tests" target="_blank" rel="noopener" style="color:#7dd3fc; font-family:var(--font-mono); font-size:11px; font-weight:700;"><span data-lang-block="en">Loopback tests ↗</span><span data-lang-block="ru">Тест loopback ↗</span></a></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">Zero-Write Inspection Flag</span><span data-lang-block="ru">Безопасный режим без записи</span></b></td>
-              <td><span data-lang-block="en">First-time <code>npx</code> fetches the package from npm; once launched with <code>npx rig-commander@{{APP_VERSION}} --read-only</code>, RigCommander performs <strong>0</strong> terminal writes, <strong>0</strong> disk writes, and <strong>0</strong> outbound network calls — all mutating routes return <code>403</code>.</span><span data-lang-block="ru">При первом запуске сам <code>npx</code> загружает пакет из реестра npm; после старта процесс <code>npx rig-commander@{{APP_VERSION}} --read-only</code> делает <strong>0</strong> записей в терминал, <strong>0</strong> записей на диск и <strong>0</strong> исходящих запросов — все мутирующие маршруты возвращают <code>403</code>.</span></td>
-              <td><span class="badge-ok"><span data-lang-block="en">WITH --read-only</span><span data-lang-block="ru">С --read-only</span></span></td>
+              <td><b><span data-lang-block="en">Zero-Write Inspection Flag</span><span data-lang-block="ru">Режим осмотра без записи</span></b><div style="margin-top:4px;"><span class="badge-ok"><span data-lang-block="en">WITH --read-only</span><span data-lang-block="ru">С --read-only</span></span></div></td>
+              <td><span data-lang-block="en"><strong>Install step:</strong> first <code>npx</code> downloads the package from npm. <strong>After start:</strong> <code>--read-only</code> enforces <strong>0</strong> terminal writes, <strong>0</strong> disk writes, and <strong>0</strong> outbound calls (all mutating routes return <code>403</code>).</span><span data-lang-block="ru"><strong>Загрузка:</strong> первый <code>npx</code> скачивает пакет с npm. <strong>После старта:</strong> <code>--read-only</code> даёт <strong>0</strong> записей в терминал, <strong>0</strong> записей на диск и <strong>0</strong> исходящей сети (все POST → <code>403</code>).</span></td>
+              <td style="white-space:nowrap;"><a href="/guide#quickstart" style="color:#6ee7b7; font-family:var(--font-mono); font-size:11px; font-weight:700;"><span data-lang-block="en">Guide step 3 →</span><span data-lang-block="ru">Гайд: шаг 3 →</span></a></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">Local HTTP→TMUX CSRF &amp; DNS-Rebinding Protection</span><span data-lang-block="ru">Защита HTTP→TMUX от CSRF и DNS-rebinding</span></b></td>
-              <td><span data-lang-block="en">Strict <code>Host</code> and <code>Origin</code> checks plus a random per-process session token injected into loopback page load (required on mutating routes) — a malicious browser tab cannot drive your local terminals. Quick-action buttons (<code>1 / 2 / 3 / ← / → / ↑ / ↓ / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>).</span><span data-lang-block="ru">Строгие проверки <code>Host</code> и <code>Origin</code> плюс случайный токен сессии процесса, выдаваемый локальной странице на <code>127.0.0.1</code> (обязателен для мутирующих маршрутов) — вредоносная вкладка браузера не сможет управлять вашими терминалами. Кнопки быстрых действий (<code>1 / 2 / 3 / ← / → / ↑ / ↓ / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>).</span></td>
-              <td><span class="badge-ok"><span data-lang-block="en">BY DEFAULT</span><span data-lang-block="ru">ПО УМОЛЧАНИЮ</span></span></td>
+              <td><b><span data-lang-block="en">Local HTTP→TMUX CSRF &amp; DNS-Rebinding Guard</span><span data-lang-block="ru">Защита HTTP→TMUX от CSRF и DNS-rebinding</span></b><div style="margin-top:4px;"><span class="badge-ok"><span data-lang-block="en">BY DEFAULT</span><span data-lang-block="ru">ПО УМОЛЧАНИЮ</span></span></div></td>
+              <td><span data-lang-block="en">Strict <code>Host</code> and <code>Origin</code> checks plus a per-process session token injected on loopback page load — other browser tabs cannot drive local terminals. Quick keys are strictly allowlisted; manual command input requires explicit typing + confirmation.</span><span data-lang-block="ru">Строгие проверки <code>Host</code> и <code>Origin</code> плюс токен сессии процесса на <code>127.0.0.1</code> — чужая вкладка браузера не сможет управлять терминалами. Быстрые клавиши ограничены allowlist; ручной ввод требует явного набора и подтверждения.</span></td>
+              <td style="white-space:nowrap;"><a href="https://github.com/Vedariy/rig-commander/tree/v{{APP_VERSION}}/tests" target="_blank" rel="noopener" style="color:#7dd3fc; font-family:var(--font-mono); font-size:11px; font-weight:700;"><span data-lang-block="en">CSRF/Origin tests ↗</span><span data-lang-block="ru">Тест CSRF/Origin ↗</span></a></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">Verified Supply Chain &amp; 30-Second Audit</span><span data-lang-block="ru">Проверяемая цепочка поставки и аудит за 30 секунд</span></b></td>
-              <td><span data-lang-block="en">0 runtime npm dependencies and signed <strong>npm Sigstore Provenance</strong> (GitHub Actions OIDC). Verify the exact artifact in a clean temp directory without running code (<code>npm install --ignore-scripts rig-commander@{{APP_VERSION}} &amp;&amp; npm audit signatures</code>, or inspect <code>npm view rig-commander@{{APP_VERSION}} dist.attestations</code>), audit the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener">v{{APP_VERSION}} source tag</a>, and report problems via <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</span><span data-lang-block="ru">0 внешних npm-зависимостей и подписанный <strong>провенанс npm (Sigstore)</strong> через GitHub Actions OIDC. Проверьте конкретный артефакт в пустом временном каталоге без исполнения кода (<code>npm install --ignore-scripts rig-commander@{{APP_VERSION}} &amp;&amp; npm audit signatures</code> или <code>npm view rig-commander@{{APP_VERSION}} dist.attestations</code> — полный однострочник в <a href="/guide#quickstart">Гайде</a>), изучите <a href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener">исходный тег v{{APP_VERSION}}</a> и сообщайте о проблемах в <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</span></td>
-              <td><span class="badge-ok">SIGSTORE</span></td>
+              <td><b><span data-lang-block="en">Verified Supply Chain &amp; 30-Second Audit</span><span data-lang-block="ru">Цепочка поставки и аудит за 30 секунд</span></b><div style="margin-top:4px;"><span class="badge-ok">SIGSTORE</span></div></td>
+              <td><span data-lang-block="en">0 runtime npm dependencies and signed <strong>npm Sigstore Provenance</strong> (GitHub Actions OIDC). Verify the artifact with <code>--ignore-scripts</code> &amp; <code>npm audit signatures</code> before running any code.</span><span data-lang-block="ru">0 внешних npm-зависимостей и подписанный <strong>провенанс npm (Sigstore)</strong> через GitHub Actions OIDC. Проверяйте артефакт через <code>--ignore-scripts</code> и <code>npm audit signatures</code> до запуска кода.</span></td>
+              <td style="white-space:nowrap;"><a href="/guide#quickstart" style="color:#6ee7b7; font-family:var(--font-mono); font-size:11px; font-weight:700;"><span data-lang-block="en">Guide step 1 →</span><span data-lang-block="ru">Гайд: шаг 1 →</span></a><div style="margin-top:3px;"><a href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener" style="color:#94a3b8; font-family:var(--font-mono); font-size:10.5px;"><span data-lang-block="en">Tag v{{APP_VERSION}} ↗</span><span data-lang-block="ru">Тег v{{APP_VERSION}} ↗</span></a></div></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">Opt-In Integrations &amp; TOCTOU Drift Guard</span><span data-lang-block="ru">Внешние модули opt-in и защита TOCTOU</span></b></td>
-              <td><span data-lang-block="en">Remote HTTPS tunnel/PWA pairing, Telegram bridge, Auto-Consent, and optional AI Evaluator are strictly OFF by default until explicitly configured. Before any optional Auto-Consent keypress fires after the 3s grace window, RigCommander re-captures the live terminal and verifies a SHA-256 prompt hash — if the prompt changed by a single character, dispatch aborts with zero writes.</span><span data-lang-block="ru">Удалённый HTTPS-туннель/PWA, Telegram-мост, Auto-Consent и опциональный AI-оценщик строго ВЫКЛЮЧЕНЫ по умолчанию. Перед срабатыванием любого опционального авто-подтверждения после 3-секундного окна отмены RigCommander повторно снимает живой экран терминала и сверяет SHA-256 хэш промпта — если запрос изменился хотя бы на один символ, отправка отменяется с нулём записей.</span></td>
-              <td><span class="badge-sec"><span data-lang-block="en">AFTER OPT-IN</span><span data-lang-block="ru">ПОСЛЕ ВКЛЮЧЕНИЯ</span></span></td>
+              <td><b><span data-lang-block="en">Opt-In Modules &amp; TOCTOU Drift Guard</span><span data-lang-block="ru">Внешние модули opt-in и защита TOCTOU</span></b><div style="margin-top:4px;"><span class="badge-sec"><span data-lang-block="en">AFTER OPT-IN</span><span data-lang-block="ru">ПОСЛЕ ВКЛЮЧЕНИЯ</span></span></div></td>
+              <td><span data-lang-block="en">Remote HTTPS tunnel/PWA, Telegram bridge, Auto-Consent, and optional AI Evaluator stay strictly OFF until enabled. Optional Auto-Consent re-captures the terminal after the 3s grace window and verifies a SHA-256 prompt hash before sending (0 writes on drift).</span><span data-lang-block="ru">Удалённый туннель/PWA, Telegram-мост, Auto-Consent и AI-оценщик строго ВЫКЛ по умолчанию. Перед отправкой опционального авто-подтверждения после 3с окна паузы переснимается экран и сверяется SHA-256 хэш промпта (0 записей при дрейфе).</span></td>
+              <td style="white-space:nowrap;"><a href="https://github.com/Vedariy/rig-commander/tree/v{{APP_VERSION}}/tests" target="_blank" rel="noopener" style="color:#7dd3fc; font-family:var(--font-mono); font-size:11px; font-weight:700;"><span data-lang-block="en">TOCTOU drift tests ↗</span><span data-lang-block="ru">Тест дрейфа TOCTOU ↗</span></a></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">TMUX Scope Isolation, Live SSE Redaction &amp; Log Scope</span><span data-lang-block="ru">Изоляция TMUX, редакция SSE и область логов</span></b></td>
-              <td><span data-lang-block="en">API keys, Bearer/JWT tokens, PEM blocks, and <code>.env</code> secrets are masked server-side before live <code>/api/capture</code> or <code>/api/capture/stream</code> SSE reaches the browser (opt out via <code>--raw-capture</code>); live captures stay in tab memory only. Pass <code>--tmux-socket &lt;name&gt;</code> (<code>tmux -L</code>) or <code>--tmux-session &lt;list&gt;</code> allowlist so non-agent/prod SSH panes are never scraped (<code>403</code>), and pass <code>--no-session-logs</code> to skip reading <code>~/.claude/</code> and <code>~/.codex/</code> completely.</span><span data-lang-block="ru">API-ключи, Bearer/JWT-токены, PEM-блоки и секреты <code>.env</code> маскируются на сервере до передачи живого экрана по <code>/api/capture</code> и SSE <code>/api/capture/stream</code> (отключается через <code>--raw-capture</code>); живой вывод хранится только в памяти вкладки. Передайте <code>--tmux-socket &lt;name&gt;</code> (<code>tmux -L</code>) или allowlist <code>--tmux-session &lt;list&gt;</code>, чтобы prod SSH-панели вообще не сканировались (<code>403</code>), и <code>--no-session-logs</code>, чтобы не открывать <code>~/.claude/</code> и <code>~/.codex/</code>.</span></td>
-              <td><span class="badge-ok"><span data-lang-block="en">BY DEFAULT</span><span data-lang-block="ru">ПО УМОЛЧАНИЮ</span></span></td>
+              <td><b><span data-lang-block="en">TMUX Scope Isolation, SSE Redaction &amp; Log Scope</span><span data-lang-block="ru">Изоляция TMUX, редакция SSE и логи</span></b><div style="margin-top:4px;"><span class="badge-ok"><span data-lang-block="en">BY DEFAULT</span><span data-lang-block="ru">ПО УМОЛЧАНИЮ</span></span></div></td>
+              <td><span data-lang-block="en">API keys, Bearer/JWT, PEM blocks, and <code>.env</code> secrets are masked before live SSE reaches the browser (in-memory only; isolate unrecognized secrets via <code>--tmux-socket</code>). Use <code>--tmux-socket</code> / <code>--tmux-session</code> to exclude prod SSH panes (<code>403</code>) and <code>--no-session-logs</code> to skip <code>~/.claude/</code> &amp; <code>~/.codex/</code>.</span><span data-lang-block="ru">API-ключи, Bearer/JWT, PEM и секреты <code>.env</code> маскируются до отправки по SSE (только в памяти вкладки; нестандартные секреты изолируйте через <code>--tmux-socket</code>). Флаги <code>--tmux-socket</code> / <code>--tmux-session</code> исключают prod SSH (<code>403</code>), а <code>--no-session-logs</code> не открывает <code>~/.claude/</code> и <code>~/.codex/</code>.</span></td>
+              <td style="white-space:nowrap;"><a href="/guide#quickstart" style="color:#6ee7b7; font-family:var(--font-mono); font-size:11px; font-weight:700;"><span data-lang-block="en">Guide step 2 →</span><span data-lang-block="ru">Гайд: шаг 2 →</span></a></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">Automatic Secret Redaction &amp; Automated Verification</span><span data-lang-block="ru">Автоматическая редакция секретов и автотесты</span></b></td>
-              <td><span data-lang-block="en">API keys, tokens, PEM blocks, and local paths are masked before shift-history writes, exports, or optional evaluator calls. Automated tests (<code>npm test</code>) verify <code>--read-only</code> zero-write, live SSE &amp; export secret redaction, <code>--no-session-logs</code> isolation, CSRF/Origin guards, and TOCTOU drift aborts.</span><span data-lang-block="ru">API-ключи, токены, PEM-блоки и локальные пути маскируются до записи истории смен, экспортов и вызовов опциональных оценщиков. Набор открытых автотестов (<code>npm test</code>) проверяет нулевую запись <code>--read-only</code>, редакцию секретов в SSE и экспортах, изоляцию <code>--no-session-logs</code>, защиту CSRF/Origin и отмену при дрейфе TOCTOU.</span></td>
-              <td><span class="badge-ok">TESTED</span></td>
+              <td><b><span data-lang-block="en">Secret Redaction &amp; Automated Verification</span><span data-lang-block="ru">Редакция секретов и автотесты</span></b><div style="margin-top:4px;"><span class="badge-ok">567 PASS</span></div></td>
+              <td><span data-lang-block="en">Keys, tokens, PEM blocks, and local paths are masked before shift-history writes, exports, or optional evaluator calls. Automated suite (<code>npm test</code>) verifies <code>--read-only</code> zero-write, SSE &amp; export redaction, <code>--no-session-logs</code> isolation, CSRF/Origin guards, and TOCTOU aborts.</span><span data-lang-block="ru">Ключи, токены, PEM и локальные пути маскируются до записи истории смен, экспортов и вызовов оценщиков. Автотесты (<code>npm test</code>) проверяют нулевую запись <code>--read-only</code>, редакцию в SSE и экспортах, изоляцию <code>--no-session-logs</code>, защиту CSRF/Origin и отмену при дрейфе TOCTOU.</span></td>
+              <td style="white-space:nowrap;"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:#6ee7b7; font-family:var(--font-mono); font-size:11px; font-weight:700;">CI 567/567 ↗</a></td>
             </tr>
             <tr>
-              <td><b><span data-lang-block="en">Honest Local Storage, Opt-In E2EE Vault &amp; Maintainer</span><span data-lang-block="ru">Локальное хранение, E2EE-хранилище и мейнтейнер</span></b></td>
-              <td><span data-lang-block="en">By default, local recovery and shift files are plaintext with owner-only OS permissions (<code>0600</code>); opt-in <strong>AES-256-GCM</strong> encrypted multi-host recovery vaults are available via passphrase with per-host partitions and Lamport clocks. Maintained openly under MIT by <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>; report bugs or security disclosures via <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub Issues</a> or <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener">GitHub Security Advisories</a>.</span><span data-lang-block="ru">По умолчанию локальные файлы смен и восстановления хранятся в открытом виде с правами только владельца (<code>0600</code>); для мультихостового восстановления доступно опциональное шифрование <strong>AES-256-GCM</strong> с партициями по хостам и часами Лампорта. Открытый проект под лицензией MIT, мейнтейнер <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>; баги и уязвимости принимаются через <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub Issues</a> и <a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener">GitHub Security Advisories</a>.</span></td>
-              <td><span class="badge-sec">0600 / E2EE</span></td>
+              <td><b><span data-lang-block="en">Honest Local Storage, Opt-In E2EE Vault &amp; Maintainer</span><span data-lang-block="ru">Локальное хранение, E2EE и мейнтейнер</span></b><div style="margin-top:4px;"><span class="badge-sec">0600 / E2EE</span></div></td>
+              <td><span data-lang-block="en">By default, local recovery and shift files are plaintext with owner-only permissions (<code>0600</code>); opt-in <strong>AES-256-GCM</strong> encrypted multi-host vaults are available via passphrase. Open-source MIT project maintained by <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>.</span><span data-lang-block="ru">По умолчанию локальные файлы смен и восстановления хранятся в открытом виде с правами только владельца (<code>0600</code>); для мультихоста доступно опциональное шифрование <strong>AES-256-GCM</strong>. Открытый MIT-проект, мейнтейнер <a href="https://github.com/Vedariy" target="_blank" rel="noopener">@Vedariy</a>.</span></td>
+              <td style="white-space:nowrap;"><a href="https://github.com/Vedariy/rig-commander/security/advisories/new" target="_blank" rel="noopener" style="color:#7dd3fc; font-family:var(--font-mono); font-size:11px; font-weight:700;">Advisories ↗</a><div style="margin-top:3px;"><a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener" style="color:#94a3b8; font-family:var(--font-mono); font-size:10.5px;">GitHub Issues ↗</a></div></td>
             </tr>
           </tbody>
         </table>
@@ -651,7 +651,7 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label" data-i18n="kpi.tests.l">Автотесты</div>
-          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">565 / 565 PASS ↗</a></div>
+          <div class="kpi-val" style="color:var(--emerald);"><a href="https://github.com/Vedariy/rig-commander/actions" target="_blank" rel="noopener" style="color:inherit; text-decoration:underline; text-underline-offset:3px;">567 / 567 PASS ↗</a></div>
           <div class="kpi-note" data-i18n="kpi.tests.n">72 тестовых набора • ~3.5s локально</div>
         </div>
         <div class="kpi-card">
@@ -893,7 +893,7 @@
     <section id="quality">
       <div class="sec-head">
         <h2 data-i18n="s5.title">5. Верификация, тестирование и запуск</h2>
-        <span class="sec-tag">NODE --TEST • 565/565 PASS</span>
+        <span class="sec-tag">NODE --TEST • 567/567 PASS</span>
       </div>
       <table>
         <thead>
@@ -975,9 +975,9 @@
         'kpi.sec.l': 'Граница доверия',
         'kpi.sec.n': 'Local-Only • Signed Sessions • Idempotent',
         's1.title': '1. Контекст системы, гарантии и границы доверия (C4 Level 1)',
-        'sg.c1': 'Гарантия',
-        'sg.c2': 'Поведение по умолчанию и границы',
-        'sg.c3': 'Режим / Проверка',
+        'sg.c1': 'Гарантия и режим',
+        'sg.c2': 'Поведение и граница',
+        'sg.c3': 'Проверка',
         'svg.op': '👤 ОПЕРАТОР',
         'svg.opSub': 'ПК / Телефон PWA',
         'svg.opProto': 'SSE • QR+PIN • TG',
@@ -1053,9 +1053,9 @@
         'kpi.sec.l': 'Trust Boundary',
         'kpi.sec.n': 'Local-Only • Signed Sessions • Idempotent',
         's1.title': '1. System Context, Security Guarantees & Trust Boundaries (C4 Level 1)',
-        'sg.c1': 'Guarantee',
-        'sg.c2': 'Default Behavior & Boundary',
-        'sg.c3': 'Mode / Verification',
+        'sg.c1': 'Guarantee & Mode',
+        'sg.c2': 'Behavior & Boundary',
+        'sg.c3': 'Verify',
         'svg.op': '👤 OPERATOR',
         'svg.opSub': 'Desktop / Phone PWA',
         'svg.opProto': 'SSE Push • QR+PIN • TG',

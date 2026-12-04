@@ -305,39 +305,40 @@
     .hero {
       background: linear-gradient(135deg, rgba(10, 18, 36, 0.94), rgba(8, 28, 48, 0.78));
       border: 1px solid var(--border-bright);
-      border-radius: 16px;
-      padding: 18px 22px 16px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
     }
     .eyebrow {
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
-      letter-spacing: 1.1px;
+      letter-spacing: 1px;
       color: var(--emerald);
       text-transform: uppercase;
-      margin-bottom: 5px;
+      margin-bottom: 2px;
     }
     .hero h1 {
-      font-size: clamp(22px, 2.8vw, 30px);
+      font-size: clamp(19px, 2.2vw, 24px);
       font-weight: 800;
-      letter-spacing: -0.45px;
-      line-height: 1.16;
-      margin-bottom: 6px;
+      letter-spacing: -0.4px;
+      line-height: 1.15;
+      margin-bottom: 3px;
     }
     .hero-sub {
       color: var(--muted);
-      font-size: 13.5px;
-      max-width: 780px;
+      font-size: 12.5px;
+      max-width: 860px;
       margin-bottom: 0;
+      line-height: 1.38;
     }
 
     section.card {
       scroll-margin-top: 84px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px 24px;
+      border-radius: 14px;
+      padding: 13px 18px;
     }
     .sec-head {
       display: flex;
@@ -742,29 +743,111 @@
     .sg-prereq-bar strong { color: #f8fafc; }
     .sg-prereq-dot { color: #475569; }
     .sg-audit-step-box {
-      margin-bottom: 10px;
-      padding: 10px 12px;
+      margin-bottom: 8px;
+      padding: 8px 11px;
       border-radius: 9px;
       background: rgba(2, 6, 23, 0.62);
-      border: 1px solid rgba(56, 189, 248, 0.28);
+      border: 1px solid rgba(56, 189, 248, 0.26);
     }
     .sg-audit-step-box[hidden] { display: none !important; }
+    .sg-route-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-bottom: 8px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .sg-route-strip b { color: #6ee7b7; }
+    .sg-route-arrow { color: #64748b; }
     .sg-step-kicker {
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 800;
       color: #7dd3fc;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .sg-attest-expect {
-      margin-top: 6px;
-      padding: 6px 9px;
+      margin-top: 5px;
+      padding: 5px 8px;
       border-radius: 6px;
-      background: rgba(16, 185, 129, 0.08);
-      border-left: 3px solid rgba(16, 185, 129, 0.55);
-      font-size: 11.5px;
-      line-height: 1.42;
+      background: rgba(16, 185, 129, 0.07);
+      border-left: 3px solid rgba(16, 185, 129, 0.5);
+      font-size: 11px;
+      line-height: 1.38;
       color: #cbd5e1;
+    }
+    details.sg-expect-details {
+      margin-top: 2px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    details.sg-expect-details > summary {
+      cursor: pointer;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    details.sg-expect-details a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 2px 6px;
+    }
+    details.sg-expect-details > summary::-webkit-details-marker { display: none; }
+    details.sg-expect-details > summary::before { content: '▸'; color: #6ee7b7; }
+    details.sg-expect-details[open] > summary::before { content: '▾'; }
+    details.sg-expect-details > summary:hover { color: #e2e8f0; }
+    .sg-scope-table-wrap {
+      margin-top: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 9px;
+      overflow-x: auto;
+      background: rgba(2, 6, 23, 0.56);
+    }
+    .sg-scope-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .sg-scope-table th {
+      text-align: left;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      background: rgba(15, 23, 42, 0.8);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .sg-scope-table td {
+      padding: 6px 10px;
+      color: #cbd5e1;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      vertical-align: top;
+    }
+    .sg-scope-table tr:last-child td { border-bottom: none; }
+    .sg-scope-table td:first-child {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      width: 24%;
     }
     details.sg-customize-drawer {
       margin-top: 10px;
@@ -1067,7 +1150,7 @@
 
         <!-- INTERACTIVE COMMAND BUILDER -->
         <div class="safe-start">
-          <div class="safe-start-head" style="margin-bottom:8px;">
+          <div class="safe-start-head" style="margin-bottom:6px;">
             <span class="safe-badge" id="sgModeBadge">✓ <span data-lang-block="ru">ОСМОТР БЕЗ ЗАПИСИ В ТЕРМИНАЛ</span><span data-lang-block="en">READ-ONLY INSPECTION (ZERO TERMINAL WRITES)</span></span>
             <span class="safe-start-note" id="sgModeNote">
               <span data-lang-block="ru">после старта процесса все мутирующие маршруты возвращают 403</span>
@@ -1078,91 +1161,94 @@
           <!-- AUDIT STEP 1: VERIFY SIGNATURE (ZERO EXECUTION) -->
           <div class="sg-audit-step-box" id="sgAuditStepA">
             <div class="sg-step-kicker">
-              <span data-lang-block="ru">ШАГ 1 (0 ЗАПУСКА КОДА) · Проверить подпись Sigstore + OIDC без postinstall:</span>
-              <span data-lang-block="en">STEP 1 (0 CODE EXECUTION) · Verify Sigstore provenance with --ignore-scripts:</span>
+              <span data-lang-block="ru">1. Проверить подпись Sigstore без запуска кода (--ignore-scripts):</span>
+              <span data-lang-block="en">1. Verify Sigstore provenance with zero code execution (--ignore-scripts):</span>
             </div>
-            <div class="cmd-row" style="margin:6px 0;">
-              <code id="sgAuditVerifyOnlyCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">RIG_DIR=$(mktemp -d) &amp;&amp; cd "$RIG_DIR" &amp;&amp; npm init -y &gt;/dev/null &amp;&amp; npm install --ignore-scripts rig-commander@{{APP_VERSION}} &amp;&amp; npm audit signatures &amp;&amp; npm view rig-commander@{{APP_VERSION}} dist.attestations</code>
+            <div class="cmd-row" style="margin:4px 0;">
+              <code id="sgAuditVerifyOnlyCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.4;">RIG_DIR=$(mktemp -d) &amp;&amp; cd "$RIG_DIR" &amp;&amp; npm init -y &gt;/dev/null &amp;&amp; npm install --ignore-scripts rig-commander@{{APP_VERSION}} &amp;&amp; npm audit signatures &amp;&amp; npm view rig-commander@{{APP_VERSION}} dist.attestations</code>
               <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyVerifyOnlyBtn" data-copy="RIG_DIR=$(mktemp -d) && cd &quot;$RIG_DIR&quot; && npm init -y >/dev/null && npm install --ignore-scripts rig-commander@{{APP_VERSION}} && npm audit signatures && npm view rig-commander@{{APP_VERSION}} dist.attestations"><span data-lang-block="ru">Копировать шаг 1</span><span data-lang-block="en">Copy step 1</span></button>
             </div>
-            <div class="sg-attest-expect">
-              <span data-lang-block="ru"><strong>Ожидаемый вывод:</strong> <code class="inline">audited 1 package · 1 package has verified registry signatures</code> (0 транзитивных зависимостей). Процесс работает с правами вашего пользователя ОС (для чистого окружения <code class="inline">env -i</code> используйте тестовый пример ниже; для системной изоляции ФС — отдельный UID или контейнер/VM).</span>
-              <span data-lang-block="en"><strong>Expected output:</strong> <code class="inline">audited 1 package · 1 package has verified registry signatures</code> (0 transitive dependencies). Runs under your OS user UID (use the clean-env <code class="inline">env -i</code> test below to strip env vars; use a separate OS user or container/VM for OS-level filesystem isolation).</span>
-              <div><a class="sg-proof-pill" href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener"><span data-lang-block="ru">✓ Открыть исходный тег GitHub v{{APP_VERSION}} ↗</span><span data-lang-block="en">✓ Inspect GitHub release tag v{{APP_VERSION}} ↗</span></a></div>
-            </div>
+            <details class="sg-expect-details">
+              <summary><span data-lang-block="ru">Ожидаемый вывод: audited 1 package · verified signatures · repo Vedariy/rig-commander (publish.yml)</span><span data-lang-block="en">Expected: audited 1 package · verified signatures · repo Vedariy/rig-commander (publish.yml)</span></summary>
+              <div class="sg-attest-expect">
+                <span data-lang-block="ru">0 транзитивных зависимостей; аттестация OIDC ссылается на <code class="inline">github.com/Vedariy/rig-commander</code> и workflow <code class="inline">.github/workflows/publish.yml</code>. <a href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener">Открыть тег v{{APP_VERSION}} ↗</a> <a href="https://github.com/Vedariy/rig-commander/tree/v{{APP_VERSION}}/tests" target="_blank" rel="noopener">Тесты v{{APP_VERSION}} ↗</a></span>
+                <span data-lang-block="en">0 transitive deps; OIDC attestation points to <code class="inline">github.com/Vedariy/rig-commander</code> and workflow <code class="inline">.github/workflows/publish.yml</code>. <a href="https://github.com/Vedariy/rig-commander/releases/tag/v{{APP_VERSION}}" target="_blank" rel="noopener">GitHub tag v{{APP_VERSION}} ↗</a> <a href="https://github.com/Vedariy/rig-commander/tree/v{{APP_VERSION}}/tests" target="_blank" rel="noopener">v{{APP_VERSION}} tests ↗</a></span>
+              </div>
+            </details>
           </div>
 
           <!-- AUDIT STEP 2: LIST PANES PREFLIGHT (SEPARATE STEP, 0 CAPTURE-PANE) -->
           <div class="sg-audit-step-box" id="sgAuditStepB">
             <div class="sg-step-kicker">
-              <span data-lang-block="ru">ШАГ 2 · Посмотреть список панелей (--list-panes, 0 чтения экранов):</span>
-              <span data-lang-block="en">STEP 2 · Inspect visible panes first (--list-panes, 0 screen reads):</span>
+              <span data-lang-block="ru">2. Сверить видимые панели (--list-panes · 0 чтения экранов):</span>
+              <span data-lang-block="en">2. List visible panes first (--list-panes · 0 screen reads):</span>
             </div>
-            <div class="cmd-row" style="margin:6px 0;">
-              <code id="sgAuditListCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">./node_modules/.bin/rig-commander --list-panes --tmux-socket agents</code>
+            <div class="cmd-row" style="margin:4px 0;">
+              <code id="sgAuditListCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.4;">./node_modules/.bin/rig-commander --list-panes --tmux-socket agents</code>
               <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyListOnlyBtn" data-copy="./node_modules/.bin/rig-commander --list-panes --tmux-socket agents"><span data-lang-block="ru">Копировать шаг 2</span><span data-lang-block="en">Copy step 2</span></button>
             </div>
-            <div class="sg-attest-expect">
-              <span data-lang-block="ru"><strong>Ожидаемый вывод:</strong> список совпавших панелей и число исключённых сессий (например, <code class="inline">socket=agents · matched=2 · excluded=0</code>; отката на дефолтный сокет никогда нет).</span>
-              <span data-lang-block="en"><strong>Expected output:</strong> matched pane inventory &amp; excluded session count (e.g. <code class="inline">socket=agents · matched=2 · excluded=0</code>; never falls back to default socket).</span>
+            <div style="font-size:11px; color:#94a3b8;">
+              <span data-lang-block="ru">Выводит совпавшие панели и число исключённых сессий (<code class="inline">socket=agents</code> — отката на дефолтный сокет никогда нет).</span>
+              <span data-lang-block="en">Prints matched panes &amp; excluded session count (<code class="inline">socket=agents</code> — never falls back to default socket).</span>
             </div>
           </div>
 
           <!-- AUDIT STEP 3 / MAIN TRACK LAUNCH -->
           <div style="font-family:var(--font-mono); font-size:11px; color:#a7f3d0; font-weight:800; margin-bottom:4px;" id="sgCmdKicker">
-            <span data-lang-block="ru">ШАГ 3 · Запустить проверенный бинарник в режиме чтения (127.0.0.1:7440):</span>
-            <span data-lang-block="en">STEP 3 · Launch that exact verified binary in read-only mode (127.0.0.1:7440):</span>
+            <span data-lang-block="ru">3. Запустить проверенный бинарник в режиме чтения (127.0.0.1:7440):</span>
+            <span data-lang-block="en">3. Launch that exact verified binary in read-only mode (127.0.0.1:7440):</span>
           </div>
-          <div class="cmd-row" style="flex-wrap:wrap; row-gap:8px;">
-            <code id="sgCmdDisplay" style="flex:1 1 auto; min-width:240px; white-space:normal; word-break:break-word; line-height:1.45;">./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents</code>
+          <div class="cmd-row" style="flex-wrap:wrap; row-gap:6px; margin-bottom:6px;">
+            <code id="sgCmdDisplay" style="flex:1 1 auto; min-width:240px; white-space:normal; word-break:break-word; line-height:1.4;">./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents</code>
             <button type="button" class="copy-btn copy-btn-primary" id="sgCopyMainBtn" data-copy="./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">Копировать шаг 3 (запуск)</span><span data-lang-block="en">Copy step 3 (launch)</span></button>
           </div>
-          <div class="sg-attest-expect" id="sgLaunchExpect" style="margin-top:4px; margin-bottom:10px;">
-            <span data-lang-block="ru"><strong>Ожидаемый вывод:</strong> <code class="inline">RigCommander at http://127.0.0.1:7440 [READ-ONLY]</code>. <strong>Получает только:</strong> сокет <code class="inline">tmux</code>, <code class="inline">PATH</code> и <code class="inline">PORT</code> (0 чтения <code class="inline">~/.claude</code>, <code class="inline">~/.codex</code>, <code class="inline">~/.ssh</code> и 0 записей на диск).</span>
-            <span data-lang-block="en"><strong>Expected output:</strong> <code class="inline">RigCommander at http://127.0.0.1:7440 [READ-ONLY]</code>. <strong>Exact inputs read:</strong> targeted <code class="inline">tmux</code> socket, <code class="inline">PATH</code> &amp; <code class="inline">PORT</code> only (0 reads of <code class="inline">~/.claude</code>, <code class="inline">~/.codex</code>, <code class="inline">~/.ssh</code> and 0 disk writes).</span>
+
+          <!-- DATA-ACCESS SCOPE TABLE FOR --read-only --no-session-logs -->
+          <div class="sg-scope-table-wrap" id="sgContractGrid">
+            <table class="sg-scope-table">
+              <thead>
+                <tr>
+                  <th><span data-lang-block="ru">Источник данных</span><span data-lang-block="en">Data source</span></th>
+                  <th><span data-lang-block="ru">Поведение с --read-only --no-session-logs (и граница изоляции)</span><span data-lang-block="en">Behavior with --read-only --no-session-logs (&amp; isolation boundary)</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>tmux</td>
+                  <td id="sgContractReads"><span data-lang-block="ru">Строго сокет <code class="inline">tmux -L agents</code> (без отката на дефолтный сокет с prod SSH); каталоги <code class="inline">~/.claude/</code> и <code class="inline">~/.codex/</code> не открываются. Читает только 80 строк совпавших панелей.</span><span data-lang-block="en">Strictly <code class="inline">tmux -L agents</code> (never falls back to default socket with prod SSH); <code class="inline">~/.claude/</code> &amp; <code class="inline">~/.codex/</code> are untouched. Reads only 80 lines of matched panes.</span></td>
+                </tr>
+                <tr>
+                  <td><span data-lang-block="ru">Файлы и записи</span><span data-lang-block="en">Files &amp; writes</span></td>
+                  <td id="sgContractWrites"><span data-lang-block="ru"><strong>0</strong> записей в терминал и <strong>0</strong> записей на диск после старта процесса (все POST → <code class="inline">403</code>). <code class="inline">~/.ssh</code> и <code class="inline">.env</code> процессом не читаются.</span><span data-lang-block="en"><strong>0</strong> terminal writes &amp; <strong>0</strong> disk writes once running (all POST routes → <code class="inline">403</code>). Process does not open <code class="inline">~/.ssh</code> or <code class="inline">.env</code>.</span></td>
+                </tr>
+                <tr>
+                  <td><span data-lang-block="ru">Маскирование SSE</span><span data-lang-block="en">SSE redaction</span></td>
+                  <td><span data-lang-block="ru">API-ключи, Bearer/JWT, PEM и <code class="inline">.env</code> маскируются до выдачи в браузер (<code class="inline">127.0.0.1</code>, 0 исходящей сети). <strong>Граница:</strong> секрет в нестандартном формате в выводе панели останется виден локально в браузере — изолируйте чувствительные панели сокетом <code class="inline">-L agents</code>.</span><span data-lang-block="en">API keys, Bearer/JWT, PEM &amp; <code class="inline">.env</code> are masked before browser SSE (<code class="inline">127.0.0.1</code>, 0 outbound). <strong>Boundary:</strong> an unrecognized secret format printed in a pane stays visible locally in your browser — isolate sensitive panes via <code class="inline">-L agents</code>.</span></td>
+                </tr>
+                <tr>
+                  <td><span data-lang-block="ru">Права ОС (UID)</span><span data-lang-block="en">OS UID boundary</span></td>
+                  <td><span data-lang-block="ru">Процесс наследует права чтения вашего пользователя ОС. Для жёсткой изоляции окружения и ФС используйте тест <code class="inline">env -i</code>, отдельный UID или контейнер/VM ниже.</span><span data-lang-block="en">Process inherits your OS user read permissions. For strict env/FS boundaries, run the clean-env <code class="inline">env -i</code> test, a separate OS user, or a container/VM below.</span></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
-          <!-- CLEAN-ENV TEST TMUX SANDBOX (env -i + SEPARATE SOCKET) -->
-          <div class="sg-audit-step-box" id="sgAuditSandboxBox" style="border-color:rgba(56,189,248,0.28); background:rgba(8,20,38,0.55);">
-            <div class="sg-step-kicker" style="color:#7dd3fc;">
-              <span data-lang-block="ru">🧪 ПРОВЕРКА В ЧИСТОМ ОКРУЖЕНИИ (<code class="inline">env -i</code> + ОТДЕЛЬНЫЙ ТЕСТОВЫЙ СОКЕТ <code class="inline">rc-test</code>):</span>
-              <span data-lang-block="en">🧪 CLEAN-ENV TEST RUN (<code class="inline">env -i</code> + DEDICATED TEST SOCKET <code class="inline">rc-test</code>):</span>
-            </div>
-            <div class="cmd-row" style="margin:6px 0;">
-              <code id="sgSandboxCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">env -i HOME="$RIG_DIR/home" PATH="$PATH" TMUX_TMPDIR="$RIG_DIR" sh -c 'mkdir -p "$HOME" &amp;&amp; tmux -L rc-test new -d -s demo "sleep 300" &amp;&amp; ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'</code>
-              <button type="button" class="copy-btn copy-btn-secondary" id="sgCopySandboxBtn" data-copy="env -i HOME=&quot;$RIG_DIR/home&quot; PATH=&quot;$PATH&quot; TMUX_TMPDIR=&quot;$RIG_DIR&quot; sh -c 'mkdir -p &quot;$HOME&quot; && tmux -L rc-test new -d -s demo &quot;sleep 300&quot; && ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'"><span data-lang-block="ru">Копировать тест</span><span data-lang-block="en">Copy test</span></button>
-            </div>
-            <div class="sg-attest-expect">
-              <span data-lang-block="ru">Очищает переменные окружения (<code class="inline">env -i</code>, включая <code class="inline">SSH_AUTH_SOCK</code> и API-ключи), подменяет <code class="inline">HOME</code> на пустой каталог и запускает пульт на тестовой панели <code class="inline">sleep 300</code>. Примечание: права процесса ОС остаются прежними — для жёсткого ограничения доступа к файлам запускайте под отдельной учётной записью ОС или в контейнере/VM.</span>
-              <span data-lang-block="en">Clears environment variables (<code class="inline">env -i</code>, including <code class="inline">SSH_AUTH_SOCK</code> and API keys), points <code class="inline">HOME</code> to an empty temp directory, and inspects a dummy <code class="inline">sleep 300</code> pane. Note: OS UID permissions remain unchanged — for OS-level filesystem boundaries, run under a separate OS user account or inside a container/VM.</span>
-            </div>
-          </div>
-
-          <!-- LIVE 3-COLUMN ACCESS CONTRACT -->
-          <div class="sg-contract-grid" id="sgContractGrid">
-            <div class="sg-contract-box">
-              <span class="sg-contract-kicker">📖 <span data-lang-block="ru">Что читает</span><span data-lang-block="en">What it reads</span></span>
-              <div id="sgContractReads">
-                <span data-lang-block="ru">Строго сокет <code class="inline">tmux -L agents</code> (без отката на дефолтный сокет с prod SSH); каталоги <code class="inline">~/.claude/</code> и <code class="inline">~/.codex/</code> не открываются. В браузер идут только 80 строк совпавших панелей.</span>
-                <span data-lang-block="en">Strictly <code class="inline">tmux -L agents</code> (never falls back to default socket with prod SSH); <code class="inline">~/.claude/</code> &amp; <code class="inline">~/.codex/</code> are untouched. Only 80 lines of matched panes reach the browser.</span>
+          <!-- CLEAN-ENV TEST TMUX SANDBOX (env -i + SEPARATE SOCKET, COLLAPSED FOR CLEAN FOLD) -->
+          <details class="sg-customize-drawer" id="sgAuditSandboxBox" style="border-color:rgba(56,189,248,0.28);">
+            <summary>
+              <span>🧪 <span data-lang-block="ru">Тестовый запуск в чистом окружении (env -i + отдельный сокет rc-test) или в контейнере</span><span data-lang-block="en">Clean-env test run (env -i + dedicated rc-test socket) or OS container</span></span>
+            </summary>
+            <div style="margin-top:8px;">
+              <div class="cmd-row" style="margin:6px 0;">
+                <code id="sgSandboxCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">env -i HOME="$RIG_DIR/home" PATH="$PATH" TMUX_TMPDIR="$RIG_DIR" sh -c 'mkdir -p "$HOME" &amp;&amp; tmux -L rc-test new -d -s demo "sleep 300" &amp;&amp; ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'</code>
+                <button type="button" class="copy-btn copy-btn-secondary" id="sgCopySandboxBtn" data-copy="env -i HOME=&quot;$RIG_DIR/home&quot; PATH=&quot;$PATH&quot; TMUX_TMPDIR=&quot;$RIG_DIR&quot; sh -c 'mkdir -p &quot;$HOME&quot; && tmux -L rc-test new -d -s demo &quot;sleep 300&quot; && ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'"><span data-lang-block="ru">Копировать тест</span><span data-lang-block="en">Copy test</span></button>
+              </div>
+              <div class="sg-attest-expect">
+                <span data-lang-block="ru">Очищает <code class="inline">SSH_AUTH_SOCK</code> и API-ключи, подменяет <code class="inline">HOME</code> на пустой каталог и осматривает тестовую панель <code class="inline">sleep 300</code>. Для изоляции ФС на уровне ядра ОС запускайте под отдельной учётной записью ОС или в контейнере (<code class="inline">docker run --rm --read-only --cap-drop=ALL --user 65534</code> с пробросом только каталога сокета <code class="inline">TMUX_TMPDIR</code>).</span>
+                <span data-lang-block="en">Clears <code class="inline">SSH_AUTH_SOCK</code> &amp; API keys, points <code class="inline">HOME</code> to an empty temp dir, and inspects a dummy <code class="inline">sleep 300</code> pane. For OS kernel-level filesystem isolation, run under a dedicated OS UID or container (<code class="inline">docker run --rm --read-only --cap-drop=ALL --user 65534</code> mounting only the <code class="inline">TMUX_TMPDIR</code> socket).</span>
               </div>
             </div>
-            <div class="sg-contract-box">
-              <span class="sg-contract-kicker">✍️ <span data-lang-block="ru">Что пишет</span><span data-lang-block="en">What it writes</span></span>
-              <div id="sgContractWrites">
-                <span data-lang-block="ru"><strong>0</strong> записей в терминал и <strong>0</strong> байт в <code class="inline">~/.config/rig-commander</code> после старта процесса (все POST возвращают <code class="inline">403</code>).</span>
-                <span data-lang-block="en"><strong>0</strong> terminal writes &amp; <strong>0</strong> bytes in <code class="inline">~/.config/rig-commander</code> once running (all POST routes return <code class="inline">403</code>).</span>
-              </div>
-            </div>
-            <div class="sg-contract-box">
-              <span class="sg-contract-kicker">🛡️ <span data-lang-block="ru">Сеть и секреты</span><span data-lang-block="en">Network &amp; secrets</span></span>
-              <div>
-                <span data-lang-block="ru">После старта — только <code class="inline">127.0.0.1:7440</code> (<strong>0</strong> исходящих вызовов). Ключи API, JWT, PEM и <code class="inline">.env</code> маскируются до SSE; произвольные пароли без ключа изолируйте сокетом.</span>
-                <span data-lang-block="en">Once started: loopback <code class="inline">127.0.0.1:7440</code> only (<strong>0</strong> outbound calls). API keys, JWT, PEM &amp; <code class="inline">.env</code> are masked before SSE; isolate keyless passwords via <code class="inline">--tmux-socket</code>.</span>
-                <div><a class="sg-proof-pill" href="https://github.com/Vedariy/rig-commander/tree/v{{APP_VERSION}}/tests" target="_blank" rel="noopener"><span data-lang-block="ru">✓ Проверить тесты v{{APP_VERSION}} ↗</span><span data-lang-block="en">✓ Inspect v{{APP_VERSION}} tests ↗</span></a></div>
-              </div>
-            </div>
-          </div>
+          </details>
 
           <!-- PROGRESSIVE DISCLOSURE: CUSTOMIZE FLAGS & DIRECT NPX -->
           <details class="sg-customize-drawer" id="sgCustomizeDrawer">
