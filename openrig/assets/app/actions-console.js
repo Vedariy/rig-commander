@@ -578,3 +578,468 @@ async function fetchModalCapture() {
   updateModalScreen(seat, screenText, 40);
 }
 
+// --- Isolated Worktree + TMUX Agent Spawner Modal ---
+const SPAWN_DEFAULT_RUNTIMES = [
+  { id: 'claude-code', bin: 'claude', label: 'Claude Code' },
+  { id: 'codex', bin: 'codex', label: 'Codex CLI' },
+  { id: 'gemini-cli', bin: 'gemini', label: 'Gemini CLI' },
+  { id: 'opencode', bin: 'opencode', label: 'OpenCode' },
+  { id: 'cursor-agent', bin: 'cursor-agent', label: 'Cursor Agent' },
+  { id: 'aider', bin: 'aider', label: 'Aider' },
+  { id: 'goose', bin: 'goose', label: 'Goose' },
+  { id: 'kimi', bin: 'kimi', label: 'Kimi Code' },
+  { id: 'grok', bin: 'grok', label: 'Grok Build' },
+  { id: 'devin', bin: 'devin', label: 'Devin CLI' },
+  { id: 'pi', bin: 'pi', label: 'Pi' }
+];
+let spawnModalState = {
+  mode: 'openrig',
+  openrigAvailable: false,
+  openrigRigs: [],
+  runtime: 'claude-code',
+  runtimes: SPAWN_DEFAULT_RUNTIMES,
+  installed: new Set(),
+  tmuxSocket: '',
+  busy: false
+};
+
+function sanitizeSpawnSlugClient(raw, fallback) {
+  const clean = String(raw || '').trim().toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
+    .slice(0, 36);
+  return clean || fallback;
+}
+
+function getDemoOpenRigRigs() {
+  const byRig = new Map();
+  for (const a of (Array.isArray(AGENTS) ? AGENTS : [])) {
+    if (!a || !a.id) continue;
+    const rigId = String(a.rigId || (a.id.includes('@') ? a.id.split('@').pop() : 'core-platform'));
+    const short = String(a.shortName || a.id.split('@')[0]);
+    const dash = short.indexOf('-');
+    const podNs = dash > 0 ? short.slice(0, dash) : 'dev';
+    const memberId = dash > 0 ? short.slice(dash + 1) : short;
+    if (!byRig.has(rigId)) byRig.set(rigId, { rigId, name: rigId, defaultCwd: `~/projects/${rigId}`, total: 0, podsMap: new Map() });
+    const entry = byRig.get(rigId);
+    entry.total += 1;
+    if (!entry.podsMap.has(podNs)) entry.podsMap.set(podNs, []);
+    const activeRank = a.state === 'idle' ? 2 : (memberId === 'owner' ? 0 : 1);
+    entry.podsMap.get(podNs).push({ id: memberId, logicalId: `${podNs}.${memberId}`, session: a.id, _rank: activeRank });
+  }
+  return Array.from(byRig.values())
+    .sort((a, b) => b.total - a.total)
+    .map(r => ({
+      rigId: r.rigId,
+      name: r.name,
+      defaultCwd: r.defaultCwd,
+      pods: Array.from(r.podsMap.entries()).map(([namespace, members]) => ({
+        namespace,
+        members: members.sort((a, b) => a._rank - b._rank)
+      }))
+    }));
+}
+
+function populateSpawnRigSelectors() {
+  const rigSel = document.getElementById('spawnRigSelect');
+  const podSel = document.getElementById('spawnPodSelect');
+  const peerSel = document.getElementById('spawnEdgePeerSelect');
+  if (!rigSel || !podSel || !peerSel) return;
+  const rigs = spawnModalState.openrigRigs || [];
+  rigSel.innerHTML = rigs.map(r => `<option value="${escapeHtml(r.rigId)}">@${escapeHtml(r.name)}</option>`).join('');
+  onSpawnRigChange();
+}
+
+function onSpawnRigChange() {
+  const rigSel = document.getElementById('spawnRigSelect');
+  const podSel = document.getElementById('spawnPodSelect');
+  const repoInput = document.getElementById('spawnRepoInput');
+  const rig = (spawnModalState.openrigRigs || []).find(r => r.rigId === rigSel?.value) || spawnModalState.openrigRigs[0];
+  if (!rig || !podSel) return;
+  podSel.innerHTML = (rig.pods || []).map(p => `<option value="${escapeHtml(p.namespace)}">${escapeHtml(p.namespace)} (${p.members.length})</option>`).join('');
+  if (repoInput && rig.defaultCwd) repoInput.value = rig.defaultCwd;
+  onSpawnPodChange();
+}
+
+function onSpawnPodChange() {
+  const rigSel = document.getElementById('spawnRigSelect');
+  const podSel = document.getElementById('spawnPodSelect');
+  const peerSel = document.getElementById('spawnEdgePeerSelect');
+  if (!peerSel) return;
+  const rig = (spawnModalState.openrigRigs || []).find(r => r.rigId === rigSel?.value) || spawnModalState.openrigRigs[0];
+  const pod = rig?.pods?.find(p => p.namespace === podSel?.value) || rig?.pods?.[0];
+  const noneOpt = `<option value="">${escapeHtml(td('spawn.edgeNone'))}</option>`;
+  const memberOpts = (pod?.members || []).map((m, idx) =>
+    `<option value="${escapeHtml(m.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(m.logicalId)} (${escapeHtml(m.session.split('@')[0])})</option>`
+  ).join('');
+  peerSel.innerHTML = noneOpt + memberOpts;
+  updateSpawnPreview();
+}
+
+function setSpawnModalMode(mode) {
+  const next = mode === 'openrig' && spawnModalState.openrigAvailable ? 'openrig' : 'standalone';
+  spawnModalState.mode = next;
+  const orBtn = document.getElementById('spawnModeOpenRigBtn');
+  const stBtn = document.getElementById('spawnModeStandaloneBtn');
+  const orFields = document.getElementById('spawnOpenRigFields');
+  const taskField = document.getElementById('spawnTaskField');
+  const submitBtn = document.getElementById('btnSubmitSpawnAgent');
+  const isOr = next === 'openrig';
+
+  if (orBtn) {
+    orBtn.classList.toggle('active', isOr);
+    orBtn.setAttribute('aria-selected', isOr ? 'true' : 'false');
+    orBtn.disabled = !spawnModalState.openrigAvailable;
+    orBtn.title = spawnModalState.openrigAvailable ? '' : td('spawn.openRigUnavailableTip');
+  }
+  if (stBtn) {
+    stBtn.classList.toggle('active', !isOr);
+    stBtn.setAttribute('aria-selected', !isOr ? 'true' : 'false');
+  }
+  if (orFields) orFields.hidden = !isOr;
+  if (taskField) taskField.hidden = isOr;
+  if (submitBtn) {
+    if (isOr) {
+      submitBtn.textContent = IS_LIVE ? td('spawn.launchOpenRigBtn') : td('spawn.launchOpenRigDemoBtn');
+    } else {
+      submitBtn.textContent = IS_LIVE ? td('spawn.launchBtn') : td('spawn.launchDemoBtn');
+    }
+  }
+  updateSpawnPreview();
+}
+
+function renderSpawnRuntimeChips() {
+  const grid = document.getElementById('spawnRuntimeGrid');
+  if (!grid) return;
+  const instTag = td('spawn.installedTag');
+  const sorted = [...spawnModalState.runtimes].sort((a, b) => {
+    const aInst = spawnModalState.installed.has(a.id) ? 0 : 1;
+    const bInst = spawnModalState.installed.has(b.id) ? 0 : 1;
+    return aInst - bInst;
+  });
+  grid.innerHTML = sorted.map((rt) => {
+    const isInst = spawnModalState.installed.has(rt.id);
+    const active = isInst && rt.id === spawnModalState.runtime;
+    if (!isInst) {
+      const tip = td('spawn.notFoundTip', { bin: rt.bin });
+      return `<button type="button" class="spawn-rt-chip is-unavailable" disabled aria-disabled="true" title="${escapeHtml(tip)}"><span>${escapeHtml(rt.label)}</span></button>`;
+    }
+    const instBadge = `<span class="spawn-inst-dot" title="${escapeHtml(instTag)}">✓</span>`;
+    return `<button type="button" class="spawn-rt-chip${active ? ' is-active' : ''}" role="radio" aria-checked="${active ? 'true' : 'false'}" title="${escapeHtml(rt.bin)} (${escapeHtml(instTag)})" onclick="selectSpawnRuntime('${escapeHtml(rt.id)}')"><span>${escapeHtml(rt.label)}</span>${instBadge}</button>`;
+  }).join('');
+}
+
+function selectSpawnRuntime(rtId) {
+  if (!rtId || !spawnModalState.installed.has(rtId)) return;
+  spawnModalState.runtime = rtId;
+  renderSpawnRuntimeChips();
+  updateSpawnPreview();
+}
+
+function buildClientSpawnPreviewCmd() {
+  const rt = spawnModalState.runtimes.find(r => r.id === spawnModalState.runtime) || SPAWN_DEFAULT_RUNTIMES[0];
+  const repoInput = document.getElementById('spawnRepoInput');
+  const wtToggle = document.getElementById('spawnWorktreeToggle');
+  const repo = String(repoInput?.value || '').trim() || '/path/to/repo';
+  const wantWt = wtToggle ? wtToggle.checked : true;
+
+  if (spawnModalState.mode === 'openrig') {
+    const rigSel = document.getElementById('spawnRigSelect');
+    const podSel = document.getElementById('spawnPodSelect');
+    const memberInput = document.getElementById('spawnMemberIdInput');
+    const roleInput = document.getElementById('spawnRoleInput');
+    const instrInput = document.getElementById('spawnInstructionsInput');
+    const peerSel = document.getElementById('spawnEdgePeerSelect');
+    const kindSel = document.getElementById('spawnEdgeKindSelect');
+    const rig = (spawnModalState.openrigRigs || []).find(r => r.rigId === rigSel?.value) || spawnModalState.openrigRigs[0];
+    const rigName = rig?.name || 'core-platform';
+    const pod = String(podSel?.value || 'dev');
+    const memberId = sanitizeSpawnSlugClient(memberInput?.value, 'coder-auth').replace(/\./g, '-');
+    const role = String(roleInput?.value || '').trim();
+    const instr = String(instrInput?.value || '').trim();
+    const peer = String(peerSel?.value || '').trim();
+    const kind = String(kindSel?.value || 'delegates_to');
+    const repoBase = sanitizeSpawnSlugClient(repo.split('/').filter(Boolean).pop(), 'repo');
+    const parentDir = repo.replace(/\/+$/, '').split('/').slice(0, -1).join('/') || '.';
+    const wtPath = `${parentDir}/.rig-worktrees/${repoBase}/${memberId}`;
+    const member = { id: memberId, runtime: rt.id };
+    if (role) member.role = role;
+    if (wantWt) member.cwd = wtPath;
+    else if (repo) member.cwd = repo;
+    if (instr) member.startup = { actions: [{ type: 'send_text', value: instr, phase: 'after_ready', idempotent: false }] };
+    const reversed = kind === 'escalates_to' || kind === 'spawned_by';
+    const fragment = peer
+      ? { member, edges: [{ from: reversed ? memberId : peer, to: reversed ? peer : memberId, kind }] }
+      : { member };
+    const wtPrefix = wantWt ? `git -C ${repo} worktree add -b agent/${memberId} ${wtPath} && ` : '';
+    return `${wtPrefix}rig add ${rigName} ${pod} ./${memberId}.member.json --json\n# fragment: ${JSON.stringify(fragment)}`;
+  }
+
+  const taskInput = document.getElementById('spawnTaskInput');
+  const slug = sanitizeSpawnSlugClient(taskInput?.value, `${rt.bin}-task`);
+  const session = `${rt.bin}-${slug}`.slice(0, 42);
+  const sock = spawnModalState.tmuxSocket || (typeof LIVE_TMUX_SOCKET === 'string' ? LIVE_TMUX_SOCKET : '');
+  const sockFlag = sock ? `-L ${sock} ` : '';
+  if (!wantWt) {
+    return `tmux ${sockFlag}new-session -d -s ${session} -c ${repo} ${rt.bin}`;
+  }
+  const repoBase = sanitizeSpawnSlugClient(repo.split('/').filter(Boolean).pop(), 'repo');
+  const parentDir = repo.replace(/\/+$/, '').split('/').slice(0, -1).join('/') || '.';
+  const wtPath = `${parentDir}/.rig-worktrees/${repoBase}/${slug}`;
+  return `git -C ${repo} worktree add -b agent/${slug} ${wtPath} && tmux ${sockFlag}new-session -d -s ${session} -c ${wtPath} ${rt.bin}`;
+}
+
+function updateSpawnPreview() {
+  const pre = document.getElementById('spawnPreviewCode');
+  if (pre) pre.textContent = buildClientSpawnPreviewCmd();
+}
+
+function copySpawnPreviewCmd() {
+  const cmd = buildClientSpawnPreviewCmd();
+  if (typeof copyCmd === 'function') {
+    copyCmd(cmd, td('spawn.copiedToast'));
+  }
+}
+
+async function openSpawnAgentModal() {
+  const modal = document.getElementById('spawnAgentModal');
+  if (!modal) return;
+  const roBanner = document.getElementById('spawnReadOnlyBanner');
+  const demoBanner = document.getElementById('spawnDemoBanner');
+  const submitBtn = document.getElementById('btnSubmitSpawnAgent');
+  const statusEl = document.getElementById('spawnStatusMsg');
+  const repoInput = document.getElementById('spawnRepoInput');
+  const taskInput = document.getElementById('spawnTaskInput');
+  const memberInput = document.getElementById('spawnMemberIdInput');
+  const instrInput = document.getElementById('spawnInstructionsInput');
+  const dl = document.getElementById('spawnRepoDatalist');
+
+  const isRo = Boolean(typeof READ_ONLY_MODE !== 'undefined' && READ_ONLY_MODE);
+  if (roBanner) roBanner.hidden = !isRo;
+  if (demoBanner) demoBanner.hidden = Boolean(IS_LIVE);
+  if (statusEl) { statusEl.textContent = ''; statusEl.className = 'spawn-status-msg'; }
+  if (submitBtn) submitBtn.disabled = isRo;
+  if (taskInput && !taskInput.value) taskInput.value = 'fix-auth-refresh';
+  if (memberInput && !memberInput.value) memberInput.value = 'coder-auth';
+  if (instrInput) instrInput.placeholder = td('spawn.instructionsPh');
+
+  if (IS_LIVE) {
+    try {
+      const res = await deckFetch('/api/agents/spawn/context');
+      if (res.ok) {
+        const ctx = await res.json();
+        if (Array.isArray(ctx.runtimes) && ctx.runtimes.length) spawnModalState.runtimes = ctx.runtimes;
+        spawnModalState.installed = new Set(Array.isArray(ctx.installedRuntimes) ? ctx.installedRuntimes : []);
+        spawnModalState.openrigAvailable = Boolean(ctx.openrigAvailable && Array.isArray(ctx.openrigRigs) && ctx.openrigRigs.length > 0);
+        spawnModalState.openrigRigs = Array.isArray(ctx.openrigRigs) ? ctx.openrigRigs : [];
+        spawnModalState.tmuxSocket = String(ctx.tmuxSocket || '');
+        if (spawnModalState.installed.size > 0 && !spawnModalState.installed.has(spawnModalState.runtime)) {
+          spawnModalState.runtime = Array.from(spawnModalState.installed)[0];
+        }
+        if (dl && Array.isArray(ctx.suggestedRepos)) {
+          dl.innerHTML = ctx.suggestedRepos.map(r => `<option value="${escapeHtml(r)}"></option>`).join('');
+        }
+        if (repoInput && !repoInput.value && ctx.defaultRepo) {
+          repoInput.value = ctx.defaultRepo;
+        }
+      }
+    } catch {
+      spawnModalState.openrigAvailable = false;
+      spawnModalState.openrigRigs = [];
+    }
+  } else {
+    spawnModalState.installed = new Set(['claude-code', 'codex', 'gemini-cli', 'opencode', 'cursor-agent']);
+    spawnModalState.openrigRigs = getDemoOpenRigRigs();
+    spawnModalState.openrigAvailable = spawnModalState.openrigRigs.length > 0;
+    if (repoInput && !repoInput.value) repoInput.value = '~/projects/core-platform';
+  }
+
+  if (spawnModalState.openrigAvailable) {
+    populateSpawnRigSelectors();
+  }
+  setSpawnModalMode(spawnModalState.openrigAvailable ? 'openrig' : 'standalone');
+  renderSpawnRuntimeChips();
+  updateSpawnPreview();
+  if (IS_LIVE && spawnModalState.installed.size === 0) {
+    if (submitBtn) submitBtn.disabled = true;
+    if (statusEl) {
+      statusEl.className = 'spawn-status-msg is-err';
+      statusEl.textContent = `⚠ ${td('spawn.noneInstalledWarn')}`;
+    }
+  }
+  modal.classList.add('open');
+  if (typeof syncModalBackgroundInert === 'function') syncModalBackgroundInert();
+}
+
+function closeSpawnAgentModal() {
+  const modal = document.getElementById('spawnAgentModal');
+  if (!modal) return;
+  modal.classList.remove('open');
+  if (typeof syncModalBackgroundInert === 'function') syncModalBackgroundInert();
+}
+
+async function submitSpawnAgent() {
+  if (spawnModalState.busy) return;
+  const statusEl = document.getElementById('spawnStatusMsg');
+  const submitBtn = document.getElementById('btnSubmitSpawnAgent');
+  const repoPath = String(document.getElementById('spawnRepoInput')?.value || '').trim();
+  const createWorktree = Boolean(document.getElementById('spawnWorktreeToggle')?.checked);
+  const rt = spawnModalState.runtimes.find(r => r.id === spawnModalState.runtime) || SPAWN_DEFAULT_RUNTIMES[0];
+  const isOpenRig = spawnModalState.mode === 'openrig';
+
+  const rigSel = document.getElementById('spawnRigSelect');
+  const podSel = document.getElementById('spawnPodSelect');
+  const memberIdRaw = String(document.getElementById('spawnMemberIdInput')?.value || '').trim() || 'coder-auth';
+  const roleVal = String(document.getElementById('spawnRoleInput')?.value || '').trim();
+  const instructionsVal = String(document.getElementById('spawnInstructionsInput')?.value || '').trim();
+  const peerMemberId = String(document.getElementById('spawnEdgePeerSelect')?.value || '').trim();
+  const edgeKind = String(document.getElementById('spawnEdgeKindSelect')?.value || 'delegates_to');
+  const taskName = String(document.getElementById('spawnTaskInput')?.value || '').trim() || 'new-task';
+
+  if (!IS_LIVE) {
+    if (isOpenRig) {
+      const rig = (spawnModalState.openrigRigs || []).find(r => r.rigId === rigSel?.value) || spawnModalState.openrigRigs[0];
+      const rigName = rig?.name || 'core-platform';
+      const pod = String(podSel?.value || 'dev');
+      const memberId = sanitizeSpawnSlugClient(memberIdRaw, 'coder-auth').replace(/\./g, '-');
+      const shortName = `${pod}-${memberId}`;
+      const seatId = `${shortName}@${rigName}`;
+      const branch = createWorktree ? `agent/${memberId}` : 'main';
+      if (!AGENTS.some(a => a.id === seatId)) {
+        AGENTS.push({
+          id: seatId,
+          shortName,
+          rigId: rigName,
+          role: roleVal || `${rt.label} · OpenRig Seat`,
+          harness: rt.id,
+          model: rt.label,
+          state: 'working',
+          ctxPct: 6,
+          cwd: createWorktree ? `.rig-worktrees/${rigName}/${memberId}` : repoPath,
+          assignedWorkCount: 1,
+          guidance: {
+            duties: instructionsVal ? [instructionsVal] : [roleVal || `OpenRig seat in ${pod} pod`],
+            boundaries: ['Scoped to isolated worktree & declared pod edges']
+          },
+          git: { branch, dirtyCount: 0, isSharedCheckout: false, isSharedWriteHazard: false },
+          x: 78,
+          y: 62
+        });
+      }
+      if (peerMemberId && Array.isArray(EDGES)) {
+        const podObj = rig?.pods?.find(p => p.namespace === pod);
+        const peerObj = podObj?.members?.find(m => m.id === peerMemberId);
+        const peerSeatId = peerObj?.session || `${pod}-${peerMemberId}@${rigName}`;
+        const reversed = edgeKind === 'escalates_to' || edgeKind === 'spawned_by';
+        const fromId = reversed ? seatId : peerSeatId;
+        const toId = reversed ? peerSeatId : seatId;
+        if (!EDGES.some(e => e.from === fromId && e.to === toId)) {
+          EDGES.push({
+            from: fromId,
+            to: toId,
+            weight: 1,
+            label: edgeKind,
+            slice: `slice:${memberId}`,
+            color: '#38bdf8',
+            marker: 'arr-cyan',
+            status: 'working'
+          });
+        }
+      }
+      if (typeof renderTopology === 'function') renderTopology();
+      if (typeof selectAgent === 'function') selectAgent(seatId);
+      if (statusEl) {
+        statusEl.className = 'spawn-status-msg is-ok';
+        statusEl.textContent = td('spawn.successOpenRigLive', { session: seatId, runtime: rt.label });
+      }
+      setTimeout(() => closeSpawnAgentModal(), 700);
+      return;
+    }
+
+    const slug = sanitizeSpawnSlugClient(taskName, 'demo-task');
+    const seatId = `${rt.bin}-${slug}@core-platform`;
+    const branch = createWorktree ? `agent/${slug}` : 'main';
+    if (!AGENTS.some(a => a.id === seatId)) {
+      AGENTS.push({
+        id: seatId,
+        shortName: `${rt.bin}-${slug}`,
+        rigId: 'core-platform',
+        role: `${rt.label} · Isolated Worktree`,
+        harness: rt.id,
+        model: rt.label,
+        state: 'working',
+        ctxPct: 8,
+        cwd: createWorktree ? `.rig-worktrees/core-platform/${slug}` : repoPath,
+        assignedWorkCount: 1,
+        git: { branch, dirtyCount: 0, isSharedCheckout: false, isSharedWriteHazard: false },
+        x: 78,
+        y: 64
+      });
+    }
+    if (typeof renderTopology === 'function') renderTopology();
+    if (typeof selectAgent === 'function') selectAgent(seatId);
+    if (statusEl) {
+      statusEl.className = 'spawn-status-msg is-ok';
+      statusEl.textContent = td('spawn.successDemo', { session: `${rt.bin}-${slug}`, runtime: rt.label, branch });
+    }
+    setTimeout(() => closeSpawnAgentModal(), 700);
+    return;
+  }
+
+  spawnModalState.busy = true;
+  if (submitBtn) submitBtn.disabled = true;
+  if (statusEl) {
+    statusEl.className = 'spawn-status-msg';
+    statusEl.textContent = td('spawn.launching');
+  }
+  try {
+    const reqPayload = isOpenRig
+      ? {
+          mode: 'openrig',
+          rigId: rigSel?.value || '',
+          rigName: (spawnModalState.openrigRigs || []).find(r => r.rigId === rigSel?.value)?.name || '',
+          podNamespace: podSel?.value || 'dev',
+          memberId: memberIdRaw,
+          role: roleVal,
+          instructions: instructionsVal,
+          peerMemberId,
+          edgeKind,
+          runtime: spawnModalState.runtime,
+          repoPath,
+          createWorktree
+        }
+      : {
+          mode: 'standalone',
+          runtime: spawnModalState.runtime,
+          repoPath,
+          taskName,
+          createWorktree
+        };
+    const res = await deckPostJson('/api/agents/spawn', reqPayload);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (statusEl) {
+        statusEl.className = 'spawn-status-msg is-err';
+        statusEl.textContent = `❌ ${data.error || ('HTTP ' + res.status)}`;
+      }
+      return;
+    }
+    if (statusEl) {
+      statusEl.className = 'spawn-status-msg is-ok';
+      statusEl.textContent = isOpenRig
+        ? td('spawn.successOpenRigLive', { session: data.sessionName || memberIdRaw, runtime: data.runtimeLabel || rt.label })
+        : td('spawn.successLive', { session: data.sessionName || taskName, runtime: data.runtimeLabel || rt.label, cwd: data.cwd || repoPath });
+    }
+    if (typeof fetchTelemetry === 'function') fetchTelemetry();
+    setTimeout(() => closeSpawnAgentModal(), 900);
+  } catch (err) {
+    if (statusEl) {
+      statusEl.className = 'spawn-status-msg is-err';
+      statusEl.textContent = `❌ ${err?.message || 'Spawn failed'}`;
+    }
+  } finally {
+    spawnModalState.busy = false;
+    if (submitBtn) submitBtn.disabled = Boolean(typeof READ_ONLY_MODE !== 'undefined' && READ_ONLY_MODE);
+  }
+}
+

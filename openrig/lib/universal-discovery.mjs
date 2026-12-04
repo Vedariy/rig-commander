@@ -7,7 +7,7 @@ import { detectLiveHitlPrompt } from '../assets/domain/prompt-parser.js';
 
 const execFileAsync = promisify(execFile);
 
-const AGENT_CMD_RE = /(claude|codex|aider|gemini|agy|pi|opencode|goose|devin)/i;
+const AGENT_CMD_RE = /(claude|codex|aider|gemini|agy|pi|opencode|goose|devin|cursor-agent|kimi|grok|amp)/i;
 const SPINNER_RE = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]|(?:Thinking|Reasoning|Running|Working|Searching|Executing)\.{0,3}\s*$/im;
 
 export function sanitizeIdPart(raw, fallback = 'seat') {
@@ -77,8 +77,12 @@ export function inferRuntimeFromPane(pane) {
   if (/\bagy\b/.test(hay)) return 'agy';
   if (/aider/.test(hay)) return 'aider';
   if (/opencode/.test(hay)) return 'opencode';
+  if (/cursor-agent/.test(hay)) return 'cursor-agent';
   if (/goose/.test(hay)) return 'goose';
   if (/devin/.test(hay)) return 'devin';
+  if (/\bkimi\b/.test(hay)) return 'kimi';
+  if (/\bgrok\b/.test(hay)) return 'grok';
+  if (/\bamp\b/.test(hay)) return 'amp';
   if (/\bpi\b/.test(hay)) return 'pi';
   if (AGENT_CMD_RE.test(hay)) return 'terminal';
   return null;

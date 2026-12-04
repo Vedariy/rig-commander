@@ -8,8 +8,8 @@ Security fixes are released on the latest `3.x` minor line:
 
 | Version | Supported |
 | :--- | :--- |
-| `3.26.x` (latest) | ✅ Yes |
-| `< 3.26.0` | ❌ Upgrade to `npx rig-commander@latest` |
+| `3.27.x` (latest) | ✅ Yes |
+| `< 3.27.0` | ❌ Upgrade to `npx rig-commander@latest` |
 
 ## Reporting a Vulnerability
 

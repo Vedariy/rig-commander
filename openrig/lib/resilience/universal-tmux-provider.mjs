@@ -40,8 +40,12 @@ export const RUNTIME_LAUNCH_BINS = Object.freeze({
   'gemini-cli': 'gemini',
   aider: 'aider',
   opencode: 'opencode',
+  'cursor-agent': 'cursor-agent',
   goose: 'goose',
   devin: 'devin',
+  kimi: 'kimi',
+  grok: 'grok',
+  amp: 'amp',
   agy: 'agy',
   pi: 'pi'
 });

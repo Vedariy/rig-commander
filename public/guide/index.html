@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="app-version" content="3.26.0">
+  <meta name="app-version" content="3.27.0">
   <meta name="theme-color" content="#030712" />
   <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
@@ -21,7 +21,7 @@
       "@id": "https://rig-commander.vercel.app/guide#article",
       "headline": "RigCommander Operator Guide",
       "url": "https://rig-commander.vercel.app/guide",
-      "version": "3.26.0",
+      "version": "3.27.0",
       "inLanguage": [
         "en",
         "ru"
@@ -34,7 +34,7 @@
       "@type": "HowTo",
       "@id": "https://rig-commander.vercel.app/guide#quickstart",
       "name": "Start the local RigCommander deck",
-      "version": "3.26.0",
+      "version": "3.27.0",
       "inLanguage": "en",
       "step": [
         {
@@ -47,7 +47,7 @@
           "@type": "HowToStep",
           "position": 2,
           "name": "Start RigCommander",
-          "text": "Run npx rig-commander@3.26.0 --read-only in a terminal."
+          "text": "Run npx rig-commander@3.27.0 --read-only in a terminal."
         },
         {
           "@type": "HowToStep",
@@ -1059,7 +1059,7 @@
     <div class="topbar-inner">
       <a class="brand" href="/" id="guideBrandLink">
         <span>💠 RIGCOMMANDER</span>
-        <span class="pill-tag">USER GUIDE v3.26.0</span>
+        <span class="pill-tag">USER GUIDE v3.27.0</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="/#architecture"><span data-lang-block="ru">Архитектура</span><span data-lang-block="en">Architecture</span></a>
@@ -1120,8 +1120,8 @@
           <span data-lang-block="en">Start Safely in 60 Seconds &amp; Operate Every Day</span>
         </h1>
         <p class="hero-sub">
-          <span data-lang-block="ru">Локальный пульт для параллельных AI-кодеров в <code class="inline">tmux</code> и <code class="inline">OpenRig</code> (Claude Code, Codex CLI, Gemini, Devin, Aider, Pi). Выберите свой сценарий ниже, проверьте видимые панели без чтения экранов (<code class="inline">--list-panes</code>) и запустите пульт на <code class="inline">127.0.0.1:7440</code>.</span>
-          <span data-lang-block="en">Local-first Mission Control for parallel AI coding agents across <code class="inline">tmux</code> and <code class="inline">OpenRig</code> (Claude Code, Codex CLI, Gemini, Devin, Aider, Pi). Pick your track below, preflight visible panes with <code class="inline">--list-panes</code>, and launch on <code class="inline">127.0.0.1:7440</code>.</span>
+          <span data-lang-block="ru">Локальный пульт для параллельных AI-кодеров в <code class="inline">tmux</code> и <code class="inline">OpenRig</code> (Claude Code, Codex CLI, Gemini, OpenCode, Cursor Agent, Aider, Goose, Kimi, Grok, Devin, Pi). Выберите свой сценарий ниже, проверьте видимые панели без чтения экранов (<code class="inline">--list-panes</code>) и запустите пульт на <code class="inline">127.0.0.1:7440</code>.</span>
+          <span data-lang-block="en">Local-first Mission Control for parallel AI coding agents across <code class="inline">tmux</code> and <code class="inline">OpenRig</code> (Claude Code, Codex CLI, Gemini, OpenCode, Cursor Agent, Aider, Goose, Kimi, Grok, Devin, Pi). Pick your track below, preflight visible panes with <code class="inline">--list-panes</code>, and launch on <code class="inline">127.0.0.1:7440</code>.</span>
         </p>
       </div>
 
@@ -1165,14 +1165,14 @@
               <span data-lang-block="en">1. Verify Sigstore provenance with zero code execution (--ignore-scripts):</span>
             </div>
             <div class="cmd-row" style="margin:4px 0;">
-              <code id="sgAuditVerifyOnlyCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.4;">RIG_DIR=$(mktemp -d) &amp;&amp; cd "$RIG_DIR" &amp;&amp; npm init -y &gt;/dev/null &amp;&amp; npm install --ignore-scripts rig-commander@3.26.0 &amp;&amp; npm audit signatures &amp;&amp; npm view rig-commander@3.26.0 dist.attestations</code>
-              <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyVerifyOnlyBtn" data-copy="RIG_DIR=$(mktemp -d) && cd &quot;$RIG_DIR&quot; && npm init -y >/dev/null && npm install --ignore-scripts rig-commander@3.26.0 && npm audit signatures && npm view rig-commander@3.26.0 dist.attestations"><span data-lang-block="ru">Копировать шаг 1</span><span data-lang-block="en">Copy step 1</span></button>
+              <code id="sgAuditVerifyOnlyCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.4;">RIG_DIR=$(mktemp -d) &amp;&amp; cd "$RIG_DIR" &amp;&amp; npm init -y &gt;/dev/null &amp;&amp; npm install --ignore-scripts rig-commander@3.27.0 &amp;&amp; npm audit signatures &amp;&amp; npm view rig-commander@3.27.0 dist.attestations</code>
+              <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyVerifyOnlyBtn" data-copy="RIG_DIR=$(mktemp -d) && cd &quot;$RIG_DIR&quot; && npm init -y >/dev/null && npm install --ignore-scripts rig-commander@3.27.0 && npm audit signatures && npm view rig-commander@3.27.0 dist.attestations"><span data-lang-block="ru">Копировать шаг 1</span><span data-lang-block="en">Copy step 1</span></button>
             </div>
             <details class="sg-expect-details">
               <summary><span data-lang-block="ru">Ожидаемый вывод: audited 1 package · verified signatures · repo Vedariy/rig-commander (publish.yml)</span><span data-lang-block="en">Expected: audited 1 package · verified signatures · repo Vedariy/rig-commander (publish.yml)</span></summary>
               <div class="sg-attest-expect">
-                <span data-lang-block="ru">0 транзитивных зависимостей; аттестация OIDC ссылается на <code class="inline">github.com/Vedariy/rig-commander</code> и workflow <code class="inline">.github/workflows/publish.yml</code>. <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.26.0" target="_blank" rel="noopener">Открыть тег v3.26.0 ↗</a> <a href="https://github.com/Vedariy/rig-commander/tree/v3.26.0/tests" target="_blank" rel="noopener">Тесты v3.26.0 ↗</a></span>
-                <span data-lang-block="en">0 transitive deps; OIDC attestation points to <code class="inline">github.com/Vedariy/rig-commander</code> and workflow <code class="inline">.github/workflows/publish.yml</code>. <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.26.0" target="_blank" rel="noopener">GitHub tag v3.26.0 ↗</a> <a href="https://github.com/Vedariy/rig-commander/tree/v3.26.0/tests" target="_blank" rel="noopener">v3.26.0 tests ↗</a></span>
+                <span data-lang-block="ru">0 транзитивных зависимостей; аттестация OIDC ссылается на <code class="inline">github.com/Vedariy/rig-commander</code> и workflow <code class="inline">.github/workflows/publish.yml</code>. <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.27.0" target="_blank" rel="noopener">Открыть тег v3.27.0 ↗</a> <a href="https://github.com/Vedariy/rig-commander/tree/v3.27.0/tests" target="_blank" rel="noopener">Тесты v3.27.0 ↗</a></span>
+                <span data-lang-block="en">0 transitive deps; OIDC attestation points to <code class="inline">github.com/Vedariy/rig-commander</code> and workflow <code class="inline">.github/workflows/publish.yml</code>. <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.27.0" target="_blank" rel="noopener">GitHub tag v3.27.0 ↗</a> <a href="https://github.com/Vedariy/rig-commander/tree/v3.27.0/tests" target="_blank" rel="noopener">v3.27.0 tests ↗</a></span>
               </div>
             </details>
           </div>
@@ -1287,9 +1287,9 @@
                 <span data-lang-block="en">⚡ Direct 1-line npx shortcut &amp; standalone pane preflight:</span>
               </div>
               <div class="cmd-row ro-verify-row" style="align-items:center; flex-wrap:wrap; row-gap:6px;">
-                <code id="sgVerifyRunCode" style="flex:1 1 100%; white-space:normal; overflow-wrap:anywhere; line-height:1.45;">npx rig-commander@3.26.0 --read-only --no-session-logs --tmux-socket agents</code>
-                <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyVerifyRunBtn" data-copy="npx rig-commander@3.26.0 --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">Копировать npx</span><span data-lang-block="en">Copy npx</span></button>
-                <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyPreflightBtn" data-copy="npx rig-commander@3.26.0 --list-panes --tmux-socket agents"><span data-lang-block="ru">🔍 Предпроверка --list-panes</span><span data-lang-block="en">🔍 Preflight --list-panes</span></button>
+                <code id="sgVerifyRunCode" style="flex:1 1 100%; white-space:normal; overflow-wrap:anywhere; line-height:1.45;">npx rig-commander@3.27.0 --read-only --no-session-logs --tmux-socket agents</code>
+                <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyVerifyRunBtn" data-copy="npx rig-commander@3.27.0 --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">Копировать npx</span><span data-lang-block="en">Copy npx</span></button>
+                <button type="button" class="copy-btn copy-btn-secondary" id="sgCopyPreflightBtn" data-copy="npx rig-commander@3.27.0 --list-panes --tmux-socket agents"><span data-lang-block="ru">🔍 Предпроверка --list-panes</span><span data-lang-block="en">🔍 Preflight --list-panes</span></button>
               </div>
             </div>
           </details>
@@ -1339,8 +1339,8 @@
             <div class="subcard">
               <div class="subcard-title">🖥️ <span data-lang-block="ru">Агенты работают на удалённом Linux-сервере / VPS по SSH</span><span data-lang-block="en">Agents Run on a Remote Linux Devbox / VPS over SSH</span></div>
               <p>
-                <span data-lang-block="ru">Не открывайте порт наружу (<code class="inline">0.0.0.0</code>) — оставьте RigCommander привязанным к <code class="inline">127.0.0.1</code> на сервере (<code class="inline">npx rig-commander@3.26.0 --no-open</code>) и пробросьте порт через SSH с ноутбука:</span>
-                <span data-lang-block="en">Never expose <code class="inline">0.0.0.0</code> publicly — keep RigCommander bound to <code class="inline">127.0.0.1</code> on the remote host (<code class="inline">npx rig-commander@3.26.0 --no-open</code>) and forward over SSH from your laptop:</span>
+                <span data-lang-block="ru">Не открывайте порт наружу (<code class="inline">0.0.0.0</code>) — оставьте RigCommander привязанным к <code class="inline">127.0.0.1</code> на сервере (<code class="inline">npx rig-commander@3.27.0 --no-open</code>) и пробросьте порт через SSH с ноутбука:</span>
+                <span data-lang-block="en">Never expose <code class="inline">0.0.0.0</code> publicly — keep RigCommander bound to <code class="inline">127.0.0.1</code> on the remote host (<code class="inline">npx rig-commander@3.27.0 --no-open</code>) and forward over SSH from your laptop:</span>
               </p>
               <div class="cmd-row">
                 <code>ssh -N -L 7440:127.0.0.1:7440 user@your-devbox</code>
@@ -1386,11 +1386,11 @@
             </thead>
             <tbody>
               <tr>
-                <td><code class="inline">npx rig-commander@3.26.0 --list-panes</code></td>
+                <td><code class="inline">npx rig-commander@3.27.0 --list-panes</code></td>
                 <td><span data-lang-block="ru">Сухая предпроверка: печатает список подходящих <code class="inline">tmux</code>-панелей (<code class="inline">0 capture-pane</code>, без запуска сервера) и завершает работу</span><span data-lang-block="en">Zero-capture preflight: prints matching <code class="inline">tmux</code> panes (<code class="inline">0 capture-pane</code>, no HTTP server) and exits</span></td>
               </tr>
               <tr>
-                <td><code class="inline">npx rig-commander@3.26.0 --read-only</code></td>
+                <td><code class="inline">npx rig-commander@3.27.0 --read-only</code></td>
                 <td><span data-lang-block="ru">Безопасный режим осмотра: 0 записей в <code class="inline">tmux</code>, 0 записей на диск, мутирующие маршруты → <code class="inline">403</code></span><span data-lang-block="en">Zero-write inspection mode: 0 <code class="inline">tmux</code> writes, 0 disk writes, all mutating routes → <code class="inline">403</code></span></td>
               </tr>
               <tr>
@@ -1935,7 +1935,7 @@
   </div>
 
   <footer>
-    <span>💠 RigCommander // Operator User Guide v3.26.0</span>
+    <span>💠 RigCommander // Operator User Guide v3.27.0</span>
     <span style="display:flex; gap:16px; flex-wrap:wrap;">
       <a href="/" id="footerHomeLink"><span data-lang-block="ru">Главная / Пульт</span><span data-lang-block="en">Home / Deck</span></a>
       <a href="/passport"><span data-lang-block="ru">Паспорт проекта</span><span data-lang-block="en">Project Passport</span></a>
@@ -1955,12 +1955,12 @@
       else if (sgState.scope === 'session') flags.push('--tmux-session ai,codex-*');
 
       const flagSuffix = flags.length ? ' ' + flags.join(' ') : '';
-      const mainCmd = 'npx rig-commander@3.26.0' + flagSuffix;
+      const mainCmd = 'npx rig-commander@3.27.0' + flagSuffix;
 
       const preflightFlags = ['--list-panes'];
       if (sgState.scope === 'socket') preflightFlags.push('--tmux-socket agents');
       else if (sgState.scope === 'session') preflightFlags.push('--tmux-session ai,codex-*');
-      const preflightCmd = 'npx rig-commander@3.26.0 ' + preflightFlags.join(' ');
+      const preflightCmd = 'npx rig-commander@3.27.0 ' + preflightFlags.join(' ');
 
       const auditStep2ListCmd = './node_modules/.bin/rig-commander ' + preflightFlags.join(' ');
       const auditStep3LaunchCmd = './node_modules/.bin/rig-commander' + flagSuffix;

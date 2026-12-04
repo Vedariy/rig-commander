@@ -26,7 +26,7 @@ Instantly shows which `tmux` coding agent is waiting for approval, the exact com
 
 ## ⚡ Quick Start (60 Seconds)
 
-Works out of the box with **Claude Code**, **Codex CLI**, **Gemini CLI**, **Devin CLI**, **Pi**, standalone **`tmux`** panes, and coordinated **OpenRig** fleets — no YAML setup, cloud account, or SDK wrappers required.
+Works out of the box with **Claude Code**, **Codex CLI**, **Gemini CLI**, **OpenCode**, **Cursor Agent**, **Aider**, **Goose**, **Kimi Code**, **Grok Build**, **Devin CLI**, **Pi**, standalone **`tmux`** panes, and coordinated **OpenRig** fleets — no YAML setup, cloud account, or SDK wrappers required. You can also spawn a new agent inside an isolated Git worktree + `tmux` session in 1 click via **`+ Agent`** right inside the Deck.
 
 ```bash
 # 🔍 1. Safe Inspect Mode (0 terminal writes, 0 disk writes, skips ~/.claude & ~/.codex logs)
@@ -154,7 +154,7 @@ Zero dependencies, zero build step — clone and run immediately on Node.js `>= 
 
 ```bash
 npm start                # Launch local Command Deck on http://127.0.0.1:7440
-npm test                 # Run all 568 automated tests across 73 suites (node:test, 0 deps)
+npm test                 # Run all 573 automated tests across 74 suites (node:test, 0 deps)
 npm run sync:public      # Sync openrig/ + landing/ -> public/ showcase mirror
 npm run audit:exposure   # Enforce privacy & 3-tier documentation boundaries
 npm run verify:providers # Verify CLI harness version & schema contracts

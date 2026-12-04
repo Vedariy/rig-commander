@@ -43,6 +43,15 @@ import { RemoteAccessGuard, buildLiveManifest, detectTailscaleServeUrl } from '.
 import { SelfUpdater, RESTART_FOR_UPDATE_EXIT_CODE, readInstalledVersion } from './lib/self-update.mjs';
 import { AiEvaluatorService } from './lib/ai-evaluator/index.mjs';
 import { ServerIdempotencyCache, buildSeatSendKey } from './assets/domain/action-guard.js';
+import {
+  SPAWNABLE_RUNTIMES,
+  OPENRIG_EDGE_KINDS,
+  detectInstalledRuntimes,
+  buildSpawnPlan,
+  spawnIsolatedAgent,
+  buildOpenRigMemberPlan,
+  spawnOpenRigMember
+} from './lib/agent-spawner.mjs';
 import { isPiHarness } from './assets/ontology/actions.js';
 import { detectLiveHitlPrompt, detectTerminalIdleAtPrompt, classifyTerminalScreen, hasDirtyTerminalInputBox } from './assets/domain/prompt-parser.js';
 import {
@@ -2322,6 +2331,121 @@ async function attachSeatTerminal({ isRemote, json, body: payload }) {
 registry.post('/api/send', sendToSeat);
 registry.post('/api/attach-terminal', attachSeatTerminal);
 
+registry.get('/api/agents/spawn/context', async ({ json }) => {
+  const repoSet = new Set();
+  const cachedEntry = telemetryCacheByRig.get('all');
+  const cachedAll = cachedEntry?.payload || cachedEntry;
+  for (const n of Array.isArray(cachedAll?.nodes) ? cachedAll.nodes : []) {
+    const cwd = String(n?.cwd || '').trim();
+    if (cwd && path.isAbsolute(cwd)) repoSet.add(cwd);
+  }
+  const procCwd = process.cwd();
+  if (procCwd && path.isAbsolute(procCwd)) repoSet.add(procCwd);
+  const suggestedRepos = Array.from(repoSet).slice(0, 12);
+
+  // Discover active OpenRig rigs, pods & pod-local members when daemon is reachable
+  let openrigRigs = [];
+  try {
+    const rawRigs = await fetchDaemonJson('/api/rigs');
+    if (Array.isArray(rawRigs) && rawRigs.length > 0) {
+      const rigsWithNodes = await Promise.all(
+        rawRigs
+          .filter(r => r && (r.id || r.rigId) && r.lifecycleState !== 'archived')
+          .slice(0, 16)
+          .map(async (r) => {
+            const rigId = String(r.id || r.rigId);
+            const name = String(r.name || r.rigName || rigId);
+            const rawNodes = await fetchDaemonJson(`/api/rigs/${encodeURIComponent(rigId)}/nodes`);
+            const podsMap = new Map();
+            let defaultCwd = '';
+            for (const n of Array.isArray(rawNodes) ? rawNodes : []) {
+              const lid = String(n?.logicalId || '').trim();
+              if (!lid || !lid.includes('.')) continue;
+              const dot = lid.indexOf('.');
+              const podNs = lid.slice(0, dot);
+              const memberId = lid.slice(dot + 1);
+              if (!podsMap.has(podNs)) podsMap.set(podNs, []);
+              podsMap.get(podNs).push({
+                id: memberId,
+                logicalId: lid,
+                session: String(n?.canonicalSessionName || `${podNs}-${memberId}@${name}`)
+              });
+              if (!defaultCwd && n?.cwd && path.isAbsolute(n.cwd)) defaultCwd = n.cwd;
+            }
+            const pods = Array.from(podsMap.entries()).map(([namespace, members]) => ({ namespace, members }));
+            return { rigId, name, defaultCwd, pods };
+          })
+      );
+      openrigRigs = rigsWithNodes.filter(r => r.pods.length > 0);
+    }
+  } catch {
+    openrigRigs = [];
+  }
+
+  await json(200, {
+    ok: true,
+    runtimes: SPAWNABLE_RUNTIMES,
+    installedRuntimes: detectInstalledRuntimes(),
+    openrigAvailable: openrigRigs.length > 0,
+    openrigRigs,
+    openrigEdgeKinds: OPENRIG_EDGE_KINDS,
+    suggestedRepos,
+    defaultRepo: suggestedRepos[0] || procCwd || '',
+    tmuxSocket: TMUX_SOCKET || '',
+    tmuxSessions: TMUX_SESSION_FILTER,
+    readOnlyMode: READ_ONLY_MODE
+  });
+});
+
+registry.post('/api/agents/spawn', async ({ body, json }) => {
+  if (body?.mode === 'openrig') {
+    const orPayload = {
+      rigId: body?.rigId,
+      rigName: body?.rigName,
+      podNamespace: body?.podNamespace,
+      memberId: body?.memberId || body?.taskName,
+      role: body?.role,
+      label: body?.label,
+      runtime: body?.runtime,
+      repoPath: body?.repoPath,
+      createWorktree: Boolean(body?.createWorktree),
+      instructions: body?.instructions,
+      peerMemberId: body?.peerMemberId,
+      edgeKind: body?.edgeKind
+    };
+    if (body?.dryRun === true) {
+      const plan = buildOpenRigMemberPlan(orPayload);
+      return json(plan.ok ? 200 : (plan.status || 400), plan);
+    }
+    const result = await spawnOpenRigMember(orPayload, { daemonUrl: OPENRIG_DAEMON_URL });
+    if (result.ok) {
+      telemetryCacheByRig.clear();
+      if (typeof sseHub?.notifyFleetChanged === 'function') sseHub.notifyFleetChanged();
+    }
+    return json(result.ok ? 201 : (result.status || 400), result);
+  }
+
+  const payload = {
+    runtime: body?.runtime,
+    repoPath: body?.repoPath,
+    taskName: body?.taskName,
+    sessionName: body?.sessionName,
+    createWorktree: body?.createWorktree !== false,
+    tmuxSocket: TMUX_SOCKET || '',
+    tmuxSessionFilter: TMUX_SESSION_FILTER
+  };
+  if (body?.dryRun === true) {
+    const plan = buildSpawnPlan(payload);
+    return json(plan.ok ? 200 : (plan.status || 400), plan);
+  }
+  const result = await spawnIsolatedAgent(payload, { tmuxBin: TMUX_BIN });
+  if (result.ok) {
+    telemetryCacheByRig.clear();
+    if (typeof sseHub?.notifyFleetChanged === 'function') sseHub.notifyFleetChanged();
+  }
+  return json(result.ok ? 201 : (result.status || 400), result);
+});
+
 async function dispatchApi(req, res, url, isRemote) {
   const route = apiRoutes.get(url.pathname);
   const json = (code, data) => sendJson(req, res, code, data);
@@ -2341,6 +2465,9 @@ async function dispatchApi(req, res, url, isRemote) {
   const pluginSetupAction = /^\/api\/plugins\/[^/]+\/setup(?:\/|$)/.test(url.pathname);
   if (isRemote && pluginSetupAction) {
     return deny(403, 'Plugin credentials, vaults, and SSH host setup can only be managed locally on the host machine.');
+  }
+  if (isRemote && url.pathname === '/api/agents/spawn') {
+    return deny(403, 'Spawning new local worktrees and tmux sessions is restricted to the local host machine.');
   }
   if (!route) return deny(404, 'Not found');
   if (req.method !== route.method) return deny(405, 'Method not allowed');

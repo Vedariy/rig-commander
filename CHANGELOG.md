@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.27.0] - 2026-12-05
+
+### 1-Click Agent Spawner (OpenRig Seats + Isolated Git Worktree / tmux) & Expanded CLI Harness Discovery
+- **1-Click `+ Agent` Spawner Modal (`openrig/lib/agent-spawner.mjs`, `openrig/server.mjs`, `openrig/index.html`, `openrig/assets/app/actions-console.js`):**
+  - **Native OpenRig Seat Mode (`🧩 OpenRig Seat`):** Auto-discovers running OpenRig rigs, pods, and pod-local members (`GET /api/agents/spawn/context`), and adds new seats via the local OpenRig daemon (`POST /api/rigs/:rigId/pods/:podNamespace/members`, equivalent to `rig add`) with **role**, **startup instructions** (`startup.actions: [{ type: "send_text", phase: "after_ready", idempotent: false }]`), **pod-local topology edges** (`delegates_to`, `collaborates_with`, `escalates_to`, `can_observe`, `spawned_by`), and optional sibling Git worktrees (`<repoParent>/.rig-worktrees/<repo>/<id>`).
+  - **Standalone `tmux` Mode (`🖥️ Standalone tmux`):** Launches an allowlisted CLI agent inside an isolated sibling Git worktree (`agent/<slug>`) + detached `tmux` session (`execFile(..., { shell: false })`), respecting `--tmux-socket` and `--tmux-session` isolation boundaries while blocking OpenRig-reserved `rig-*` prefixes, `--read-only` mutations (`403`), and remote mobile callers (`403`).
+  - **Local `PATH` Availability Detection:** Zero-subprocess `PATH` scan marks installed CLI harnesses first with `✓` and renders uninstalled harnesses as visibly disabled (`cursor: not-allowed`) with hover explanations (`Not found on this machine`), alongside honest `Copy Cmd 📋` command previews and full offline `/demo` simulation.
+- **Expanded Universal CLI Harness Support (`openrig/lib/universal-discovery.mjs`, `openrig/lib/resilience/universal-tmux-provider.mjs`, `landing/`, `README.md`):**
+  - Added discovery, launch allowlist, and Crash-Cart support for **`OpenCode`**, **`Cursor Agent`**, **`Kimi Code`**, **`Grok Build`**, and **`Amp`** alongside Claude Code, Codex CLI, Gemini CLI, Aider, Goose, Devin CLI, and Pi.
+  - Added dedicated regression suite `tests/agent-spawner.test.mjs` (`573 / 573 PASS` across `74` suites, `EXPOSURE_AUDIT_PASS`).
+
+---
+
 ## [3.26.0] - 2026-12-04
 
 ### Two-Tier Cognitive Architecture, Thumb-Zone Mobile Pause & Read-Only HITL Clarity

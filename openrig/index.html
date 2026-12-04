@@ -263,6 +263,7 @@
         </span>
         <span style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
           <span id="activeFilterLabel" hidden></span>
+          <button type="button" class="hud-segment-btn spawn-agent-trigger" id="btnSpawnAgent" onclick="openSpawnAgentModal()" data-i18n="spawn.btn" title="Launch a new AI coding agent in an isolated Git worktree + tmux session">+ Агент</button>
           <div id="headerViewSlot">
             <div class="header-action-group header-view-capsule" id="headerViewActions" role="group" aria-label="View controls">
               <button type="button" class="header-icon" id="btnCalmMode" onclick="toggleCalmMode()" data-header-label="header.calm" title="Спокойный режим" aria-label="Спокойный режим" aria-pressed="false">
@@ -620,6 +621,104 @@
         </div>
       </div>
       <div class="modal-fleet-body" id="shiftDigestModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ISOLATED WORKTREE + TMUX AGENT SPAWNER MODAL -->
+  <div class="modal-overlay" id="spawnAgentModal" onclick="if (event.target === this) closeSpawnAgentModal()" role="dialog" aria-modal="true" aria-labelledby="spawnAgentModalTitle">
+    <div class="modal-window spawn-modal-card">
+      <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid rgba(148,163,184,0.16);">
+        <span id="spawnAgentModalTitle" style="font-family:var(--font-mono); font-size:13px; font-weight:800; letter-spacing:0.5px; color:#f1f5f9;" data-i18n="spawn.modalTitle">🚀 ЗАПУСК АГЕНТА (WORKTREE + TMUX)</span>
+        <button class="action-pill" type="button" onclick="closeSpawnAgentModal()" data-i18n="modal.close">✕ Закрыть (Esc)</button>
+      </div>
+      <div class="spawn-modal-body">
+        <div class="spawn-mode-tabs" role="tablist" aria-label="Agent spawn mode">
+          <button type="button" class="spawn-mode-tab active" id="spawnModeOpenRigBtn" role="tab" aria-selected="true" onclick="setSpawnModalMode('openrig')" data-i18n="spawn.modeOpenRig">🧩 Кресло OpenRig (роль + связь)</button>
+          <button type="button" class="spawn-mode-tab" id="spawnModeStandaloneBtn" role="tab" aria-selected="false" onclick="setSpawnModalMode('standalone')" data-i18n="spawn.modeStandalone">🖥️ Отдельный tmux</button>
+        </div>
+        <div class="spawn-banner is-readonly" id="spawnReadOnlyBanner" hidden>
+          <span data-i18n="spawn.readOnlyWarn">🔒 Режим осмотра (--read-only) блокирует запуск новых сессий.</span>
+          <button type="button" class="action-pill hitl-readonly-copy-btn" onclick="if (typeof copyInteractiveLaunchCmd === 'function') copyInteractiveLaunchCmd()" data-i18n="hud.readOnlyRestartCmd">Запуск с HITL Cmd 📋</button>
+        </div>
+        <div class="spawn-banner is-demo" id="spawnDemoBanner" hidden data-i18n="spawn.demoNote">🎮 Демо-симуляция: добавит виртуального агента на карту (0 записей в tmux и на диск).</div>
+
+        <div class="spawn-openrig-fields" id="spawnOpenRigFields">
+          <div class="spawn-row-2">
+            <div class="spawn-field">
+              <label class="spawn-label" for="spawnRigSelect" data-i18n="spawn.rigLabel">Целевой риг OpenRig</label>
+              <select id="spawnRigSelect" class="spawn-input" onchange="onSpawnRigChange()"></select>
+            </div>
+            <div class="spawn-field">
+              <label class="spawn-label" for="spawnPodSelect" data-i18n="spawn.podLabel">Под (namespace)</label>
+              <select id="spawnPodSelect" class="spawn-input" onchange="onSpawnPodChange()"></select>
+            </div>
+          </div>
+          <div class="spawn-row-2">
+            <div class="spawn-field">
+              <label class="spawn-label" for="spawnMemberIdInput" data-i18n="spawn.memberIdLabel">ID участника (в поде)</label>
+              <input type="text" id="spawnMemberIdInput" class="spawn-input" placeholder="coder-auth" autocomplete="off" spellcheck="false" oninput="updateSpawnPreview()" />
+            </div>
+            <div class="spawn-field">
+              <label class="spawn-label" for="spawnRoleInput" data-i18n="spawn.roleLabel">Роль / описание (опционально)</label>
+              <input type="text" id="spawnRoleInput" class="spawn-input" placeholder="Auth &amp; OAuth Specialist" autocomplete="off" oninput="updateSpawnPreview()" />
+            </div>
+          </div>
+          <div class="spawn-field">
+            <label class="spawn-label" for="spawnInstructionsInput" data-i18n="spawn.instructionsLabel">Инструкция узла / стартовый промпт (доставляется после старта)</label>
+            <textarea id="spawnInstructionsInput" class="spawn-input spawn-textarea" rows="2" placeholder="Почини гонку refresh-токена в auth.ts и прогони npm test" oninput="updateSpawnPreview()"></textarea>
+          </div>
+          <div class="spawn-row-2">
+            <div class="spawn-field">
+              <label class="spawn-label" for="spawnEdgePeerSelect" data-i18n="spawn.edgePeerLabel">Связь в топологии (узел в поде)</label>
+              <select id="spawnEdgePeerSelect" class="spawn-input" onchange="updateSpawnPreview()"></select>
+            </div>
+            <div class="spawn-field">
+              <label class="spawn-label" for="spawnEdgeKindSelect" data-i18n="spawn.edgeKindLabel">Тип связи</label>
+              <select id="spawnEdgeKindSelect" class="spawn-input" onchange="updateSpawnPreview()">
+                <option value="delegates_to" data-i18n="spawn.edge.delegates_to">Узел → Новый (delegates_to)</option>
+                <option value="collaborates_with" data-i18n="spawn.edge.collaborates_with">Узел ↔ Новый (collaborates_with)</option>
+                <option value="escalates_to" data-i18n="spawn.edge.escalates_to">Новый → Узел (escalates_to)</option>
+                <option value="can_observe" data-i18n="spawn.edge.can_observe">Узел → Новый (can_observe)</option>
+                <option value="spawned_by" data-i18n="spawn.edge.spawned_by">Новый → Узел (spawned_by)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="spawn-field">
+          <label class="spawn-label" data-i18n="spawn.runtimeLabel">CLI-агент (белый список бинарников)</label>
+          <div class="spawn-runtime-grid" id="spawnRuntimeGrid" role="radiogroup"></div>
+        </div>
+
+        <div class="spawn-row-2" id="spawnStandaloneRow">
+          <div class="spawn-field">
+            <label class="spawn-label" for="spawnRepoInput" data-i18n="spawn.repoLabel">Путь к репозиторию (абсолютный)</label>
+            <input type="text" id="spawnRepoInput" class="spawn-input" list="spawnRepoDatalist" placeholder="/path/to/repo" autocomplete="off" spellcheck="false" oninput="updateSpawnPreview()" />
+            <datalist id="spawnRepoDatalist"></datalist>
+          </div>
+          <div class="spawn-field" id="spawnTaskField">
+            <label class="spawn-label" for="spawnTaskInput" data-i18n="spawn.taskLabel">Имя задачи / сессии</label>
+            <input type="text" id="spawnTaskInput" class="spawn-input" placeholder="fix-auth-refresh" autocomplete="off" spellcheck="false" oninput="updateSpawnPreview()" />
+          </div>
+        </div>
+
+        <label class="spawn-checkbox-row">
+          <input type="checkbox" id="spawnWorktreeToggle" checked onchange="updateSpawnPreview()" />
+          <span data-i18n="spawn.worktreeLabel">Создать изолированный Git worktree (agent/&lt;task&gt; — без конфликтов файлов)</span>
+        </label>
+
+        <div class="spawn-field">
+          <label class="spawn-label" data-i18n="spawn.previewLabel">Точная команда запуска</label>
+          <pre class="spawn-preview-code" id="spawnPreviewCode"></pre>
+        </div>
+
+        <div class="spawn-status-msg" id="spawnStatusMsg" role="status" aria-live="polite"></div>
+
+        <div class="spawn-modal-footer">
+          <button type="button" class="action-pill" onclick="copySpawnPreviewCmd()" data-i18n="spawn.copyCmdBtn">Копировать Cmd 📋</button>
+          <button type="button" class="action-pill spawn-submit-btn" id="btnSubmitSpawnAgent" onclick="submitSpawnAgent()" data-i18n="spawn.launchBtn">⚡ Запустить агента</button>
+        </div>
+      </div>
     </div>
   </div>
 

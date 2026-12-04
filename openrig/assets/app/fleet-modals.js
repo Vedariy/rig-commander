@@ -155,7 +155,7 @@ function stepHitlQueue(delta = 1) {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { const quietPop = document.querySelector('#quietClustersPill details.quiet-clusters-popover[open]'); if (quietPop) quietPop.open = false; closeReservoirsPopover(); closeKeyboardHelpPopover(); closeTerminalModal(); closeEdgeXray(); closeContextLineageModal(); closeGitDiffModal(); closeShiftDigestModal(); closeCommandPalette(); closeFleetAdvisorModal(); closeGuardrailsModal(); closeShareCardModal(); closeMobileQrModal(); closeUpdateModal(); closeSaTour(); syncModalBackgroundInert(); }
+  if (e.key === 'Escape') { const quietPop = document.querySelector('#quietClustersPill details.quiet-clusters-popover[open]'); if (quietPop) quietPop.open = false; closeReservoirsPopover(); closeKeyboardHelpPopover(); closeTerminalModal(); closeEdgeXray(); closeContextLineageModal(); closeGitDiffModal(); closeShiftDigestModal(); closeCommandPalette(); closeFleetAdvisorModal(); closeGuardrailsModal(); closeShareCardModal(); closeMobileQrModal(); closeUpdateModal(); closeSaTour(); if (typeof closeSpawnAgentModal === 'function') closeSpawnAgentModal(); syncModalBackgroundInert(); }
   if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) {
     e.preventDefault();
     stepHitlQueue(e.code === 'BracketRight' ? 1 : -1);
