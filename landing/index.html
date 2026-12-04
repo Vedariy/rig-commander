@@ -634,6 +634,39 @@
       transition: all 0.2s ease;
       box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
     }
+    .hero-cli-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 9px;
+      background: rgba(8, 16, 32, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      flex-shrink: 0;
+    }
+    .hero-cli-mode-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      min-height: 32px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .hero-cli-mode-btn:hover {
+      color: #e2e8f0;
+    }
+    .hero-cli-mode-btn.active {
+      color: #e0f2fe;
+      background: rgba(14, 116, 144, 0.34);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
     .cli-copy-box .cli-cmd-text {
       overflow-x: auto;
       white-space: nowrap;
@@ -987,7 +1020,12 @@
       border: 1px solid rgba(148, 163, 184, 0.28);
       color: #94a3b8;
       border-radius: 5px;
-      padding: 1px 6px;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 2px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-family: var(--font-mono);
       font-size: 10px;
       cursor: pointer;
@@ -2165,20 +2203,26 @@
         gap: 6px;
       }
       .hero-primary-paths {
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
         align-items: stretch;
-        gap: 8px;
+        gap: 6px;
+        width: 100%;
       }
       .btn-demo-hero,
       .btn-verify-hero {
         width: 100%;
         justify-content: center;
-        flex-wrap: wrap;
-        row-gap: 4px;
-        padding: 10px 14px;
-        min-height: 44px;
-        font-size: 13.5px;
+        flex-wrap: nowrap;
+        padding: 8px 8px;
+        min-height: 42px;
+        font-size: 12px;
         text-align: center;
+      }
+      .hero-cli-mode-btn {
+        min-height: 28px;
+        padding: 4px 10px;
+        font-size: 10.5px;
       }
       .btn-demo-label-full { display: none; }
       .btn-demo-label-short { display: inline; text-wrap: balance; }
@@ -2359,10 +2403,17 @@
             <span class="btn-demo-label-short" data-i18n="hero.demoCtaShort">▶ Interactive Demo</span>
             <span>→</span>
           </a>
-          <a href="/guide#quickstart" class="btn-verify-hero" data-i18n="hero.verifyCta">🔒 Verify package &amp; run →</a>
+          <a href="/guide#quickstart" class="btn-verify-hero">
+            <span class="btn-demo-label-full" data-i18n="hero.verifyCta">🔒 Verify package &amp; run →</span>
+            <span class="btn-demo-label-short" data-i18n="hero.verifyCtaShort">🔒 Verify pkg →</span>
+          </a>
         </div>
         <div class="hero-cli-group">
           <div class="hero-cli-row">
+            <div class="hero-cli-mode-switch" role="group" aria-label="Launch mode">
+              <button type="button" class="hero-cli-mode-btn active" id="heroCliModeRo" aria-pressed="true" onclick="setHeroCliMode('ro')" data-i18n="hero.modeRo">🔍 Inspect only</button>
+              <button type="button" class="hero-cli-mode-btn" id="heroCliModeRw" aria-pressed="false" onclick="setHeroCliMode('rw')" data-i18n="hero.modeRw">⚡ Full (1-click HITL)</button>
+            </div>
             <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe read-only CLI command" data-i18n-title="hero.cliTitle">
               <span class="cli-prompt">$</span>
               <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
@@ -2372,8 +2423,8 @@
               <span id="heroSocketToggleIcon">+</span> <span class="nowrap-flag">--tmux-socket agents</span>
             </button>
           </div>
-          <div class="hero-cli-note" data-i18n-html="hero.cliNote">
-            First run downloads from npm · after start: <code>0</code> writes &amp; <code>0</code> log reads · inherits OS user read rights (separate UID/container for strict FS isolation).
+          <div class="hero-cli-note" id="heroCliNote" data-i18n-html="hero.cliNote">
+            Inspect mode: shows all agents &amp; prompts with terminal sends disabled (switch to <b>Full</b> for 1-click HITL) · isolate socket via <code>--tmux-socket agents</code>.
           </div>
         </div>
       </div>
@@ -3347,9 +3398,13 @@ $ npx playwright test e2e/boundaries.spec.ts
         'hero.demoCta': '▶ Launch Interactive Demo',
         'hero.demoCtaShort': '▶ Interactive Demo',
         'hero.verifyCta': '🔒 Verify package & run →',
+        'hero.verifyCtaShort': '🔒 Verify pkg →',
+        'hero.modeRo': '🔍 Inspect only',
+        'hero.modeRw': '⚡ Full (1-click HITL)',
         'hero.demoTag': '0 SETUP',
         'hero.copyBtn': 'Copy',
-        'hero.cliNote': 'First run downloads from npm · after start: <code>0</code> writes &amp; <code>0</code> log reads · inherits OS user read rights (separate UID/container for strict FS isolation).',
+        'hero.cliNote': 'Inspect mode: shows all agents &amp; prompts with terminal sends disabled (switch to <b>Full</b> for 1-click HITL) · isolate socket via <code>--tmux-socket agents</code>.',
+        'hero.cliNoteRw': 'Full interactive mode on <code>127.0.0.1</code>: 1-click HITL &amp; <code>/compact</code> · isolate socket via <code>--tmux-socket agents</code>.',
         'hero.socketTitle': 'Add --tmux-socket agents to isolate RigCommander from adjacent prod SSH panes',
         'qr.title': '📱 Open RigCommander Mobile PWA',
         'qr.sub': 'Point your iPhone or Android camera at the QR code to launch the mobile Command Deck:',
@@ -3560,9 +3615,13 @@ $ npx playwright test e2e/boundaries.spec.ts
         'hero.demoCta': '▶ Открыть интерактивное демо',
         'hero.demoCtaShort': '▶ Интерактивное демо',
         'hero.verifyCta': '🔒 Проверить пакет и запуск →',
+        'hero.verifyCtaShort': '🔒 Проверить пакет →',
+        'hero.modeRo': '🔍 Осмотр',
+        'hero.modeRw': '⚡ С HITL',
         'hero.demoTag': 'БЕЗ УСТАНОВКИ',
         'hero.copyBtn': 'Копировать',
-        'hero.cliNote': 'Первый запуск скачивает пакет с npm · после старта: <code>0</code> записей и <code>0</code> чтения логов · права чтения как у пользователя ОС (отдельный UID/контейнер для изоляции ФС).',
+        'hero.cliNote': 'Режим осмотра: все агенты и запросы без отправки клавиш (для ответов в 1 клик выберите <b>«С HITL»</b>) · отдельный сокет: <code>--tmux-socket agents</code>.',
+        'hero.cliNoteRw': 'Полный режим (<code>127.0.0.1</code>): ответы HITL и <code>/compact</code> в 1 клик · отдельный сокет: <code>--tmux-socket agents</code>.',
         'hero.socketTitle': 'Добавить --tmux-socket agents для изоляции от соседних prod SSH-панелей',
         'qr.title': '📱 Открыть мобильную PWA-версию',
         'qr.sub': 'Наведи камеру iPhone или Android на QR-код — откроется мобильный Command Deck:',
@@ -3786,25 +3845,49 @@ $ npx playwright test e2e/boundaries.spec.ts
       });
 
       try { localStorage.setItem('rigcommander_lang', currentLang); } catch {}
+      syncHeroCliUi();
     }
 
+    let heroCliMode = 'ro';
     let heroUseIsolatedSocket = false;
     function getHeroCliCommand() {
-      const base = 'npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs';
+      const base = heroCliMode === 'rw'
+        ? 'npx rig-commander@{{APP_VERSION}}'
+        : 'npx rig-commander@{{APP_VERSION}} --read-only --no-session-logs';
       return heroUseIsolatedSocket ? `${base} --tmux-socket agents` : base;
     }
-    function toggleHeroSocket() {
-      heroUseIsolatedSocket = !heroUseIsolatedSocket;
+    function syncHeroCliUi() {
+      const roBtn = document.getElementById('heroCliModeRo');
+      const rwBtn = document.getElementById('heroCliModeRw');
       const btn = document.getElementById('heroSocketToggle');
       const ico = document.getElementById('heroSocketToggleIcon');
       const txt = document.getElementById('heroCliCmdText');
+      const note = document.getElementById('heroCliNote');
+      const isRo = heroCliMode !== 'rw';
+      if (roBtn) { roBtn.classList.toggle('active', isRo); roBtn.setAttribute('aria-pressed', isRo ? 'true' : 'false'); }
+      if (rwBtn) { rwBtn.classList.toggle('active', !isRo); rwBtn.setAttribute('aria-pressed', !isRo ? 'true' : 'false'); }
       if (btn) btn.setAttribute('aria-pressed', heroUseIsolatedSocket ? 'true' : 'false');
       if (ico) ico.textContent = heroUseIsolatedSocket ? '✓' : '+';
       if (txt) {
-        txt.innerHTML = heroUseIsolatedSocket
-          ? 'npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span>'
-          : 'npx rig-commander@{{APP_VERSION}} <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>';
+        const flagsHtml = isRo
+          ? ' <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>'
+          : '';
+        const sockHtml = heroUseIsolatedSocket ? ' <span class="nowrap-flag">--tmux-socket agents</span>' : '';
+        txt.innerHTML = `npx rig-commander@{{APP_VERSION}}${flagsHtml}${sockHtml}`;
       }
+      if (note && I18N[currentLang]) {
+        const key = isRo ? 'hero.cliNote' : 'hero.cliNoteRw';
+        note.setAttribute('data-i18n-html', key);
+        if (I18N[currentLang][key]) note.innerHTML = I18N[currentLang][key];
+      }
+    }
+    function setHeroCliMode(mode) {
+      heroCliMode = mode === 'rw' ? 'rw' : 'ro';
+      syncHeroCliUi();
+    }
+    function toggleHeroSocket() {
+      heroUseIsolatedSocket = !heroUseIsolatedSocket;
+      syncHeroCliUi();
     }
     function copyHeroCli() {
       copyCli(getHeroCliCommand());

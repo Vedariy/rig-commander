@@ -469,15 +469,46 @@
     min-height: 32px !important;
   }
 
-  /* 3 clean 44px bottom nav tabs (Triage, Map, Inspector) */
+  /* 3 bottom nav tabs + isolated 48px thumb-zone Pause control */
   .mobile-bottom-nav {
-    grid-template-columns: repeat(3, 1fr) !important;
-    padding: 4px 8px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(92px, 1.12fr) !important;
+    padding: 5px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
     gap: 6px !important;
   }
   .mobile-nav-btn {
-    min-height: 46px !important;
-    font-size: 11px !important;
+    min-height: 48px !important;
+    font-size: 10.5px !important;
+  }
+  .mobile-pause-dock-btn {
+    appearance: none;
+    border: 1px solid rgba(129, 140, 248, 0.48) !important;
+    background: rgba(49, 46, 129, 0.34) !important;
+    color: #e0e7ff !important;
+    border-radius: 10px;
+    min-height: 48px !important;
+    padding: 4px 4px;
+    margin-left: 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-family: var(--font-mono);
+    font-size: 10.5px !important;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: all 0.16s ease;
+  }
+  .mobile-pause-dock-btn .mnav-ico {
+    font-size: 15px;
+    line-height: 1;
+  }
+  .mobile-pause-dock-btn.is-paused {
+    border-color: #ef4444 !important;
+    background: rgba(153, 27, 27, 0.56) !important;
+    color: #fff1f2 !important;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.32);
   }
   .mobile-nav-badge {
     right: 22% !important;

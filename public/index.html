@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="app-version" content="3.25.0">
+  <meta name="app-version" content="3.26.0">
   <meta name="theme-color" content="#030712">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,7 +31,7 @@
       "description": "Local command deck for observing AI coding fleets and reviewing terminal actions.",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS, Linux",
-      "softwareVersion": "3.25.0",
+      "softwareVersion": "3.26.0",
       "license": "https://opensource.org/licenses/MIT",
       "isAccessibleForFree": true,
       "offers": {
@@ -56,7 +56,7 @@
       "@type": "HowTo",
       "@id": "https://rig-commander.vercel.app/#quickstart",
       "name": "Start the local RigCommander deck",
-      "version": "3.25.0",
+      "version": "3.26.0",
       "inLanguage": "en",
       "step": [
         {
@@ -69,7 +69,7 @@
           "@type": "HowToStep",
           "position": 2,
           "name": "Start RigCommander",
-          "text": "Run npx rig-commander@3.25.0 --read-only in a terminal."
+          "text": "Run npx rig-commander@3.26.0 --read-only in a terminal."
         },
         {
           "@type": "HowToStep",
@@ -89,7 +89,7 @@
           "name": "How do I start the live deck?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Run npx rig-commander@3.25.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440."
+            "text": "Run npx rig-commander@3.26.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440."
           }
         },
         {
@@ -158,14 +158,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RigCommander">
   <meta property="og:title" content="RigCommander — Mission Control for Autonomous AI Coding Fleets">
-  <meta property="og:description" content="Local-first, 0 npm dependencies, MIT command deck for parallel Claude Code, Codex CLI, Gemini CLI & tmux agents — works with or without OpenRig. Try safely: npx rig-commander@3.25.0 --read-only">
+  <meta property="og:description" content="Local-first, 0 npm dependencies, MIT command deck for parallel Claude Code, Codex CLI, Gemini CLI & tmux agents — works with or without OpenRig. Try safely: npx rig-commander@3.26.0 --read-only">
   <meta property="og:url" content="https://rig-commander.vercel.app/">
   <meta property="og:image" content="https://rig-commander.vercel.app/media/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="RigCommander — Mission Control for Autonomous AI Coding Fleets">
-  <meta name="twitter:description" content="Local-first, 0-dep MIT command deck for Claude Code, Codex CLI, Gemini CLI & tmux agents — no cloud account. Try safely: npx rig-commander@3.25.0 --read-only">
+  <meta name="twitter:description" content="Local-first, 0-dep MIT command deck for Claude Code, Codex CLI, Gemini CLI & tmux agents — no cloud account. Try safely: npx rig-commander@3.26.0 --read-only">
   <meta name="twitter:image" content="https://rig-commander.vercel.app/media/og-card.png">
 
   <style>
@@ -634,6 +634,39 @@
       transition: all 0.2s ease;
       box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
     }
+    .hero-cli-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 9px;
+      background: rgba(8, 16, 32, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      flex-shrink: 0;
+    }
+    .hero-cli-mode-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      min-height: 32px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .hero-cli-mode-btn:hover {
+      color: #e2e8f0;
+    }
+    .hero-cli-mode-btn.active {
+      color: #e0f2fe;
+      background: rgba(14, 116, 144, 0.34);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
     .cli-copy-box .cli-cmd-text {
       overflow-x: auto;
       white-space: nowrap;
@@ -987,7 +1020,12 @@
       border: 1px solid rgba(148, 163, 184, 0.28);
       color: #94a3b8;
       border-radius: 5px;
-      padding: 1px 6px;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 2px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-family: var(--font-mono);
       font-size: 10px;
       cursor: pointer;
@@ -2165,20 +2203,26 @@
         gap: 6px;
       }
       .hero-primary-paths {
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
         align-items: stretch;
-        gap: 8px;
+        gap: 6px;
+        width: 100%;
       }
       .btn-demo-hero,
       .btn-verify-hero {
         width: 100%;
         justify-content: center;
-        flex-wrap: wrap;
-        row-gap: 4px;
-        padding: 10px 14px;
-        min-height: 44px;
-        font-size: 13.5px;
+        flex-wrap: nowrap;
+        padding: 8px 8px;
+        min-height: 42px;
+        font-size: 12px;
         text-align: center;
+      }
+      .hero-cli-mode-btn {
+        min-height: 28px;
+        padding: 4px 10px;
+        font-size: 10.5px;
       }
       .btn-demo-label-full { display: none; }
       .btn-demo-label-short { display: inline; text-wrap: balance; }
@@ -2308,7 +2352,7 @@
     <nav class="navbar" id="primaryNavbar">
       <a href="#" class="nav-brand">
         <span>💠 RIGCOMMANDER</span>
-        <span class="nav-brand-badge" id="navVersionBadge">v3.25.0</span>
+        <span class="nav-brand-badge" id="navVersionBadge">v3.26.0</span>
       </a>
       <ul class="nav-links" id="primaryNavLinks">
         <li><a href="#architecture" data-i18n="nav.arch" onclick="closeMobileNav()">Architecture</a></li>
@@ -2359,21 +2403,28 @@
             <span class="btn-demo-label-short" data-i18n="hero.demoCtaShort">▶ Interactive Demo</span>
             <span>→</span>
           </a>
-          <a href="/guide#quickstart" class="btn-verify-hero" data-i18n="hero.verifyCta">🔒 Verify package &amp; run →</a>
+          <a href="/guide#quickstart" class="btn-verify-hero">
+            <span class="btn-demo-label-full" data-i18n="hero.verifyCta">🔒 Verify package &amp; run →</span>
+            <span class="btn-demo-label-short" data-i18n="hero.verifyCtaShort">🔒 Verify pkg →</span>
+          </a>
         </div>
         <div class="hero-cli-group">
           <div class="hero-cli-row">
+            <div class="hero-cli-mode-switch" role="group" aria-label="Launch mode">
+              <button type="button" class="hero-cli-mode-btn active" id="heroCliModeRo" aria-pressed="true" onclick="setHeroCliMode('ro')" data-i18n="hero.modeRo">🔍 Inspect only</button>
+              <button type="button" class="hero-cli-mode-btn" id="heroCliModeRw" aria-pressed="false" onclick="setHeroCliMode('rw')" data-i18n="hero.modeRw">⚡ Full (1-click HITL)</button>
+            </div>
             <div class="cli-copy-box" id="heroCliCopyBox" role="button" tabindex="0" onclick="copyHeroCli()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyHeroCli();}" title="Click to copy safe read-only CLI command" data-i18n-title="hero.cliTitle">
               <span class="cli-prompt">$</span>
-              <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@3.25.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
+              <span class="cli-cmd-text" id="heroCliCmdText">npx rig-commander@3.26.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span></span>
               <span class="cli-copy-pill" data-i18n="hero.copyBtn">Copy</span>
             </div>
             <button type="button" class="cli-socket-toggle" id="heroSocketToggle" hidden aria-pressed="false" onclick="toggleHeroSocket()" data-i18n-title="hero.socketTitle" title="Isolate from prod SSH panes using a dedicated tmux socket">
               <span id="heroSocketToggleIcon">+</span> <span class="nowrap-flag">--tmux-socket agents</span>
             </button>
           </div>
-          <div class="hero-cli-note" data-i18n-html="hero.cliNote">
-            First run downloads from npm · after start: <code>0</code> writes &amp; <code>0</code> log reads · inherits OS user read rights (separate UID/container for strict FS isolation).
+          <div class="hero-cli-note" id="heroCliNote" data-i18n-html="hero.cliNote">
+            Inspect mode: shows all agents &amp; prompts with terminal sends disabled (switch to <b>Full</b> for 1-click HITL) · isolate socket via <code>--tmux-socket agents</code>.
           </div>
         </div>
       </div>
@@ -2748,7 +2799,7 @@ $ npx playwright test e2e/boundaries.spec.ts
           <div class="sec-guarantee-card">
             <span class="sec-guarantee-tag">SIGSTORE PROVENANCE</span>
             <div class="sec-guarantee-title" data-i18n="sec.g7.t">Verified Supply Chain &amp; 30-Second Audit</div>
-            <div class="sec-guarantee-desc" data-i18n-html="sec.g7.d">0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.25.0" target="_blank" rel="noopener">v3.25.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</div>
+            <div class="sec-guarantee-desc" data-i18n-html="sec.g7.d">0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.26.0" target="_blank" rel="noopener">v3.26.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.</div>
           </div>
         </div>
       </div>
@@ -2826,7 +2877,7 @@ $ npx playwright test e2e/boundaries.spec.ts
                   <td data-i18n="cmp.r2.k">Setup &amp; code changes</td>
                   <td data-i18n="cmp.r2.c1">Manual attach &amp; pane-by-pane switching</td>
                   <td data-i18n="cmp.r2.c2">SDK instrumentation, API keys &amp; cloud account</td>
-                  <td class="col-rc" data-i18n-html="cmp.r2.c3"><code>npx rig-commander@3.25.0 --read-only</code> (0 code changes, 0 npm deps)</td>
+                  <td class="col-rc" data-i18n-html="cmp.r2.c3"><code>npx rig-commander@3.26.0 --read-only</code> (0 code changes, 0 npm deps)</td>
                 </tr>
                 <tr>
                   <td data-i18n="cmp.r3.k">Blocked prompts &amp; control</td>
@@ -3083,7 +3134,7 @@ $ npx playwright test e2e/boundaries.spec.ts
             <p class="step-desc" data-i18n="arch.s1.desc">
               Loopback-only Node.js BFF (127.0.0.1) auto-discovers OpenRig fleets OR plain Claude Code / Codex CLI / tmux sessions with zero npm dependencies.
             </p>
-            <div class="step-code">$ npx rig-commander@3.25.0 --read-only</div>
+            <div class="step-code">$ npx rig-commander@3.26.0 --read-only</div>
           </div>
 
           <div class="step-card">
@@ -3145,8 +3196,8 @@ $ npx playwright test e2e/boundaries.spec.ts
       <h2 class="section-title"><span lang="en">Operator FAQ</span><span lang="ru">Вопросы оператора</span></h2>
       <details>
         <summary><span lang="en">How do I start the live deck?</span><span lang="ru">Как запустить живой пульт?</span></summary>
-        <p lang="en">Run npx rig-commander@3.25.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440.</p>
-        <p lang="ru">С Node.js версии 18 или новее выполните npx rig-commander@3.25.0 --read-only и откройте http://127.0.0.1:7440.</p>
+        <p lang="en">Run npx rig-commander@3.26.0 --read-only with Node.js 18 or later, then open http://127.0.0.1:7440.</p>
+        <p lang="ru">С Node.js версии 18 или новее выполните npx rig-commander@3.26.0 --read-only и откройте http://127.0.0.1:7440.</p>
       </details>
       <details>
         <summary><span lang="en">Can I try it without running agents?</span><span lang="ru">Можно попробовать без запущенных агентов?</span></summary>
@@ -3264,7 +3315,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         <span class="pulse-dot" style="background:var(--emerald); box-shadow:0 0 10px var(--emerald);"></span>
         <span data-i18n="footer.status">ALL SYSTEMS OPERATIONAL</span>
         <span>•</span>
-        <span>RigCommander v3.25.0</span>
+        <span>RigCommander v3.26.0</span>
         <span>•</span>
         <a href="/demo" style="color:var(--cyan); text-decoration:none;" data-i18n="nav.demo">Live Demo</a>
         <span>·</span>
@@ -3347,9 +3398,13 @@ $ npx playwright test e2e/boundaries.spec.ts
         'hero.demoCta': '▶ Launch Interactive Demo',
         'hero.demoCtaShort': '▶ Interactive Demo',
         'hero.verifyCta': '🔒 Verify package & run →',
+        'hero.verifyCtaShort': '🔒 Verify pkg →',
+        'hero.modeRo': '🔍 Inspect only',
+        'hero.modeRw': '⚡ Full (1-click HITL)',
         'hero.demoTag': '0 SETUP',
         'hero.copyBtn': 'Copy',
-        'hero.cliNote': 'First run downloads from npm · after start: <code>0</code> writes &amp; <code>0</code> log reads · inherits OS user read rights (separate UID/container for strict FS isolation).',
+        'hero.cliNote': 'Inspect mode: shows all agents &amp; prompts with terminal sends disabled (switch to <b>Full</b> for 1-click HITL) · isolate socket via <code>--tmux-socket agents</code>.',
+        'hero.cliNoteRw': 'Full interactive mode on <code>127.0.0.1</code>: 1-click HITL &amp; <code>/compact</code> · isolate socket via <code>--tmux-socket agents</code>.',
         'hero.socketTitle': 'Add --tmux-socket agents to isolate RigCommander from adjacent prod SSH panes',
         'qr.title': '📱 Open RigCommander Mobile PWA',
         'qr.sub': 'Point your iPhone or Android camera at the QR code to launch the mobile Command Deck:',
@@ -3403,7 +3458,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sec.g6.t': 'Malicious Browser Tabs Can\'t Drive Your Terminals',
         'sec.g6.d': 'Local HTTP→tmux control checks every request\'s Host and Origin and requires per-process session auth. Quick-action buttons (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) dispatch strictly allowlisted control keys; optional manual command input requires explicit operator typing + confirmation, and <code>--read-only</code> hard-blocks all terminal writes (<code>403</code>) — CSRF and DNS-rebinding from other tabs are rejected.',
         'sec.g7.t': 'Verified Supply Chain & 30-Second Audit',
-        'sec.g7.d': '0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.25.0" target="_blank" rel="noopener">v3.25.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
+        'sec.g7.d': '0 runtime npm dependencies and signed npm Sigstore provenance (GitHub Actions OIDC). Verify via <code>npm audit signatures</code> &amp; <code>dist.attestations</code> (<a href="/guide#quickstart">copyable 1-liner in Guide</a>), inspect the <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.26.0" target="_blank" rel="noopener">v3.26.0 source tag</a>, or report a problem in <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
         'sec.g5.t': 'Honest Local Storage Model',
         'sec.g5.d': 'By default, local recovery & shift files are plaintext with owner-only OS permissions (0600); opt-in AES-256-GCM encryption is available for multi-host recovery vaults.',
         'pain.eyebrow': '4–8 PARALLEL AGENTS IN TMUX',
@@ -3437,7 +3492,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'cmp.r2.k': 'Setup & code changes',
         'cmp.r2.c1': 'Manual attach & pane-by-pane switching',
         'cmp.r2.c2': 'SDK instrumentation, API keys & cloud account',
-        'cmp.r2.c3': '<code>npx rig-commander@3.25.0 --read-only</code> (0 code changes, 0 npm deps)',
+        'cmp.r2.c3': '<code>npx rig-commander@3.26.0 --read-only</code> (0 code changes, 0 npm deps)',
         'cmp.r3.k': 'Blocked prompts & control',
         'cmp.r3.c1': 'Manual scan across panes to find hangs',
         'cmp.r3.c2': 'Read-only dashboards (no terminal write-back)',
@@ -3560,9 +3615,13 @@ $ npx playwright test e2e/boundaries.spec.ts
         'hero.demoCta': '▶ Открыть интерактивное демо',
         'hero.demoCtaShort': '▶ Интерактивное демо',
         'hero.verifyCta': '🔒 Проверить пакет и запуск →',
+        'hero.verifyCtaShort': '🔒 Проверить пакет →',
+        'hero.modeRo': '🔍 Осмотр',
+        'hero.modeRw': '⚡ С HITL',
         'hero.demoTag': 'БЕЗ УСТАНОВКИ',
         'hero.copyBtn': 'Копировать',
-        'hero.cliNote': 'Первый запуск скачивает пакет с npm · после старта: <code>0</code> записей и <code>0</code> чтения логов · права чтения как у пользователя ОС (отдельный UID/контейнер для изоляции ФС).',
+        'hero.cliNote': 'Режим осмотра: все агенты и запросы без отправки клавиш (для ответов в 1 клик выберите <b>«С HITL»</b>) · отдельный сокет: <code>--tmux-socket agents</code>.',
+        'hero.cliNoteRw': 'Полный режим (<code>127.0.0.1</code>): ответы HITL и <code>/compact</code> в 1 клик · отдельный сокет: <code>--tmux-socket agents</code>.',
         'hero.socketTitle': 'Добавить --tmux-socket agents для изоляции от соседних prod SSH-панелей',
         'qr.title': '📱 Открыть мобильную PWA-версию',
         'qr.sub': 'Наведи камеру iPhone или Android на QR-код — откроется мобильный Command Deck:',
@@ -3616,7 +3675,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'sec.g6.t': 'Вкладки браузера не управляют вашими терминалами',
         'sec.g6.d': 'Локальный мост HTTP→tmux проверяет Host и Origin каждого запроса и требует аутентификации сессии процесса. Кнопки быстрых действий (<code>1 / 2 / 3 / Enter / Esc / Ctrl+C / /compact</code>) отправляют строго разрешённые управляющие клавиши; опциональный ручной ввод команды требует явного набора и подтверждения оператором, а <code>--read-only</code> жёстко блокирует все записи в терминал (<code>403</code>) — CSRF и DNS-rebinding из других вкладок отклоняются.',
         'sec.g7.t': 'Проверяемая цепочка поставки и аудит за 30 секунд',
-        'sec.g7.d': '0 внешних npm-зависимостей и подписанный провенанс npm через Sigstore (GitHub Actions OIDC). Проверьте через <code>npm audit signatures</code> и <code>dist.attestations</code> (<a href="/guide#quickstart">готовая команда в Гайде</a>), изучите <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.25.0" target="_blank" rel="noopener">исходный тег v3.25.0</a> или сообщите о проблеме в <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
+        'sec.g7.d': '0 внешних npm-зависимостей и подписанный провенанс npm через Sigstore (GitHub Actions OIDC). Проверьте через <code>npm audit signatures</code> и <code>dist.attestations</code> (<a href="/guide#quickstart">готовая команда в Гайде</a>), изучите <a href="https://github.com/Vedariy/rig-commander/releases/tag/v3.26.0" target="_blank" rel="noopener">исходный тег v3.26.0</a> или сообщите о проблеме в <a href="https://github.com/Vedariy/rig-commander/issues" target="_blank" rel="noopener">GitHub issues</a>.',
         'sec.g5.t': 'Честное локальное хранение',
         'sec.g5.d': 'По умолчанию локальные файлы смен и восстановления хранятся в открытом виде с правами только владельца (0600); для мультихостового хранилища восстановления доступно опциональное шифрование AES-256-GCM.',
         'pain.eyebrow': '4–8 ПАРАЛЛЕЛЬНЫХ АГЕНТОВ В TMUX',
@@ -3650,7 +3709,7 @@ $ npx playwright test e2e/boundaries.spec.ts
         'cmp.r2.k': 'Установка и правки кода',
         'cmp.r2.c1': 'Ручной attach и переключение между панелями',
         'cmp.r2.c2': 'Встраивание SDK, API-ключи и облачный аккаунт',
-        'cmp.r2.c3': '<code>npx rig-commander@3.25.0 --read-only</code> (0 правок кода, 0 npm-зависимостей)',
+        'cmp.r2.c3': '<code>npx rig-commander@3.26.0 --read-only</code> (0 правок кода, 0 npm-зависимостей)',
         'cmp.r3.k': 'Зависшие промпты и управление',
         'cmp.r3.c1': 'Ручной обход каждой панели в поисках зависания',
         'cmp.r3.c2': 'Только дашборды чтения (нет ответа в терминал)',
@@ -3786,25 +3845,49 @@ $ npx playwright test e2e/boundaries.spec.ts
       });
 
       try { localStorage.setItem('rigcommander_lang', currentLang); } catch {}
+      syncHeroCliUi();
     }
 
+    let heroCliMode = 'ro';
     let heroUseIsolatedSocket = false;
     function getHeroCliCommand() {
-      const base = 'npx rig-commander@3.25.0 --read-only --no-session-logs';
+      const base = heroCliMode === 'rw'
+        ? 'npx rig-commander@3.26.0'
+        : 'npx rig-commander@3.26.0 --read-only --no-session-logs';
       return heroUseIsolatedSocket ? `${base} --tmux-socket agents` : base;
     }
-    function toggleHeroSocket() {
-      heroUseIsolatedSocket = !heroUseIsolatedSocket;
+    function syncHeroCliUi() {
+      const roBtn = document.getElementById('heroCliModeRo');
+      const rwBtn = document.getElementById('heroCliModeRw');
       const btn = document.getElementById('heroSocketToggle');
       const ico = document.getElementById('heroSocketToggleIcon');
       const txt = document.getElementById('heroCliCmdText');
+      const note = document.getElementById('heroCliNote');
+      const isRo = heroCliMode !== 'rw';
+      if (roBtn) { roBtn.classList.toggle('active', isRo); roBtn.setAttribute('aria-pressed', isRo ? 'true' : 'false'); }
+      if (rwBtn) { rwBtn.classList.toggle('active', !isRo); rwBtn.setAttribute('aria-pressed', !isRo ? 'true' : 'false'); }
       if (btn) btn.setAttribute('aria-pressed', heroUseIsolatedSocket ? 'true' : 'false');
       if (ico) ico.textContent = heroUseIsolatedSocket ? '✓' : '+';
       if (txt) {
-        txt.innerHTML = heroUseIsolatedSocket
-          ? 'npx rig-commander@3.25.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span> <span class="nowrap-flag">--tmux-socket agents</span>'
-          : 'npx rig-commander@3.25.0 <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>';
+        const flagsHtml = isRo
+          ? ' <span class="nowrap-flag">--read-only</span> <span class="nowrap-flag">--no-session-logs</span>'
+          : '';
+        const sockHtml = heroUseIsolatedSocket ? ' <span class="nowrap-flag">--tmux-socket agents</span>' : '';
+        txt.innerHTML = `npx rig-commander@3.26.0${flagsHtml}${sockHtml}`;
       }
+      if (note && I18N[currentLang]) {
+        const key = isRo ? 'hero.cliNote' : 'hero.cliNoteRw';
+        note.setAttribute('data-i18n-html', key);
+        if (I18N[currentLang][key]) note.innerHTML = I18N[currentLang][key];
+      }
+    }
+    function setHeroCliMode(mode) {
+      heroCliMode = mode === 'rw' ? 'rw' : 'ro';
+      syncHeroCliUi();
+    }
+    function toggleHeroSocket() {
+      heroUseIsolatedSocket = !heroUseIsolatedSocket;
+      syncHeroCliUi();
     }
     function copyHeroCli() {
       copyCli(getHeroCliCommand());
@@ -4073,7 +4156,7 @@ $ npx playwright test e2e/boundaries.spec.ts
 
     // Auto-Update Watcher on Website (checks npmjs.org/rig-commander/latest via CORS)
     let landingUpdateState = {
-      currentVersion: ((document.querySelector('meta[name="app-version"]') || {}).content || '3.25.0').trim(),
+      currentVersion: ((document.querySelector('meta[name="app-version"]') || {}).content || '3.26.0').trim(),
       latestVersion: '',
       updateAvailable: false,
       releaseUrl: 'https://www.npmjs.com/package/rig-commander'

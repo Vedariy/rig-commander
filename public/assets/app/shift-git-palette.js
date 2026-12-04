@@ -696,23 +696,12 @@ function computeQueueTriageNow() {
   });
 }
 
-function updatePaletteTriageBadge(triage) {
+function updatePaletteTriageBadge() {
   const badge = document.getElementById('btnPaletteTriageBadge');
   if (!badge) return;
-  const tri = triage || computeQueueTriageNow();
-  const p0 = tri ? Number(tri.counts.p0 || 0) : 0;
-  const p1 = tri ? Number(tri.counts.p1 || 0) : 0;
-  const urgent = p0 + p1;
-  if (urgent > 0) {
-    badge.textContent = String(urgent > 99 ? '99+' : urgent);
-    badge.style.display = 'inline-flex';
-    badge.classList.toggle('is-p0', p0 > 0);
-    badge.classList.toggle('is-p1', p0 === 0 && p1 > 0);
-    badge.title = td('palette.triageBadgeTip', { n: urgent }) + (tri.noiseCount ? ` • ${td('palette.noiseHidden', { n: tri.noiseCount })}` : '');
-  } else {
-    badge.style.display = 'none';
-    badge.classList.remove('is-p0', 'is-p1');
-  }
+  // Dark Cockpit single-alarm discipline: search shortcut ⌘K never wears a competing red alert badge.
+  badge.style.display = 'none';
+  badge.classList.remove('is-p0', 'is-p1');
 }
 
 function buildPaletteIndexNow() {

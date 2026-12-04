@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [3.26.0] - 2026-12-04
+
+### Two-Tier Cognitive Architecture, Thumb-Zone Mobile Pause & Read-Only HITL Clarity
+- **Two-Tier Perceptual & Cognitive Hierarchy (`openrig/index.html`, `openrig/assets/ui/topology-view.js`, `openrig/assets/app/telemetry-sync.js`, `openrig/assets/styles/deck.css`):**
+  - **Global Status & Safety Bar:** Focused the top HUD strictly on fleet risk and safety controls — urgent triage (`🔴 1 waiting · dev-check`), named secondary risk summary (`⚠ 1 CTX >75% (79%) · 1 shared worktree`), spend chip, calm `⌘K` without a duplicate red alert badge, `Auto-Consent: OFF`, and visually isolated `⏸ Pause`.
+  - **Map Scope & 1-Click View Optics Bar (`.center-panel-header`):** Kept `[Calm]`, `[Density]`, and `[Hide Idle +N]` directly accessible in 1 click inside the map header alongside inline rig tabs ordered 1:1 with canvas clusters (`All · @core-platform · @kernel`), removing duplicate rig dropdowns, desktop `Hidden idle: N` bottom chrome, and collapsed epic-group controls while moving slice filtering into the Slice Swimlanes bar.
+  - **Calm Working Nodes:** Subdued `.status-led.led-working` saturation so routine active seats stay calm while P0 `HITL` routes retain full visual priority.
+- **Thumb-Zone Mobile `⏸ Pause` (`48px`) on `390×844` (`openrig/assets/app/actions-console.js`, `openrig/assets/styles/mobile.css`):**
+  - Relocated mobile fleet/demo Pause into `#mobileBottomNav` as an isolated `48px` 4th control (`#btnMobileBottomPause`), freeing the top mobile bar to display both count and waiting seat (`🔴 1 waiting · dev-check`) without truncation.
+- **Decision Queue Header & Worktree-Aware Option Styling (`openrig/assets/ui/inspector-view.js`, `openrig/assets/app/demo-bootstrap.js`):**
+  - Surfaced `.hitl-queue-stepper.is-single-queue` (`📋 Decision queue · 1 | ⏳ 4m`) even for single-item queues, toned down Option 1's emerald styling to cautious slate-amber parity whenever a shared-worktree overlap is active above the command, and clarified per-button human consequences.
+- **Zero `--read-only` HITL Confusion (`landing/index.html`, `openrig/assets/app/deck-core.js`, `openrig/server.mjs`):**
+  - Added an inline 2-mode Hero launch switch (`🔍 Inspect only` vs `⚡ Full (1-click HITL)`), explicit mobile `🔒 Verify pkg →` CTA, and inside `--read-only` Decks a clickable `🔒 READ-ONLY · Cmd 📋` badge plus an inline `.hitl-readonly-copy-btn` (`Copy launch with HITL Cmd 📋`) that preserves `--tmux-socket` and `--tmux-session` flags.
+- **Kernel-Level OS Sandbox Recipes (`landing/guide.html`, `landing/passport.html`):**
+  - Documented native macOS `sandbox-exec` rules denying `~/.ssh`, `~/.aws`, and `~/.gnupg` alongside Linux/WSL read-only Docker (`--cap-drop=ALL --user 65534:65534`), with `568 / 568 PASS` automated verification (`EXPOSURE_AUDIT_PASS`).
+
+---
+
 ## [3.25.0] - 2026-12-04
 
 ### UX, Dark Cockpit Ergonomics & Trust-Chain Clarity

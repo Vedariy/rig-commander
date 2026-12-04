@@ -322,6 +322,8 @@ async function refreshTelemetryNow(force = false) {
     window.LIVE_SHIFT_LEDGER = data.shiftLedger || null;
     window.LIVE_SHIFT_DECISIONS = Array.isArray(data.shiftDecisionEvents) ? data.shiftDecisionEvents : [];
     window.LIVE_EVALUATOR_SUMMARY = data.evaluator || null;
+    window.LIVE_TMUX_SOCKET = typeof data.tmuxSocket === 'string' ? data.tmuxSocket : '';
+    window.LIVE_TMUX_SESSIONS = typeof data.tmuxSessions === 'string' ? data.tmuxSessions : '';
     if (typeof updateShiftDigestBadge === 'function') updateShiftDigestBadge();
     if (data.guardrails) {
       const prevPb = window.GUARDRAILS_STATE && window.GUARDRAILS_STATE.playbooks;
@@ -1028,7 +1030,7 @@ function renderTriageStrip() {
     ? String(blockerStats.topP0Agent.id || blockerStats.topP0Agent.shortName || '').split('@')[0].replace(/\s*\([^)]*\)\s*$/, '').trim()
     : '';
   const mobileSummary = blockerStats.p0 === 1 && shortTopP0
-    ? shortTopP0
+    ? `${td('triage.awaitingMobile', { count: 1 })} · ${shortTopP0}`
     : (blockerStats.p0 > 0 ? td('triage.awaitingMobile', { count: blockerStats.p0 }) : p1Summary);
 
   if (blockerStats.p0 > 0) {
@@ -1049,6 +1051,38 @@ function renderTriageStrip() {
     badge.style.borderColor = 'var(--emerald)';
     badge.style.color = 'var(--emerald)';
     badge.innerHTML = `🟢 <span class="triage-badge-counts">${escapeHtml(td('triage.healthy'))}</span><span class="triage-badge-seat">${escapeHtml(healthSuffix)}</span>`;
+  }
+  const risksPill = document.getElementById('fleetRisksSummaryPill');
+  if (risksPill) {
+    let peakHotAgent = null;
+    let peakHotPct = 0;
+    const worktreeRiskAgents = [];
+    for (const a of scopedAgents) {
+      if (!a) continue;
+      if (typeof a.ctxPct === 'number' && a.ctxPct >= CONTEXT_CRIT_PCT && a.ctxPct > peakHotPct) {
+        peakHotPct = Math.round(a.ctxPct);
+        peakHotAgent = a;
+      }
+      const g = a.git;
+      if (g && (g.conflictFilesCount > 0 || g.unmergedCount > 0 || g.isSharedWriteHazard)) {
+        worktreeRiskAgents.push(a);
+      }
+    }
+    const wtCount = worktreeRiskAgents.length > 0 ? 1 : 0;
+    const hasRisks = peakHotPct >= CONTEXT_CRIT_PCT || wtCount > 0;
+    risksPill.hidden = !hasRisks;
+    if (hasRisks) {
+      const label = peakHotPct >= CONTEXT_CRIT_PCT && wtCount > 0
+        ? td('hud.risksBoth', { pct: peakHotPct, n: wtCount })
+        : peakHotPct >= CONTEXT_CRIT_PCT
+          ? td('hud.risksCtxOnly', { pct: peakHotPct })
+          : td('hud.risksWorktreeOnly', { n: wtCount });
+      risksPill.textContent = `⚠ ${label}`;
+      risksPill.title = td('hud.risksTip');
+      const targetSeat = (worktreeRiskAgents[0] && worktreeRiskAgents[0].id) || (peakHotAgent && peakHotAgent.id) || '';
+      risksPill.setAttribute('data-target-seat', targetSeat);
+      risksPill.setAttribute('data-has-worktree', wtCount > 0 ? '1' : '0');
+    }
   }
   const safetyPill = document.getElementById('fleetSafetySummaryPill');
   if (safetyPill) {
@@ -1313,8 +1347,35 @@ function toggleQuietRigCluster(rigId) {
   renderTopology();
 }
 
+function focusTopFleetRisk() {
+  const pill = document.getElementById('fleetRisksSummaryPill');
+  const seatId = pill ? pill.getAttribute('data-target-seat') : '';
+  const hasWt = pill && pill.getAttribute('data-has-worktree') === '1';
+  if (seatId && typeof selectAgent === 'function') {
+    selectAgent(seatId);
+    if (typeof window !== 'undefined' && window.innerWidth <= 768 && typeof setMobileTab === 'function') {
+      setMobileTab('tmux');
+    }
+    if (hasWt) {
+      const wtEl = document.getElementById('inspGitWorktree');
+      if (wtEl && typeof wtEl.scrollIntoView === 'function') wtEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } else if (typeof openFleetAdvisorModal === 'function') {
+    openFleetAdvisorModal('findings');
+  }
+}
+
 function focusRigCluster(rigId) {
   if (!rigId) return;
+  if (rigId === 'all') {
+    if (typeof onRigFilterChange === 'function') onRigFilterChange('all');
+    return;
+  }
+  if (typeof onRigFilterChange === 'function' && typeof currentRigFilter === 'string') {
+    const nextScope = currentRigFilter === rigId ? 'all' : rigId;
+    onRigFilterChange(nextScope);
+    if (nextScope === 'all') return;
+  }
   if (calmMode && !expandedQuietRigs.has(rigId)) {
     expandedQuietRigs.add(rigId);
     renderTopology();

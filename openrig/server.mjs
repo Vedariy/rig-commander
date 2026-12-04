@@ -1519,6 +1519,8 @@ async function assembleTelemetryBundle(requestedRig = 'all', { forceGit = false 
         : discoveryObservation || { status: 'unknown', source: discoveryMode, checkedAt: new Date().toISOString() }
     },
     readOnlyMode: Boolean(READ_ONLY_MODE),
+    tmuxSocket: TMUX_SOCKET || '',
+    tmuxSessions: Array.isArray(TMUX_SESSION_FILTER) && TMUX_SESSION_FILTER.length > 0 ? TMUX_SESSION_FILTER.join(',') : '',
     historyRev: resolvedHistoryRev,
     guidanceRev,
     gitRadarRev: (gitRadarBundle && gitRadarBundle.rev) || EMPTY_GIT_RADAR.rev,

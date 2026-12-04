@@ -193,6 +193,9 @@ function seedDemoOntologyState() {
   let totalEstUsd = 0;
 
   for (const a of AGENTS) {
+    if (a.state === 'urgent' && !a.needsInputSince) {
+      a.needsInputSince = now - 4 * 60000;
+    }
     if (a.usage) {
       seatUsage[a.id] = a.usage;
       totalInputTokens += a.usage.inputTokens || 0;

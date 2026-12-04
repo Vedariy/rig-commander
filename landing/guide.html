@@ -1233,19 +1233,26 @@
             </table>
           </div>
 
-          <!-- CLEAN-ENV TEST TMUX SANDBOX (env -i + SEPARATE SOCKET, COLLAPSED FOR CLEAN FOLD) -->
+          <!-- OS-LEVEL SANDBOX & CLEAN-ENV ISOLATION (macOS sandbox-exec + Linux Docker) -->
           <details class="sg-customize-drawer" id="sgAuditSandboxBox" style="border-color:rgba(56,189,248,0.28);">
             <summary>
-              <span>🧪 <span data-lang-block="ru">Тестовый запуск в чистом окружении (env -i + отдельный сокет rc-test) или в контейнере</span><span data-lang-block="en">Clean-env test run (env -i + dedicated rc-test socket) or OS container</span></span>
+              <span>🧪 <span data-lang-block="ru">Системная изоляция ФС от ~/.ssh и $HOME (macOS sandbox-exec · Linux Docker · env -i)</span><span data-lang-block="en">OS-level FS isolation from ~/.ssh &amp; $HOME (macOS sandbox-exec · Linux Docker · env -i)</span></span>
             </summary>
-            <div style="margin-top:8px;">
-              <div class="cmd-row" style="margin:6px 0;">
-                <code id="sgSandboxCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.45;">env -i HOME="$RIG_DIR/home" PATH="$PATH" TMUX_TMPDIR="$RIG_DIR" sh -c 'mkdir -p "$HOME" &amp;&amp; tmux -L rc-test new -d -s demo "sleep 300" &amp;&amp; ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'</code>
-                <button type="button" class="copy-btn copy-btn-secondary" id="sgCopySandboxBtn" data-copy="env -i HOME=&quot;$RIG_DIR/home&quot; PATH=&quot;$PATH&quot; TMUX_TMPDIR=&quot;$RIG_DIR&quot; sh -c 'mkdir -p &quot;$HOME&quot; && tmux -L rc-test new -d -s demo &quot;sleep 300&quot; && ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'"><span data-lang-block="ru">Копировать тест</span><span data-lang-block="en">Copy test</span></button>
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+              <div>
+                <div class="sg-step-kicker" style="margin-bottom:3px;"><span data-lang-block="ru">🍎 macOS (Seatbelt ядра ОС: запрет чтения ~/.ssh, ~/.aws, ~/.gnupg + чистый env -i):</span><span data-lang-block="en">🍎 macOS (Kernel Seatbelt profile denying ~/.ssh, ~/.aws, ~/.gnupg + clean env -i):</span></div>
+                <div class="cmd-row" style="margin:4px 0;">
+                  <code id="sgSandboxCode" style="white-space:normal; overflow-wrap:anywhere; line-height:1.42;">env -i HOME="$RIG_DIR/home" PATH="$PATH" TMUX_TMPDIR="$RIG_DIR" sandbox-exec -p "(version 1)(allow default)(deny file-read* (subpath \"$HOME/.ssh\")(subpath \"$HOME/.aws\")(subpath \"$HOME/.gnupg\"))" sh -c 'mkdir -p "$HOME" &amp;&amp; tmux -L rc-test new -d -s demo "sleep 300" &amp;&amp; ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'</code>
+                  <button type="button" class="copy-btn copy-btn-secondary" id="sgCopySandboxBtn" data-copy="env -i HOME=&quot;$RIG_DIR/home&quot; PATH=&quot;$PATH&quot; TMUX_TMPDIR=&quot;$RIG_DIR&quot; sandbox-exec -p &quot;(version 1)(allow default)(deny file-read* (subpath \&quot;$HOME/.ssh\&quot;)(subpath \&quot;$HOME/.aws\&quot;)(subpath \&quot;$HOME/.gnupg\&quot;))&quot; sh -c 'mkdir -p &quot;$HOME&quot; && tmux -L rc-test new -d -s demo &quot;sleep 300&quot; && ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket rc-test'"><span data-lang-block="ru">Копировать (macOS)</span><span data-lang-block="en">Copy (macOS)</span></button>
+                </div>
+                <div style="font-size:11px; color:#94a3b8;"><span data-lang-block="ru">Почему не Docker на macOS для хостового tmux: Docker на macOS работает в Linux-VM и не видит Unix-сокеты ядра macOS напрямую; <code class="inline">sandbox-exec</code> блокирует доступ к ключам на уровне ядра macOS.</span><span data-lang-block="en">Why not Docker for host tmux on macOS: Docker runs inside a Linux VM and cannot attach to macOS host Unix domain sockets; <code class="inline">sandbox-exec</code> enforces kernel-level secret path denials natively.</span></div>
               </div>
-              <div class="sg-attest-expect">
-                <span data-lang-block="ru">Очищает <code class="inline">SSH_AUTH_SOCK</code> и API-ключи, подменяет <code class="inline">HOME</code> на пустой каталог и осматривает тестовую панель <code class="inline">sleep 300</code>. Для изоляции ФС на уровне ядра ОС запускайте под отдельной учётной записью ОС или в контейнере (<code class="inline">docker run --rm --read-only --cap-drop=ALL --user 65534</code> с пробросом только каталога сокета <code class="inline">TMUX_TMPDIR</code>).</span>
-                <span data-lang-block="en">Clears <code class="inline">SSH_AUTH_SOCK</code> &amp; API keys, points <code class="inline">HOME</code> to an empty temp dir, and inspects a dummy <code class="inline">sleep 300</code> pane. For OS kernel-level filesystem isolation, run under a dedicated OS UID or container (<code class="inline">docker run --rm --read-only --cap-drop=ALL --user 65534</code> mounting only the <code class="inline">TMUX_TMPDIR</code> socket).</span>
+              <div>
+                <div class="sg-step-kicker" style="margin-bottom:3px;"><span data-lang-block="ru">🐧 Linux / WSL (Read-only контейнер без $HOME, UID 65534, --cap-drop=ALL):</span><span data-lang-block="en">🐧 Linux / WSL (Read-only container with 0 $HOME access, UID 65534, --cap-drop=ALL):</span></div>
+                <div class="cmd-row" style="margin:4px 0;">
+                  <code style="white-space:normal; overflow-wrap:anywhere; line-height:1.42;">docker run --rm --network host --read-only --cap-drop=ALL --user 65534:65534 -e TMUX_TMPDIR=/tmux -v "${TMUX_TMPDIR:-/tmp}:/tmux:ro" -v "$RIG_DIR:/app:ro" -w /app node:22-alpine ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents</code>
+                  <button type="button" class="copy-btn copy-btn-secondary" data-copy="docker run --rm --network host --read-only --cap-drop=ALL --user 65534:65534 -e TMUX_TMPDIR=/tmux -v &quot;${TMUX_TMPDIR:-/tmp}:/tmux:ro&quot; -v &quot;$RIG_DIR:/app:ro&quot; -w /app node:22-alpine ./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">Копировать (Linux)</span><span data-lang-block="en">Copy (Linux)</span></button>
+                </div>
               </div>
             </div>
           </details>

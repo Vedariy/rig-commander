@@ -47,7 +47,7 @@
           <span id="deckBrandTitle" class="topbar-brand-name">RIGCOMMANDER</span>
         </a>
         <button type="button" class="live-dot live-conn-pill" id="liveConnectionBadge" aria-haspopup="dialog" aria-expanded="false" aria-controls="startupRoot">Проверяем подключение / Checking connection</button>
-        <span class="read-only-badge" id="readOnlyModeBadge" hidden data-i18n="hud.readOnlyBadge" title="Read-only mode (--read-only): zero terminal writes or mutations">🔒 READ-ONLY</span>
+        <button type="button" class="read-only-badge" id="readOnlyModeBadge" hidden onclick="copyInteractiveLaunchCmd()" data-i18n="hud.readOnlyBadge" title="Read-only mode (--read-only): zero terminal writes. Click to copy interactive launch command">🔒 READ-ONLY</button>
         <div class="hud-segmented-group demo-preset-switch" id="demoPresetSwitch" hidden role="group" aria-label="Demo fleet mode">
           <button type="button" class="hud-segment-btn active" id="btnPresetOpenRig" onclick="setDemoPreset('openrig')" data-i18n="preset.openrig">Флот (OpenRig)</button>
           <button type="button" class="hud-segment-btn" id="btnPresetUniversal" onclick="setDemoPreset('universal')" data-i18n="preset.universal">Обычный tmux</button>
@@ -58,6 +58,7 @@
 
     <div class="topbar-center">
       <button type="button" class="triage-badge" id="triageBadge" onclick="openFleetAdvisorModal('health')" title="Индекс здоровья и План действий (Triage)">🟢 LIVE TELEMETRY</button>
+      <button type="button" class="fleet-risks-pill" id="fleetRisksSummaryPill" hidden onclick="focusTopFleetRisk()" title="Предупреждения по нагреву CTX и пересечению worktree"></button>
       <span class="fleet-safety-pill" id="fleetSafetySummaryPill" hidden></span>
       <div class="topbar-exception-slot" id="topbarExceptionSlot">
         <span id="topbarResiliencePillRoot" class="topbar-exception-mount"></span>
@@ -86,19 +87,6 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <kbd class="header-palette-kbd">⌘K</kbd>
             <span id="btnPaletteTriageBadge" class="digest-btn-badge" style="display:none;">0</span>
-          </button>
-        </div>
-      </div>
-      <div id="headerViewSlot">
-        <div class="header-action-group header-view-capsule" id="headerViewActions" role="group" aria-label="View controls">
-          <button type="button" class="header-icon" id="btnCalmMode" onclick="toggleCalmMode()" data-header-label="header.calm" title="Спокойный режим" aria-label="Спокойный режим" aria-pressed="false">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c-2 3-3 6-3 9 0 2.5 1.3 4.5 3 5.5 1.7-1 3-3 3-5.5 0-3-1-6-3-9z"/><path d="M9 14c-2.5-.5-5-2.2-6-5 2.6-.3 5 .8 6.5 2.5"/><path d="M15 14c2.5-.5 5-2.2 6-5-2.6-.3-5 .8-6.5 2.5"/><path d="M5 18.5c2.2.8 4.6 1 7 1s4.8-.2 7-1"/></svg>
-          </button>
-          <button type="button" class="header-icon" id="btnDensityMode" onclick="toggleDensityMode()" data-header-label="header.compact" title="Компактные карточки (D)" aria-label="Компактные карточки (D)" aria-pressed="false">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-          </button>
-          <button type="button" class="header-icon" id="btnHideIdle" onclick="toggleHideIdle()" data-header-label="header.hideIdle" title="Скрыть спящих агентов" aria-label="Скрыть спящих агентов" aria-pressed="false">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
       </div>
@@ -273,8 +261,22 @@
           <span id="centerScopeSlot" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;"></span>
           <span id="centerRigSummaryBar" class="center-rig-summary-bar" role="group" aria-label="Rig status summary"></span>
         </span>
-        <span style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+        <span style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
           <span id="activeFilterLabel" hidden></span>
+          <div id="headerViewSlot">
+            <div class="header-action-group header-view-capsule" id="headerViewActions" role="group" aria-label="View controls">
+              <button type="button" class="header-icon" id="btnCalmMode" onclick="toggleCalmMode()" data-header-label="header.calm" title="Спокойный режим" aria-label="Спокойный режим" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c-2 3-3 6-3 9 0 2.5 1.3 4.5 3 5.5 1.7-1 3-3 3-5.5 0-3-1-6-3-9z"/><path d="M9 14c-2.5-.5-5-2.2-6-5 2.6-.3 5 .8 6.5 2.5"/><path d="M15 14c2.5-.5 5-2.2 6-5-2.6-.3-5 .8-6.5 2.5"/><path d="M5 18.5c2.2.8 4.6 1 7 1s4.8-.2 7-1"/></svg>
+              </button>
+              <button type="button" class="header-icon" id="btnDensityMode" onclick="toggleDensityMode()" data-header-label="header.compact" title="Компактные карточки (D)" aria-label="Компактные карточки (D)" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              </button>
+              <button type="button" class="header-icon" id="btnHideIdle" onclick="toggleHideIdle()" data-header-label="header.hideIdle" title="Скрыть спящих агентов" aria-label="Скрыть спящих агентов" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span id="btnHideIdleCount" class="view-idle-count" hidden></span>
+              </button>
+            </div>
+          </div>
           <div class="hud-segmented-group graph-layout-switch" id="graphLayoutSwitch" role="group" aria-label="Graph layout mode">
             <button type="button" class="hud-segment-btn active" id="btnLayoutDynamic" onclick="setGraphLayoutMode('dynamic')" data-i18n="graph.layoutDynamic">Динам</button>
             <button type="button" class="hud-segment-btn" id="btnLayoutFixed" onclick="setGraphLayoutMode('fixed')" data-i18n="graph.layoutFixed">Фикс</button>
@@ -663,6 +665,10 @@
     <button type="button" class="mobile-nav-btn active" data-mobile-tab="tmux" onclick="setMobileTab('tmux')">
       <span class="mnav-ico" aria-hidden="true">⌘</span>
       <span data-i18n="mobile.tabInspector">Инспектор</span>
+    </button>
+    <button type="button" class="mobile-pause-dock-btn" id="btnMobileBottomPause" aria-pressed="false" onclick="toggleFleetPause()">
+      <span class="mnav-ico" id="btnMobileBottomPauseIcon" aria-hidden="true">⏸</span>
+      <span id="btnMobileBottomPauseLabel" data-i18n="mobile.pauseDemo">Пауза демо</span>
     </button>
   </nav>
 

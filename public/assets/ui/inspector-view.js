@@ -281,12 +281,19 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
           .filter(q => q && (q.destinationSession === seatId || q.to === seatId) && q.sourceSession && q.sourceSession !== seatId)
           .map(q => q.sourceSession)
       ).size;
-  const queueStepperHtml = hitlQueue.total >= 2 && options.length
+  const queueStepperHtml = hitlQueue.total >= 1 && options.length
     ? (() => {
         const displayIdx = queueIdx >= 0 ? queueIdx + 1 : 1;
         const ageChip = curQueueItem && curQueueItem.waitAgeMs > 0
           ? `<span class="hitl-queue-age">⏳ ${escapeHtml(formatHitlWaitAge(curQueueItem.waitAgeMs, ctx.deckLang || 'en'))}</span>`
           : '';
+        if (hitlQueue.total === 1) {
+          return `
+            <div class="hitl-queue-stepper is-single-queue" role="region" aria-label="HITL Queue">
+              <span class="hitl-queue-badge is-calm">📋 ${escapeHtml(td('insp.hitlQueueSingle'))}</span>
+              ${ageChip}
+            </div>`;
+        }
         const otherChips = hitlQueue.items
           .filter(it => it.seatId !== seatId)
           .slice(0, 3)
@@ -361,7 +368,7 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
     : { stale: false, shiftGuardRemainingSec: 0, ageSec: 0 };
   const guardBlocked = Boolean(hitlGuard.stale || hitlGuard.shiftGuardRemainingSec > 0 || ctx.readOnlyMode || ctx.telemetryOffline);
   const guardBannerHtml = ctx.readOnlyMode
-    ? `<div class="hitl-guard-banner is-readonly" role="status">${escapeHtml(td('insp.hitlReadOnlyWarn'))}</div>`
+    ? `<div class="hitl-guard-banner is-readonly" role="status"><span>${escapeHtml(td('insp.hitlReadOnlyWarn'))}</span><button type="button" class="action-pill hitl-readonly-copy-btn" onclick="if (typeof copyInteractiveLaunchCmd === 'function') copyInteractiveLaunchCmd()">${escapeHtml(td('hud.readOnlyRestartCmd'))}</button></div>`
     : ctx.telemetryOffline
       ? `<div class="hitl-guard-banner is-stale" role="status">${escapeHtml(td('insp.hitlOfflineWarn'))}</div>`
       : hitlGuard.stale
@@ -436,8 +443,9 @@ export function renderInteractivePromptOptionsHtml(ctx, seatId, screenText, stat
   const permDisclosureHtml = alwaysOpts.length > 0
     ? `<details class="hitl-perm-disclosure"><summary class="hitl-perm-summary">▸ ${escapeHtml(td('insp.hitlPermDisclosure'))}</summary><div class="hitl-perm-body"><div class="hitl-option-list hitl-perm-list">${alwaysOpts.map(opt => renderOptBtn(opt, false)).join('')}</div><span class="hitl-always-note">${escapeHtml(td('insp.hitlAlwaysScopeNote'))}</span></div></details>`
     : '';
+  const hasWorktreeHazard = Boolean(worktreeWarnHtml);
   return `
-    <div class="ctrl-prompt-options" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; padding-bottom:6px; border-bottom:1px dashed rgba(56,189,248,0.25); margin-bottom:4px;">
+    <div class="ctrl-prompt-options${hasWorktreeHazard ? ' has-worktree-hazard' : ''}" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; padding-bottom:6px; border-bottom:1px dashed rgba(56,189,248,0.25); margin-bottom:4px;">
       ${queueStepperHtml}
       ${targetScopeHtml}
       ${worktreeWarnHtml}

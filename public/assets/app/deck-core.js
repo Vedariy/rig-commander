@@ -105,6 +105,27 @@ function setDemoPreset(nextPreset, silent = false) {
   }
 }
 
+function buildInteractiveLaunchCmd() {
+  const verMeta = typeof document !== 'undefined' && document.querySelector ? document.querySelector('meta[name="app-version"]')?.getAttribute('content') : '';
+  const pkgRef = verMeta && !verMeta.includes('APP_VERSION') ? `rig-commander@${verMeta}` : 'rig-commander@latest';
+  const parts = ['npx', pkgRef];
+  const sock = typeof window !== 'undefined' && window.LIVE_TMUX_SOCKET ? String(window.LIVE_TMUX_SOCKET).trim() : '';
+  const sess = typeof window !== 'undefined' && window.LIVE_TMUX_SESSIONS ? String(window.LIVE_TMUX_SESSIONS).trim() : '';
+  if (sock) parts.push('--tmux-socket', sock);
+  if (sess) parts.push('--tmux-session', sess);
+  return parts.join(' ');
+}
+
+function copyInteractiveLaunchCmd() {
+  const cmd = buildInteractiveLaunchCmd();
+  if (typeof copyCmd === 'function') {
+    copyCmd(cmd, td('hud.readOnlyCopiedToast'));
+  } else if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    void navigator.clipboard.writeText(cmd);
+    if (typeof showToast === 'function') showToast(td('hud.readOnlyCopiedToast'));
+  }
+}
+
 function syncReadOnlyModeUi(flag) {
   IS_READ_ONLY_MODE = Boolean(flag);
   document.body?.classList?.toggle('read-only-mode', IS_READ_ONLY_MODE);
@@ -112,7 +133,7 @@ function syncReadOnlyModeUi(flag) {
   if (badge) {
     badge.hidden = !IS_READ_ONLY_MODE;
     badge.textContent = td('hud.readOnlyBadge');
-    badge.title = td('hud.readOnlyTip');
+    badge.title = `${td('hud.readOnlyTip')}: ${buildInteractiveLaunchCmd()}`;
   }
 }
 
@@ -251,10 +272,14 @@ function initCompactTriageTools() {
   const keepDirect = new Set(['btnFleetPause', 'btnAutoConsentTop', 'btnReloadStaleTab', 'btnAppUpdate']);
   const scopeSlot = document.getElementById('centerScopeSlot');
   if (scopeSlot) {
-    for (const scopeId of ['rigFilterSelect', 'sliceFilterSelect']) {
-      const sel = document.getElementById(scopeId);
-      if (sel) scopeSlot.appendChild(sel);
-    }
+    const rigSel = document.getElementById('rigFilterSelect');
+    if (rigSel) scopeSlot.appendChild(rigSel);
+  }
+  const swimToggleBtn = document.getElementById('btnToggleSwimlanes');
+  const sliceSel = document.getElementById('sliceFilterSelect');
+  if (swimToggleBtn && swimToggleBtn.parentElement && sliceSel) {
+    sliceSel.addEventListener('click', (ev) => ev.stopPropagation());
+    swimToggleBtn.parentElement.insertBefore(sliceSel, swimToggleBtn.parentElement.firstChild);
   }
   const toolGroups = [
     { key: 'tools.grpSaDss', ids: ['btnFleetAdvisor', 'btnShiftDigest', 'btnShareCard'] },
@@ -341,9 +366,11 @@ function initCompactTriageTools() {
       - brand.offsetWidth - stats.offsetWidth - host.offsetWidth - language.offsetWidth - 4 * gap;
     const desktop = window.matchMedia('(min-width: 769px)').matches;
     const paletteFits = desktop && spare >= centerWidth + 2;
-    const viewsFit = paletteFits && spare >= centerWidth + viewWidth + 10;
     placeGroup(centerActions, paletteFits ? paletteSlot : overflow);
-    placeGroup(viewActions, viewsFit ? viewSlot : overflow);
+    if (viewSlot && strip.contains(viewSlot)) {
+      const viewsFit = paletteFits && spare >= centerWidth + viewWidth + 10;
+      placeGroup(viewActions, viewsFit ? viewSlot : overflow);
+    }
   }
   fitHeaderActions();
   // Text width can change with language, telemetry, safety state or conditional update buttons.

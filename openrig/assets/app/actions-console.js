@@ -388,6 +388,25 @@ function syncFleetPauseUi() {
       ? (fleetSafetyPaused ? td('hud.demoSimPausedMobile') : td('hud.demoSimMobile'))
       : (fleetSafetyPaused ? td('hud.resumeFleetMobile') : td('hud.pauseFleetMobile'));
   }
+  const bottomPauseBtn = document.getElementById('btnMobileBottomPause');
+  const bottomPauseIcon = document.getElementById('btnMobileBottomPauseIcon');
+  const bottomPauseLbl = document.getElementById('btnMobileBottomPauseLabel');
+  if (bottomPauseBtn) {
+    bottomPauseBtn.classList.toggle('is-paused', fleetSafetyPaused);
+    bottomPauseBtn.classList.toggle('is-demo-sim', isDemo && !fleetSafetyPaused);
+    bottomPauseBtn.setAttribute('aria-pressed', fleetSafetyPaused ? 'true' : 'false');
+    bottomPauseBtn.title = isDemo
+      ? (fleetSafetyPaused ? td('hud.demoSimPausedTip') : td('hud.demoSimTip'))
+      : (fleetSafetyPaused ? td('hud.resumeFleetTip') : td('hud.pauseFleetTip'));
+  }
+  if (bottomPauseIcon) {
+    bottomPauseIcon.textContent = fleetSafetyPaused ? '▶' : '⏸';
+  }
+  if (bottomPauseLbl) {
+    bottomPauseLbl.textContent = isDemo
+      ? (fleetSafetyPaused ? td('mobile.resumeDemo') : td('mobile.pauseDemo'))
+      : (fleetSafetyPaused ? td('mobile.resumeLive') : td('mobile.pauseLive'));
+  }
 }
 
 function toggleFleetPause() {

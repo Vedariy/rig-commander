@@ -9133,8 +9133,200 @@ body:not(.density-detailed) .agent-node:not(:hover) .node-meta-row > :not(.node-
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.56), 0 0 12px rgba(244, 63, 94, 0.26) !important;
 }
 @media (max-width: 768px) {
-  .fleet-pause-btn {
+  #btnFleetPause {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   v3.26.0 TWO-TIER COGNITIVE ARCHITECTURE, QUEUE HEADER & READ-ONLY BRIDGE
+   ========================================================================== */
+.fleet-risks-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  background: rgba(120, 53, 15, 0.26);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.fleet-risks-pill[hidden] {
+  display: none !important;
+}
+.fleet-risks-pill:hover {
+  background: rgba(120, 53, 15, 0.44);
+  border-color: rgba(251, 191, 36, 0.78);
+  color: #fef3c7;
+}
+@media (max-width: 768px) {
+  .fleet-risks-pill {
+    display: none !important;
+  }
+}
+
+button.read-only-badge {
+  appearance: none;
+  cursor: pointer;
+}
+button.read-only-badge:hover {
+  border-color: rgba(56, 189, 248, 0.7) !important;
+  color: #f8fafc !important;
+}
+
+.center-panel-header #headerViewSlot {
+  display: inline-flex;
+  align-items: center;
+}
+#btnHideIdle.has-idle-count {
+  width: auto !important;
+  padding: 0 8px !important;
+  gap: 5px;
+}
+.view-idle-count {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+.view-idle-count[hidden] {
+  display: none !important;
+}
+@media (min-width: 769px) {
+  #idleCollapsedPill.visible {
+    display: none !important;
+  }
+}
+
+.center-panel-header.has-inline-rig-tabs #centerPanelTitle,
+.center-panel-header.has-inline-rig-tabs #centerScopeSlot,
+.center-panel-header.has-inline-rig-tabs #rigFilterSelect {
+  display: none !important;
+}
+.center-rig-summary-bar {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.center-rig-summary-bar::-webkit-scrollbar {
+  display: none;
+}
+button#readOnlyModeBadge::after {
+  content: " · Cmd 📋";
+  font-weight: 600;
+  opacity: 0.88;
+}
+.swimlanes-title #sliceFilterSelect {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 150px !important;
+  height: 22px !important;
+  padding: 1px 22px 1px 8px !important;
+  font-size: 10px !important;
+}
+.rig-summary-chip.is-active {
+  border-color: rgba(56, 189, 248, 0.72) !important;
+  background: rgba(14, 116, 144, 0.28) !important;
+  color: #f8fafc !important;
+}
+.swimlanes-section.collapsed #btnSwimlanesGroupEpic {
+  display: none !important;
+}
+
+.hitl-queue-stepper.is-single-queue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 6px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+.hitl-queue-badge.is-calm {
+  color: #bae6fd;
+  font-weight: 700;
+}
+.hitl-queue-ctx-warn {
+  color: #fcd34d;
+  background: rgba(120, 53, 15, 0.35);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ctrl-prompt-options.has-worktree-hazard .hitl-btn-primary {
+  background: rgba(15, 23, 42, 0.82) !important;
+  border-color: rgba(245, 158, 11, 0.56) !important;
+  color: #fef3c7 !important;
+  box-shadow: none !important;
+}
+.ctrl-prompt-options.has-worktree-hazard .hitl-btn-primary:hover:not(:disabled) {
+  background: rgba(120, 53, 15, 0.32) !important;
+  border-color: #fbbf24 !important;
+}
+#btnFleetPause {
+  margin-left: 7px;
+  margin-right: 5px;
+}
+.mobile-pause-dock-btn {
+  margin-left: 6px;
+  box-shadow: -7px 0 0 -6px rgba(148, 163, 184, 0.28);
+}
+.agent-node.state-working:not(:hover):not(.selected) .status-led.led-working {
+  background: rgba(15, 23, 42, 0.88) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: #94a3b8 !important;
+  box-shadow: none !important;
+}
+.seat-diagnosis-card.is-inline-hitl-compact .diag-utility-row.is-eval-only {
+  margin-top: 2px;
+  padding-top: 0;
+}
+.seat-diagnosis-card.is-inline-hitl-compact .hitl-perm-summary {
+  padding: 3px 8px;
+  font-size: 10px;
+}
+.hitl-guard-banner.is-readonly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.hitl-readonly-copy-btn {
+  padding: 4px 9px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  color: #bae6fd !important;
+  background: rgba(14, 116, 144, 0.26) !important;
+}
+@media (max-height: 760px) and (min-width: 900px) {
+  .hitl-worktree-warn-btn {
+    margin: 3px 0;
+    padding: 4px 8px;
+  }
+  .diag-inline-hitl .hitl-option-list {
+    gap: 6px;
+  }
+  .diag-inline-hitl .hitl-btn-primary,
+  .diag-inline-hitl .hitl-btn-secondary {
     min-height: 40px !important;
-    padding: 4px 10px !important;
+    padding: 5px 9px !important;
   }
 }

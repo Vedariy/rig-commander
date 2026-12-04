@@ -444,7 +444,7 @@ function renderQuietCollapseButton(rigId, { td, escapeHtml }, showRigName = fals
   return `<button xmlns="http://www.w3.org/1999/xhtml" type="button" class="quiet-collapse-btn" data-quiet-rig="${rig}" aria-expanded="true" aria-label="${tip}" title="${tip}" onclick="toggleQuietRigCluster(this.dataset.quietRig)">${showRigName ? '@' + rig + ' ' : ''}×</button>`;
 }
 
-export function renderRigSummaryChipsHtml(agents = [], { escapeHtml = s => String(s ?? '') } = {}) {
+export function renderRigSummaryChipsHtml(agents = [], { escapeHtml = s => String(s ?? ''), currentRigFilter, allLabel = '' } = {}) {
   const list = Array.isArray(agents) ? agents : [];
   const byRig = new Map();
   for (const a of list) {
@@ -459,14 +459,22 @@ export function renderRigSummaryChipsHtml(agents = [], { escapeHtml = s => Strin
     bucket.push(a);
   }
   if (byRig.size < 2) return '';
-  return Array.from(byRig.entries()).map(([rigId, seats]) => {
+  const hasFilterContext = typeof currentRigFilter === 'string' && currentRigFilter.length > 0;
+  const allChipHtml = hasFilterContext
+    ? `<button type="button" class="rig-summary-chip${currentRigFilter === 'all' ? ' is-active' : ''}" data-rig-id="all" onclick="if(typeof focusRigCluster==='function')focusRigCluster('all')">${escapeHtml(allLabel || 'All')} <b>${list.length}</b></button>`
+    : '';
+  const rigEntries = Array.from(byRig.entries()).map(([rigId, seats]) => {
     const urgentCount = seats.filter(s => s.state === 'urgent').length;
     const warnCount = seats.filter(s => s.state !== 'urgent' && (
       s.state === 'waiting' ||
       (typeof s.ctxPct === 'number' && s.ctxPct >= 65) ||
       (s.git && (s.git.unmergedCount > 0 || s.git.conflictFilesCount > 0))
     )).length;
-    const cls = urgentCount > 0 ? ' is-urgent' : warnCount > 0 ? ' is-warn' : '';
+    return { rigId, seats, urgentCount, warnCount };
+  }).sort((a, b) => (b.urgentCount - a.urgentCount) || (b.warnCount - a.warnCount) || (b.seats.length - a.seats.length));
+  const rigChipsHtml = rigEntries.map(({ rigId, seats, urgentCount, warnCount }) => {
+    const toneCls = urgentCount > 0 ? ' is-urgent' : warnCount > 0 ? ' is-warn' : '';
+    const activeCls = hasFilterContext && currentRigFilter === rigId ? ' is-active' : '';
     const sigHtml = urgentCount > 0
       ? `<span class="rig-chip-sig">🔴 ${urgentCount}</span>`
       : warnCount > 0
@@ -474,8 +482,9 @@ export function renderRigSummaryChipsHtml(agents = [], { escapeHtml = s => Strin
         : `<span class="rig-chip-sig is-ok">✓</span>`;
     const isSwarm = rigId.startsWith('swarm-');
     const escRig = escapeHtml(rigId);
-    return `<button type="button" class="rig-summary-chip${cls}" data-rig-id="${escRig}" onclick="if(typeof focusRigCluster==='function')focusRigCluster(this.dataset.rigId)">${isSwarm ? '🐝 ' : ''}@${escRig} <b>${seats.length}</b> ${sigHtml}</button>`;
+    return `<button type="button" class="rig-summary-chip${toneCls}${activeCls}" data-rig-id="${escRig}" onclick="if(typeof focusRigCluster==='function')focusRigCluster(this.dataset.rigId)">${isSwarm ? '🐝 ' : ''}@${escRig} <b>${seats.length}</b> ${sigHtml}</button>`;
   }).join('');
+  return allChipHtml + rigChipsHtml;
 }
 
 export function renderRigClustersHtml(clusters, { cw, ch, escapeHtml, td, collapsibleRigIds }) {
@@ -585,6 +594,20 @@ export function renderTopology(deps) {
     } else {
       idlePill.classList.remove('visible');
     }
+  }
+  const hideIdleBtn = doc.getElementById('btnHideIdle');
+  const hideIdleCntEl = doc.getElementById('btnHideIdleCount');
+  if (hideIdleCntEl) {
+    if (collapsedIdleIds.size > 0) {
+      hideIdleCntEl.textContent = td('hud.idleChipShort', { n: collapsedIdleIds.size });
+      hideIdleCntEl.hidden = false;
+    } else {
+      hideIdleCntEl.textContent = '';
+      hideIdleCntEl.hidden = true;
+    }
+  }
+  if (hideIdleBtn) {
+    hideIdleBtn.classList.toggle('has-idle-count', collapsedIdleIds.size > 0);
   }
 
   // Compute Adaptive (Dynamic Stage + Dormant Bench) or Fixed Role-Tiered layout in real canvas pixels
@@ -747,11 +770,16 @@ export function renderTopology(deps) {
   }
   const rigSumBarEl = doc.getElementById('centerRigSummaryBar');
   if (rigSumBarEl) {
-    const showRigSum = clustered && !isNoEdgesFleet && (!graphBtnEl || graphBtnEl.classList?.contains('active'));
-    const sumHtml = showRigSum ? renderRigSummaryChipsHtml(AGENTS, { escapeHtml }) : '';
+    const distinctRigCount = new Set(AGENTS.map(a => String(a.rigId || (String(a.id || '').includes('@') ? String(a.id).split('@').pop() : 'default')).trim() || 'default')).size;
+    const showRigSum = distinctRigCount >= 2 && !isNoEdgesFleet && (!graphBtnEl || graphBtnEl.classList?.contains('active'));
+    const sumHtml = showRigSum ? renderRigSummaryChipsHtml(AGENTS, { escapeHtml, currentRigFilter, allLabel: td('rig.allShort') }) : '';
     if (rigSumBarEl.__lastHtml !== sumHtml) {
       rigSumBarEl.innerHTML = sumHtml;
       rigSumBarEl.__lastHtml = sumHtml;
+    }
+    const hdrEl = rigSumBarEl.closest ? rigSumBarEl.closest('.center-panel-header') : null;
+    if (hdrEl && hdrEl.classList) {
+      hdrEl.classList.toggle('has-inline-rig-tabs', Boolean(showRigSum));
     }
   }
   cw = layoutResult.canvasWidth || cw;

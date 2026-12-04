@@ -371,3 +371,57 @@ test('v3.25.0 Sprint 2: Hero Verify-before-npx CTA inversion, Guide Data-Access 
   assert.match(passportSrc, /'sg\.c3': 'Проверка'/);
   assert.match(passportSrc, /'sg\.c3': 'Verify'/);
 });
+
+test('v3.26.0 Two-tier cognitive architecture, thumb-zone mobile Pause, Decision Queue (1), read-only HITL bridge & macOS/Linux OS isolation', () => {
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const deckHtml = fs.readFileSync(path.join(root, 'openrig/index.html'), 'utf8');
+  const landingSrc = fs.readFileSync(path.join(root, 'landing/index.html'), 'utf8');
+  const guideSrc = fs.readFileSync(path.join(root, 'landing/guide.html'), 'utf8');
+
+  // 1. Two-tier cognitive layout: view optics live in center-panel-header with inline idle counter; topbar hosts fleetRisksSummaryPill
+  assert.match(deckHtml, /id="fleetRisksSummaryPill"/);
+  const centerHeaderIdx = deckHtml.indexOf('class="panel-header center-panel-header"');
+  const viewSlotIdx = deckHtml.indexOf('id="headerViewSlot"');
+  const canvasWrapIdx = deckHtml.indexOf('class="canvas-wrap"');
+  assert.ok(viewSlotIdx > centerHeaderIdx && viewSlotIdx < canvasWrapIdx, 'headerViewSlot must reside inside center-panel-header');
+  assert.match(deckHtml, /id="btnHideIdleCount"/);
+
+  const inlineRigTabs = renderRigSummaryChipsHtml([
+    { id: 'dev-check@core-platform', state: 'urgent' },
+    { id: 'kernel-dev@kernel', state: 'working' }
+  ], { escapeHtml: esc, currentRigFilter: 'all', allLabel: 'Все' });
+  assert.match(inlineRigTabs, /class="rig-summary-chip is-active"[^>]*data-rig-id="all"[^>]*>Все <b>2<\/b>/);
+
+  // 2. Mobile thumb-zone Pause control inside #mobileBottomNav
+  const navIdx = deckHtml.indexOf('id="mobileBottomNav"');
+  const mobPauseIdx = deckHtml.indexOf('id="btnMobileBottomPause"');
+  assert.ok(navIdx > 0 && mobPauseIdx > navIdx, 'btnMobileBottomPause must reside inside mobileBottomNav');
+
+  // 3. Single-item Decision Queue header with wait age + Read-Only restart bridge with Cmd 📋 suffix
+  const ruTd = (k, vars) => tDeck('ru', k, vars);
+  const roHitlHtml = renderInteractivePromptOptionsHtml({
+    td: ruTd,
+    escapeHtml: esc,
+    getControlLockAttrs: () => '',
+    shortSeat: (s) => String(s || '').split('@')[0],
+    deckLang: 'ru',
+    isLive: true,
+    readOnlyMode: true,
+    agents: [{
+      id: 'dev-check@core-platform',
+      shortName: 'dev-check',
+      cwd: 'core-platform',
+      state: 'urgent',
+      needsInputSince: Date.now() - 4 * 60000
+    }]
+  }, 'dev-check@core-platform', '● Bash(npm test)\nВыполнить эту команду?\n› 1. Да, разрешить один раз\n  2. Да, всегда разрешать в этом каталоге\n  3. Нет, отменить и сообщить агенту');
+  assert.match(roHitlHtml, /class="hitl-queue-stepper is-single-queue"/, 'Single urgent item renders Decision Queue header');
+  assert.match(roHitlHtml, /class="hitl-queue-age"/, 'Decision Queue displays wait age');
+  assert.match(roHitlHtml, /class="action-pill hitl-readonly-copy-btn"[^>]*>[^<]*Cmd 📋<\/button>/, 'Read-only banner offers honest Cmd 📋 restart copy button');
+
+  // 4. Hero 2-mode launch switch & Guide macOS sandbox-exec + Linux Docker isolation
+  assert.match(landingSrc, /id="heroCliModeRo"/);
+  assert.match(landingSrc, /id="heroCliModeRw"/);
+  assert.match(guideSrc, /sandbox-exec -p/, 'Guide documents native macOS Seatbelt kernel isolation');
+  assert.match(guideSrc, /docker run --rm --network host --read-only --cap-drop=ALL/, 'Guide documents Linux read-only Docker isolation');
+});
