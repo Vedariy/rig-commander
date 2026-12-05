@@ -10,6 +10,7 @@
     "!openrig/docs/**",
     "docs/GET_STARTED.md",
     "docs/USER_GUIDE.md",
+    "docs/PLUGINS.md",
     "CHANGELOG.md",
     "README.md",
     "LICENSE"

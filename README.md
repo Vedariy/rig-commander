@@ -12,7 +12,7 @@ Instantly shows which `tmux` coding agent is waiting for approval, the exact com
 [![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-38bdf8)](./package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-a855f7)](./LICENSE)
 
-**[▶ Live Browser Demo (0 install)](https://rig-commander.vercel.app/demo)** · **[📘 60s Start Guide](https://rig-commander.vercel.app/guide)** · **[🛡️ Security Passport](https://rig-commander.vercel.app/passport)** · **[📖 OpenRig Playbook](./openrig/docs/openrig-playbook.md)** · **[📝 Changelog](./CHANGELOG.md)**
+**[▶ Live Browser Demo (0 install)](https://rig-commander.vercel.app/demo)** · **[📘 60s Start Guide](https://rig-commander.vercel.app/guide)** · **[🛡️ Security Passport](https://rig-commander.vercel.app/passport)** · **[🔌 Plugin API](./docs/PLUGINS.md)** · **[📖 OpenRig Playbook](./openrig/docs/openrig-playbook.md)** · **[📝 Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -93,7 +93,7 @@ When you run 4–12 AI coding agents in parallel across `tmux` windows, your bot
 - **Opt-In Advisory-Only AI Evaluator:** Optional local or configured `System 1 → System 2` risk triage with built-in Dry-Run check (`0` `tmux` writes) and automatic secret redaction — strictly advisory, never auto-executes commands.
 - **2-Step Crash-Cart Recovery & Named Shifts:** SHA-256 plan-confirmed recovery for exited `tmux` panes and OpenRig fleets, persistent `0600` shift ledger (`shifts.jsonl`), overnight catch-up digests, and anonymized `1200×630` PNG Share Cards.
 - **Opt-In AES-256-GCM Multi-Host Vault & Telegram Bridge:** Encrypted folder-sync vault (`RIGCOMMANDER_VAULT_DIR` + `RIGCOMMANDER_VAULT_PASSPHRASE`) for multi-machine fleet visibility, plus optional outbound-only Telegram notifications and HITL callbacks.
-- **Built-In OpenRig L3 Playbook & Plugin Host API v1:** Full bilingual operational reference (`@openrig/cli` patterns & anti-patterns) and opt-in local `.mjs` plugin slots (`~/.config/rig-commander/plugins.json`).
+- **Built-In OpenRig L3 Playbook & Plugin Host API v1:** Full bilingual operational reference (`@openrig/cli` patterns & anti-patterns) and opt-in local `.mjs` plugin slots (`~/.config/rig-commander/plugins.json`) — see **[docs/PLUGINS.md](./docs/PLUGINS.md)** for the full API reference and copy-pasteable examples.
 
 </details>
 

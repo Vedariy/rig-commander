@@ -19,7 +19,7 @@ npm test
 
 ## Core Engineering Invariants
 
-Please review **[AGENTS.md](./AGENTS.md)** and **[openrig/docs/architecture.md](./openrig/docs/architecture.md)** before opening a pull request:
+Please review **[AGENTS.md](./AGENTS.md)**, **[openrig/docs/architecture.md](./openrig/docs/architecture.md)**, and **[docs/PLUGINS.md](./docs/PLUGINS.md)** (if building an opt-in local plugin) before opening a pull request:
 
 1. **Zero npm Dependencies:** `"dependencies": {}` in `package.json` is a strict invariant. Use Node.js built-in ESM modules (`node:http`, `node:crypto`, `node:fs`, `node:test`, etc.) only.
 2. **Zero-Build Frontend:** Pure ES modules in `openrig/assets/domain/` must remain free of `window`/`document` globals so they can be imported directly in `node --test`.
