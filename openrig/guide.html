@@ -1173,14 +1173,18 @@
         </div>
 
         <!-- 3 SITUATION TRACKS -->
+        <p class="sg-step-kicker" style="margin:2px 0 8px; color:var(--body-text); font-weight:500;">
+          <span data-lang-block="ru">Где сейчас запущены ваши агенты? Выберите подходящий сокет tmux до копирования команды:</span>
+          <span data-lang-block="en">Where are your agents running right now? Pick the matching tmux scope before copying a command:</span>
+        </p>
         <div class="sg-tracks" role="tablist" aria-label="Start tracks">
-          <button type="button" class="sg-track-btn active" data-sg-track="audit" onclick="selectStartTrack('audit')">
-            <span class="sg-track-title">🔒 <span data-lang-block="ru">Аудит на рабочем Mac/Linux</span><span data-lang-block="en">Zero-Trust Work Laptop Audit</span></span>
-            <span class="sg-track-sub"><span data-lang-block="ru">1) Подпись → 2) Список панелей → 3) Осмотр отдельного сокета</span><span data-lang-block="en">1) Verify signature → 2) List panes → 3) Read-only socket</span></span>
+          <button type="button" class="sg-track-btn active" data-sg-track="tmux" onclick="selectStartTrack('tmux')">
+            <span class="sg-track-title">⚡ <span data-lang-block="ru">Обычный tmux (Claude / Codex)</span><span data-lang-block="en">Regular tmux (Claude / Codex)</span></span>
+            <span class="sg-track-sub"><span data-lang-block="ru">Стандартный сокет tmux · сразу покажет ваши текущие сессии (--read-only)</span><span data-lang-block="en">Default tmux socket · shows your running sessions immediately (--read-only)</span></span>
           </button>
-          <button type="button" class="sg-track-btn" data-sg-track="tmux" onclick="selectStartTrack('tmux')">
-            <span class="sg-track-title">⚡ <span data-lang-block="ru">Обычный tmux (Claude / Codex)</span><span data-lang-block="en">Everyday tmux (No OpenRig)</span></span>
-            <span class="sg-track-sub"><span data-lang-block="ru">1-клик HITL, /compact, CTX% и FinOps из коробки</span><span data-lang-block="en">1-click HITL, /compact, CTX% &amp; FinOps out of the box</span></span>
+          <button type="button" class="sg-track-btn" data-sg-track="audit" onclick="selectStartTrack('audit')">
+            <span class="sg-track-title">🔒 <span data-lang-block="ru">Аудит на рабочем Mac/Linux</span><span data-lang-block="en">Zero-Trust Work Laptop Audit</span></span>
+            <span class="sg-track-sub"><span data-lang-block="ru">1) Подпись Sigstore → 2) --list-panes → 3) Изолированный сокет agents</span><span data-lang-block="en">1) Sigstore signature → 2) --list-panes → 3) Isolated socket agents</span></span>
           </button>
           <button type="button" class="sg-track-btn" data-sg-track="openrig" onclick="selectStartTrack('openrig')">
             <span class="sg-track-title">🧠 <span data-lang-block="ru">Флот OpenRig + Телефон</span><span data-lang-block="en">OpenRig Fleet + Mobile PWA</span></span>
@@ -1240,8 +1244,12 @@
               <span data-lang-block="en">3. Launch that exact verified binary in read-only mode (<code class="inline">127.0.0.1:7440</code>):</span>
             </div>
             <div class="cmd-row" style="margin:6px 0 0;">
-              <code id="sgCmdDisplay" style="white-space:normal; overflow-wrap:anywhere; line-height:1.58;">./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents</code>
-              <button type="button" class="copy-btn copy-btn-primary" id="sgCopyMainBtn" data-copy="./node_modules/.bin/rig-commander --read-only --no-session-logs --tmux-socket agents"><span data-lang-block="ru">Копировать шаг 3 (запуск)</span><span data-lang-block="en">Copy step 3 (launch)</span></button>
+              <code id="sgCmdDisplay" style="white-space:normal; overflow-wrap:anywhere; line-height:1.58;">npx rig-commander@3.27.0 --read-only</code>
+              <button type="button" class="copy-btn copy-btn-primary" id="sgCopyMainBtn" data-copy="npx rig-commander@3.27.0 --read-only"><span data-lang-block="ru">Копировать запуск</span><span data-lang-block="en">Copy launch</span></button>
+            </div>
+            <div class="sg-attest-expect" id="sgOutcomeHint" style="margin-top:10px;">
+              <span data-lang-block="ru"><strong>Что произойдёт:</strong> откроется локальный пульт <code class="inline">http://127.0.0.1:7440</code>, и в списке сразу появятся ваши текущие сессии Claude Code / Codex / Gemini в обычном <code class="inline">tmux</code>. Для ответов HITL в 1 клик запустите без <code class="inline">--read-only</code>.</span>
+              <span data-lang-block="en"><strong>Expected result:</strong> <code class="inline">http://127.0.0.1:7440</code> opens locally and lists your running Claude Code / Codex / Gemini sessions on the default <code class="inline">tmux</code> socket. Drop <code class="inline">--read-only</code> when ready for 1-click HITL approvals.</span>
             </div>
           </div>
 
@@ -2041,7 +2049,22 @@
       if (kickerEl) {
         kickerEl.innerHTML = isAudit
           ? '<span data-lang-block="ru">ШАГ 3 · Запустить проверенный бинарник в режиме чтения (127.0.0.1:7440):</span><span data-lang-block="en">STEP 3 · Launch that exact verified binary in read-only mode (127.0.0.1:7440):</span>'
-          : '<span data-lang-block="ru">⚡ Команда запуска для вашей локальной среды:</span><span data-lang-block="en">⚡ Ready-to-run launch command for your local setup:</span>';
+          : '<span data-lang-block="ru">⚡ Команда запуска для вашей локальной среды (требуется Node.js 18+, tmux 3+ и запущенная сессия):</span><span data-lang-block="en">⚡ Ready-to-run launch command (requires Node.js 18+, tmux 3+, and an active session):</span>';
+      }
+      const outcomeEl = document.getElementById('sgOutcomeHint');
+      if (outcomeEl) {
+        if (sgState.scope === 'socket') {
+          outcomeEl.style.borderLeftColor = 'rgba(245, 158, 11, 0.75)';
+          outcomeEl.innerHTML = '<span data-lang-block="ru"><strong>Внимание (изолированный сокет):</strong> команда смотрит только в отдельный сокет <code class="inline">tmux -L agents</code> и <strong>не покажет</strong> агентов из стандартного <code class="inline">tmux</code>. Если ваши сессии уже запущены в обычном <code class="inline">tmux</code> — переключитесь на вкладку <strong>«Обычный tmux»</strong> выше.</span><span data-lang-block="en"><strong>Note (isolated socket):</strong> this scopes strictly to <code class="inline">tmux -L agents</code> and <strong>will not show</strong> sessions from the default <code class="inline">tmux</code> socket. If your agents are already running in regular <code class="inline">tmux</code>, select the <strong>Regular tmux</strong> track above.</span>';
+        } else if (sgState.track === 'openrig') {
+          outcomeEl.style.borderLeftColor = 'rgba(52, 211, 153, 0.55)';
+          outcomeEl.innerHTML = '<span data-lang-block="ru"><strong>Что произойдёт:</strong> откроется <code class="inline">http://127.0.0.1:7440</code>, пульт автоматически подхватит <code class="inline">rig daemon :7437</code> и покажет граф передач, Гант, очередь и ваших агентов.</span><span data-lang-block="en"><strong>Expected result:</strong> <code class="inline">http://127.0.0.1:7440</code> opens locally, auto-attaches to <code class="inline">rig daemon :7437</code>, and displays your fleet topology, handoff Gantt, and HITL queue.</span>';
+        } else {
+          outcomeEl.style.borderLeftColor = 'rgba(52, 211, 153, 0.55)';
+          outcomeEl.innerHTML = sgState.mode === 'ro'
+            ? '<span data-lang-block="ru"><strong>Что произойдёт:</strong> откроется локальный пульт <code class="inline">http://127.0.0.1:7440</code>, и в списке сразу появятся ваши текущие сессии Claude Code / Codex / Gemini в <code class="inline">tmux</code>. Когда захотите отвечать на HITL в 1 клик, переключите режим на «Интерактивный» ниже или уберите <code class="inline">--read-only</code>.</span><span data-lang-block="en"><strong>Expected result:</strong> <code class="inline">http://127.0.0.1:7440</code> opens locally and immediately shows your running Claude Code / Codex / Gemini sessions in <code class="inline">tmux</code>. Switch to Interactive below (or drop <code class="inline">--read-only</code>) when ready for 1-click HITL approvals.</span>'
+            : '<span data-lang-block="ru"><strong>Что произойдёт:</strong> откроется локальный пульт <code class="inline">http://127.0.0.1:7440</code> с вашими текущими сессиями <code class="inline">tmux</code> и включённым 1-клик HITL / <code class="inline">/compact</code>.</span><span data-lang-block="en"><strong>Expected result:</strong> <code class="inline">http://127.0.0.1:7440</code> opens locally showing your live <code class="inline">tmux</code> sessions with 1-click HITL approvals &amp; <code class="inline">/compact</code> enabled.</span>';
+        }
       }
       if (copyPre) {
         copyPre.setAttribute('data-copy', preflightCmd);
@@ -2098,7 +2121,7 @@
       if (track === 'audit') {
         sgState.mode = 'ro'; sgState.scope = 'socket'; sgState.logs = 'skip';
       } else if (track === 'tmux') {
-        sgState.mode = 'rw'; sgState.scope = 'session'; sgState.logs = 'read';
+        sgState.mode = 'ro'; sgState.scope = 'default'; sgState.logs = 'read';
       } else {
         sgState.mode = 'rw'; sgState.scope = 'default'; sgState.logs = 'read';
       }
@@ -2134,6 +2157,13 @@
         initial = 'ru';
       }
       setLang(initial);
+
+      // Select initial Quick Start track from ?track=tmux|audit|openrig (default: regular tmux matching landing page)
+      const qTrack = (params.get('track') || '').toLowerCase().trim();
+      const initialTrack = ['tmux', 'audit', 'openrig'].includes(qTrack)
+        ? qTrack
+        : (window.location.hash === '#verify-sigstore' ? 'audit' : 'tmux');
+      selectStartTrack(initialTrack);
 
       // Only when opened directly from local live RigCommander CLI (:7440),
       // point primary CTA back to the live deck "/" instead of "/demo".

@@ -323,13 +323,17 @@ function buildLiveRadar() {
   // P0: agents waiting for a human (needsInput / needsAttention)
   for (const a of rigAgents) {
     if (a.state === 'urgent') {
+      const waitLabel = typeof formatHitlWaitLabel === 'function'
+        ? formatHitlWaitLabel(a.needsInputReason, a.needsInputCommand, deckLang)
+        : (a.needsInputReason || '');
       items.push({
         prio: 0, kind: 'hitl', category: 'blocker', seatId: a.id, actionKind: 'tmux',
         needsInputReason: a.needsInputReason || '',
+        needsInputCommand: a.needsInputCommand || '',
         action: { id: 'open_live_terminal', transport: 'modal_terminal', seatId: a.id, payload: '', label: td('radar.waitingHumanBtn'), title: td('radar.waitingHumanBtn'), tone: 'urgent' },
         color: '#ff0055', from: getNodeDisplayTitle(a), to: td('radar.toHuman'),
         slice: 'terminal gate', state: td('radar.waitingHumanState'),
-        summary: td('radar.waitingHumanDesc', { reason: a.needsInputReason ? `: ${a.needsInputReason}` : '' })
+        summary: waitLabel || td('radar.waitingHumanDesc', { reason: '' })
       });
     }
   }

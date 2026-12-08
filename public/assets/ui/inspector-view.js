@@ -1,7 +1,7 @@
 import { tDeck } from '../domain/i18n.js';
 import { seatInRigScope } from '../domain/rig-scope.js';
 /** Inspector, queue scorecards and context lineage. The deck supplies current state on each render. */
-import { getHitlPromptPresentation, detectLiveHitlPrompt, classifyTerminalScreen } from '../domain/prompt-parser.js';
+import { getHitlPromptPresentation, detectLiveHitlPrompt, formatHitlWaitLabel, classifyTerminalScreen } from '../domain/prompt-parser.js';
 import { buildSeatScopeKey, buildSeatSendKey } from '../domain/action-guard.js';
 import { buildHitlQueue, formatHitlWaitAge } from '../domain/hitl-queue.js';
 import { buildThermalCurveSvgHtml, computeBurn, formatTokensShort, getContextThermal } from '../domain/thermal.js';
@@ -77,7 +77,7 @@ export function renderCurrentTaskHtml(ctx, agent) {
     return `
       <div style="background:rgba(255,0,85,0.12); border:1px solid rgba(255,0,85,0.5); border-radius:6px; padding:7px 9px;">
         <div style="font-family:var(--font-mono); font-size:10.5px; font-weight:800; color:#fda4af;">${deckLang === 'en' ? '🚨 WAITING FOR HUMAN INPUT' : '🚨 ЖДЁТ РЕШЕНИЯ ЧЕЛОВЕКА'}</div>
-        <div style="font-size:11.5px; color:#ffe4e6; margin-top:2px;">${escapeHtml(agent.needsInputReason || (deckLang === 'en' ? 'Confirm the action in the terminal below' : 'Подтвердите действие в терминале ниже'))}</div>
+        <div style="font-size:11.5px; color:#ffe4e6; margin-top:2px;">${escapeHtml(formatHitlWaitLabel(agent.needsInputReason, agent.needsInputCommand, deckLang))}</div>
       </div>
     `;
   }
@@ -578,6 +578,25 @@ export function renderActionAuditHtml(ctx, seatId) {
     st === 'verified' ? '#6ee7b7' :
     st === 'pending' ? '#7dd3fc' :
     st === 'unchanged' ? '#fde68a' : '#fda4af';
+  const hasVerifiedDemoHitl = Boolean(
+    ctx.isLive === false &&
+    records.some(r =>
+      r &&
+      String(r.execId || '').startsWith('demo-') &&
+      (r.actionId === 'answer_prompt_option' || r.actionId === 'proceed_prompt') &&
+      r.postconditionStatus === 'verified'
+    )
+  );
+  const demoNextStepHtml = hasVerifiedDemoHitl
+    ? `<div class="demo-next-local-card" id="demoPostHitlLocalCard" role="status">
+        <div class="demo-next-local-title">${escapeHtml(td('demo.postHitlTitle'))}</div>
+        <div class="demo-next-local-sub">${escapeHtml(td('demo.postHitlSub'))}</div>
+        <div class="demo-next-local-actions">
+          <button type="button" class="action-pill demo-next-copy-btn" onclick="copyCmd('npx rig-commander@latest --read-only')">${escapeHtml(td('demo.postHitlCopyCmd'))}</button>
+          <a class="action-pill demo-next-guide-link" href="/guide?track=tmux#quickstart">${escapeHtml(td('demo.postHitlGuideCta'))}</a>
+        </div>
+      </div>`
+    : '';
   return `
     <div style="background:rgba(15,23,42,0.55); border:1px solid rgba(56,189,248,0.16); border-radius:6px; padding:6px 8px; display:flex; flex-direction:column; gap:4px;">
       <div style="font-family:var(--font-mono); font-size:10px; font-weight:800; color:#94a3b8; letter-spacing:0.4px;">${td('insp.auditTitle')}</div>
@@ -591,6 +610,7 @@ export function renderActionAuditHtml(ctx, seatId) {
         `;
       }).join('')}
     </div>
+    ${demoNextStepHtml}
   `;
 }
 
@@ -665,9 +685,7 @@ export function renderSeatDiagnosisHtml(ctx, agent) {
       title: deckLang === 'en'
         ? `🚨 ${sName} is waiting for human confirmation (HITL)`
         : `🚨 ${sName} ждёт подтверждения человека (HITL)`,
-      summary: agent.needsInputReason || (deckLang === 'en'
-        ? 'Agent paused on an interactive terminal confirmation prompt.'
-        : 'Агент остановлен на подтверждении в терминале. Откройте окно HITL и выберите ответ.'),
+      summary: formatHitlWaitLabel(agent.needsInputReason, agent.needsInputCommand, deckLang),
       remediation: deckLang === 'en'
         ? 'Click "Resolve HITL prompt" to inspect the full terminal context, review AI risk, and pick an option.'
         : 'Нажмите «Ответить на запрос (HITL)», проверьте контекст в широком терминале и выберите вариант ответа.',

@@ -356,7 +356,19 @@ function applyTerminalPromptProbes(nodes, probeResultsBySeat) {
     };
 
     if (probe.blocked) {
-      if (curNeeds > 0 || curDisp === 'needs-input') return enrichIdentity(node);
+      if (curNeeds > 0 || curDisp === 'needs-input') {
+        if (!probe.commandPreview) return enrichIdentity(node);
+        return enrichIdentity({
+          ...node,
+          activityState: {
+            ...(node.activityState || {}),
+            needsInput: {
+              ...(node.activityState?.needsInput || { count: Math.max(1, curNeeds) }),
+              commandPreview: probe.commandPreview
+            }
+          }
+        });
+      }
       return enrichIdentity({
         ...node,
         activityState: {
@@ -366,6 +378,7 @@ function applyTerminalPromptProbes(nodes, probeResultsBySeat) {
           needsInput: {
             count: 1,
             reason: probe.reason || 'permission_prompt',
+            commandPreview: probe.commandPreview || '',
             source: 'tmux-prompt-probe',
             harness: probe.harness || node.runtime || 'generic'
           }
@@ -473,6 +486,7 @@ function refreshTerminalProbesBackground(staleCandidates) {
         idleAtPrompt: verdict.idleAtPrompt,
         shellExited: Boolean(verdict.shellExited),
         reason: verdict.reason,
+        commandPreview: verdict.commandPreview || '',
         harness: verdict.harness,
         detectedModel: verdict.detectedModel || '',
         identityKey: terminalProbeIdentity(n)

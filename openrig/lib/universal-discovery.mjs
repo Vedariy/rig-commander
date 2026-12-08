@@ -220,7 +220,8 @@ export function detectUniversalPaneState(screenText = '', transcriptAgeMs = Infi
       display: 'needs-input',
       needsInput: {
         count: 1,
-        reason: hitl.reason || 'permission_prompt'
+        reason: hitl.reason || 'permission_prompt',
+        commandPreview: hitl.commandPreview || ''
       }
     };
   }
@@ -840,9 +841,17 @@ export function formatScopedTmuxPanesReport(report) {
   }
   if (!report.serverRunning) {
     lines.push(`   Result:  0 panes (no tmux server running on ${sockDesc}; never falls back to default socket)`);
+    if (report.socket && report.socket !== 'default') {
+      lines.push(`   Tip:     If your agents run in regular tmux, retry without --tmux-socket ${report.socket}:`);
+      lines.push(`            npx rig-commander --list-panes`);
+    }
     return lines.join('\n');
   }
   lines.push(`   Result:  ${report.matched.length} visible pane(s), ${report.excludedCount} excluded by filter`);
+  if (report.matched.length === 0 && report.socket && report.socket !== 'default') {
+    lines.push(`   Tip:     Socket -L ${report.socket} has 0 matching panes (default tmux socket is isolated).`);
+    lines.push(`            To inspect regular tmux sessions instead, run without --tmux-socket ${report.socket}.`);
+  }
   if (report.matched.length > 0) {
     lines.push('   ------------------------------------------------------------------------');
     lines.push('   TARGET   SESSION             RUNTIME        COMMAND      WORKDIR');

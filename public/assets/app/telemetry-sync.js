@@ -79,11 +79,12 @@ function applyIncomingTmuxScreen(seatId, screenText) {
     }
     if (IS_LIVE && curAgent && typeof detectLiveHitlPrompt === 'function') {
       const liveHitl = detectLiveHitlPrompt(text);
-      if (liveHitl.blocked && curAgent.state !== 'urgent') {
+      if (liveHitl.blocked && (curAgent.state !== 'urgent' || (liveHitl.commandPreview && curAgent.needsInputCommand !== liveHitl.commandPreview))) {
         curAgent.state = 'urgent';
         curAgent.needsInputCount = 1;
         curAgent.needsInputReason = liveHitl.reason || 'permission_prompt';
-        curAgent.activityLabel = `🚨 NEEDS INPUT (${curAgent.needsInputReason})`;
+        curAgent.needsInputCommand = liveHitl.commandPreview || curAgent.needsInputCommand || '';
+        curAgent.activityLabel = `🚨 NEEDS INPUT (${curAgent.needsInputCommand || curAgent.needsInputReason})`;
         curAgent.isAnomaly = true;
         renderTriageStrip();
         renderWaitRadarAndDecisions();
@@ -428,6 +429,7 @@ async function refreshTelemetryNow(force = false) {
         target.activityLabel = seat.activityLabel;
         target.needsInputCount = seat.needsInputCount;
         target.needsInputReason = seat.needsInputReason;
+        target.needsInputCommand = seat.needsInputCommand || '';
         target.parkedData = seat.parkedData;
         target.parkedReason = seat.parkedReason;
         target.shellExited = Boolean(seat.shellExited);
@@ -857,7 +859,9 @@ function renderTriageStrip() {
         type: 'p0-urgent',
         tag: 'P0 • INPUT',
         title: `🚨 ${getNodeDisplayTitle(a)}: ${td('triage.waitingHuman')}`,
-        desc: a.needsInputReason || td('triage.waitingDefault'),
+        desc: typeof formatHitlWaitLabel === 'function'
+          ? formatHitlWaitLabel(a.needsInputReason, a.needsInputCommand, deckLang)
+          : (a.needsInputReason || td('triage.waitingDefault')),
         action: { id: 'open_live_terminal', transport: 'modal_terminal', seatId: a.id, payload: '', label: td('triage.screenBtn'), tone: 'urgent' },
         targetAgentId: a.id
       });

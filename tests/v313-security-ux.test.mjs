@@ -22,9 +22,11 @@ import {
   formatScopedTmuxPanesReport
 } from '../openrig/lib/universal-discovery.mjs';
 import { renderAutoConsentTabHtml, renderSeatAutoConsentPickerHtml, getAutoConsentModalBadge } from '../openrig/assets/ui/auto-consent-view.js';
-import { renderStateIndicatorHtml, renderRigSummaryChipsHtml } from '../openrig/assets/ui/topology-view.js';
-import { renderWarningSignsHtml, renderInteractivePromptOptionsHtml } from '../openrig/assets/ui/inspector-view.js';
+import { renderStateIndicatorHtml, renderRigSummaryChipsHtml, renderNodeHitlPromptLineHtml } from '../openrig/assets/ui/topology-view.js';
+import { renderWarningSignsHtml, renderInteractivePromptOptionsHtml, renderActionAuditHtml } from '../openrig/assets/ui/inspector-view.js';
 import { computeTopologyLayout } from '../openrig/assets/domain/topology-layout.js';
+import { detectLiveHitlPrompt, formatHitlWaitLabel } from '../openrig/assets/domain/prompt-parser.js';
+import { createStartupController } from '../openrig/assets/ui/startup-view.js';
 import { tDeck } from '../openrig/assets/domain/i18n.js';
 
 const execFileAsync = promisify(execFile);
@@ -424,4 +426,111 @@ test('v3.26.0 Two-tier cognitive architecture, thumb-zone mobile Pause, Decision
   assert.match(landingSrc, /id="heroCliModeRw"/);
   assert.match(guideSrc, /sandbox-exec -p/, 'Guide documents native macOS Seatbelt kernel isolation');
   assert.match(guideSrc, /docker run --rm --network host --read-only --cap-drop=ALL/, 'Guide documents Linux read-only Docker isolation');
+});
+
+test('v3.27.1 First-run clarity: HITL command on graph cards, empty-socket diagnosis, post-HITL demo bridge & landing/guide parity', () => {
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  // 1. detectLiveHitlPrompt extracts secret-redacted commandPreview & formatHitlWaitLabel never leaks raw permission_prompt
+  const hitl = detectLiveHitlPrompt('● Bash(npx playwright test e2e/boundaries.spec.ts)\nRun this command?\n› 1. Allow once (y)\n  2. Always allow\n  3. Cancel (esc)');
+  assert.equal(hitl.blocked, true);
+  assert.equal(hitl.commandPreview, 'npx playwright test e2e/boundaries.spec.ts');
+
+  const secretHitl = detectLiveHitlPrompt('● Bash(curl -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig" https://example.test)\nRun this command?\n› 1. Allow once (y)\n  2. Cancel (esc)');
+  assert.equal(secretHitl.blocked, true);
+  assert.ok(!secretHitl.commandPreview.includes('eyJhbGciOiJIUzI1NiJ9'), 'Secret token in HITL commandPreview must be redacted');
+
+  assert.equal(formatHitlWaitLabel('permission_prompt', 'npm test', 'en'), 'Waiting to run: npm test');
+  assert.equal(formatHitlWaitLabel('permission_prompt', 'npm test', 'ru'), 'Ждёт разрешения: npm test');
+  assert.ok(!formatHitlWaitLabel('permission_prompt', '', 'en').includes('permission_prompt'));
+  assert.ok(!formatHitlWaitLabel('permission_prompt', '', 'ru').includes('permission_prompt'));
+
+  // 2. Urgent graph node card renders human-readable .node-hitl-line; non-urgent nodes render none
+  const urgentLineRu = renderNodeHitlPromptLineHtml(
+    { state: 'urgent', needsInputReason: 'permission_prompt', needsInputCommand: 'npx playwright test' },
+    { deckLang: 'ru', escapeHtml: esc }
+  );
+  assert.match(urgentLineRu, /class="node-hitl-line"/);
+  assert.ok(urgentLineRu.includes('Ждёт разрешения: npx playwright test'));
+  assert.equal(renderNodeHitlPromptLineHtml({ state: 'working', needsInputCommand: 'npm test' }, { deckLang: 'en', escapeHtml: esc }), '');
+
+  // 3. Startup empty-deck diagnosis explains isolated --tmux-socket and offers honest Cmd 📋 restart
+  const fakeRoot = { innerHTML: '', dataset: {}, querySelector: () => null, addEventListener() {}, removeEventListener() {} };
+  const startupCtrl = createStartupController({
+    root: fakeRoot,
+    td: (key, vars) => tDeck('ru', key, vars),
+    origin: 'http://127.0.0.1:7440'
+  });
+  startupCtrl.telemetry({
+    timestamp: new Date().toISOString(),
+    discoveryMode: 'universal',
+    readOnlyMode: true,
+    tmuxSocket: 'agents',
+    tmuxSessions: '',
+    availableRigs: [],
+    nodes: []
+  });
+  assert.match(fakeRoot.innerHTML, /class="startup-empty-diag is-isolated"/);
+  assert.ok(fakeRoot.innerHTML.includes('tmux -L agents'));
+  assert.match(fakeRoot.innerHTML, /data-startup="copy-default"[^>]*>[^<]*Cmd 📋<\/button>/);
+
+  // --list-panes report also tips user when isolated socket has 0 panes
+  const emptySockReport = formatScopedTmuxPanesReport({
+    ok: true,
+    socket: 'agents',
+    sessionFilter: [],
+    serverRunning: false,
+    matched: [],
+    excludedCount: 0
+  });
+  assert.ok(emptySockReport.includes('without --tmux-socket agents'));
+
+  // 4. Post-HITL demo next-step card appears in /demo right after verified HITL answer (never in live mode)
+  const demoAuditHtml = renderActionAuditHtml({
+    isLive: false,
+    td: (k, vars) => tDeck('ru', k, vars),
+    escapeHtml: esc,
+    ontologySnapshot: {
+      actionRecords: [{
+        execId: 'demo-1234',
+        actionId: 'answer_prompt_option',
+        targetSeatId: 'dev-check@core-platform',
+        payloadPreview: '1 Enter',
+        executedAt: new Date().toISOString(),
+        postconditionStatus: 'verified',
+        postconditionDetail: 'выход из needs-input'
+      }]
+    }
+  }, 'dev-check@core-platform');
+  assert.match(demoAuditHtml, /id="demoPostHitlLocalCard"/);
+  assert.match(demoAuditHtml, /class="action-pill demo-next-copy-btn"[^>]*>[^<]*Cmd 📋<\/button>/);
+  assert.match(demoAuditHtml, /href="\/guide\?track=tmux#quickstart"/);
+
+  const liveAuditHtml = renderActionAuditHtml({
+    isLive: true,
+    td: (k, vars) => tDeck('en', k, vars),
+    escapeHtml: esc,
+    ontologySnapshot: {
+      actionRecords: [{
+        execId: 'exec-1234',
+        actionId: 'answer_prompt_option',
+        targetSeatId: 'dev-check@core-platform',
+        payloadPreview: '1 Enter',
+        executedAt: new Date().toISOString(),
+        postconditionStatus: 'verified',
+        postconditionDetail: 'verified'
+      }]
+    }
+  }, 'dev-check@core-platform');
+  assert.ok(!liveAuditHtml.includes('demoPostHitlLocalCard'), 'Live deck must never render demo next-step CTA');
+
+  // 5. Landing & Guide alignment checks
+  const landingSrc = fs.readFileSync(path.join(root, 'landing/index.html'), 'utf8');
+  const guideSrc = fs.readFileSync(path.join(root, 'landing/guide.html'), 'utf8');
+  assert.ok(landingSrc.indexOf('id="comparison"') < landingSrc.indexOf('id="security-guarantees"'), 'Pain comparison section must precede detailed 7-card security strip');
+  assert.match(landingSrc, /class="sim-body radar-collapsed" id="simBodyGrid"/, 'Hero simulator opens right HITL inspector by default on desktop');
+  assert.match(landingSrc, /'waitlist\.badge': '🚀 PRO \/ TEAM EARLY ACCESS'/);
+  assert.match(landingSrc, /'waitlist\.badge': '🚀 РАННИЙ ДОСТУП К PRO \/ TEAM'/);
+  assert.match(guideSrc, /id="sgOutcomeHint"/);
+  assert.match(guideSrc, /params\.get\('track'\)/);
 });

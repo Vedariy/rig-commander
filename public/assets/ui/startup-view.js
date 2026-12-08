@@ -145,8 +145,35 @@ export function createStartupController({ root, trigger = null, td, origin, stor
     const title = state.phase === 'live' ? state.seats ? 'connected' : 'empty' : state.phase === 'stale' || state.snapshot ? 'stale' : state.phase === 'unavailable' ? 'telemetryUnavailable' : state.phase === 'offline' ? 'bridgeDown' : 'checking';
     const last = state.observedAt || state.snapshot?.observedAt;
     const liveHealthy = isLiveWithSeats();
+    const emptyScopeDiagHtml = (() => {
+      if (state.phase !== 'live' || state.seats !== 0) return '';
+      const restartCmd = state.readOnlyMode ? 'npx rig-commander --read-only' : 'npx rig-commander';
+      if (state.tmuxSocket) {
+        return `<div class="startup-empty-diag is-isolated" role="status">
+          <b>${esc(td('startup.emptySocketTitle', { socket: state.tmuxSocket }))}</b>
+          <p>${esc(td('startup.emptySocketBody', { socket: state.tmuxSocket }))}</p>
+          <div class="startup-empty-diag-actions">
+            <button type="button" data-startup="copy-default" data-cmd="${esc(restartCmd)}">${esc(td('startup.emptyRestartDefaultCmd'))}</button>
+            ${state.readOnlyMode ? '' : `<button type="button" data-startup="spawn">${esc(td('startup.emptySpawnCta'))}</button>`}
+          </div>
+        </div>`;
+      }
+      if (state.tmuxSessions) {
+        return `<div class="startup-empty-diag is-isolated" role="status">
+          <p>${esc(td('startup.emptyFilterBody', { filter: state.tmuxSessions }))}</p>
+          <div class="startup-empty-diag-actions">
+            <button type="button" data-startup="copy-default" data-cmd="${esc(restartCmd)}">${esc(td('startup.emptyRestartDefaultCmd'))}</button>
+          </div>
+        </div>`;
+      }
+      return `<div class="startup-empty-diag" role="status">
+        <p>${esc(td('startup.emptyDefaultBody'))}</p>
+        ${state.readOnlyMode ? '' : `<div class="startup-empty-diag-actions"><button type="button" data-startup="spawn">${esc(td('startup.emptySpawnCta'))}</button></div>`}
+      </div>`;
+    })();
     root.innerHTML = `<div class="startup-summary"><div class="startup-summary-meta"><strong>${esc(td('startup.' + title))}</strong>${state.rigs != null ? `<span class="startup-counts">${esc(td('startup.counts', { rigs: state.rigs, seats: state.seats }))}</span>` : ''}<span class="startup-observed">${last ? esc(td('startup.observedAt', { at: new Date(last).toLocaleString() })) : esc(td('startup.noSnapshot'))}</span></div>
       <div class="startup-summary-actions"><button type="button" data-startup="retry">${esc(td('startup.retry'))}</button><button type="button" data-startup="recovery">${esc(td('startup.recoveryEntry'))}</button>${liveHealthy ? '' : `<a href="/demo/">${esc(td('startup.demo'))}</a>`}<button type="button" class="startup-close-btn" data-startup="close" aria-label="${esc(td('startup.closePopover'))}" title="${esc(td('startup.closePopover'))}">✕</button></div></div>
+      ${emptyScopeDiagHtml}
       <details ${detailsOpen ? 'open' : ''}><summary>${esc(td('startup.stages'))}</summary><ol class="startup-stages">${STARTUP_STAGES.map(id => { const s = state.stages[id]; return `<li data-stage="${id}" data-status="${s.status}"><b>${esc(td('startup.stage.' + id))}</b><span>${esc(td('startup.state.' + s.status))} — ${esc(td('startup.' + s.reason))}</span><time>${s.checkedAt ? esc(new Date(s.checkedAt).toLocaleTimeString()) : '—'}</time></li>`; }).join('')}</ol>
       <p>${esc(td('startup.dependencies'))}</p>${state.phase !== 'live' ? `<p>${esc(td('startup.localInstruction'))}</p><button type="button" data-startup="copy">Cmd 📋 npx rig-commander</button><p>${esc(td('startup.origin', { origin }))}</p>` : ''}
       ${state.snapshot ? `<section class="startup-snapshot"><b>${esc(td(state.phase === 'live' ? 'startup.liveMetadata' : 'startup.cachedSource'))}</b><p>${esc(td('startup.savedAt', { at: new Date(state.snapshot.savedAt).toLocaleString() }))}</p><ul>${state.snapshot.rigs.map(r => `<li>${esc(r.name || r.id)}${r.intentionallyStopped ? ' — ' + esc(td('startup.intentionallyStopped')) : ''}</li>`).join('')}</ul><ul>${state.snapshot.seats.map(n => `<li>${esc(n.id)} · ${esc(td('startup.process'))}: ${esc(valueLabel(n.process))} · ${esc(td('startup.activity'))}: ${esc(valueLabel(n.activity))} · ${esc(td('startup.startupReadiness'))}: ${esc(valueLabel(n.startup))} · ${esc(td('startup.continuity'))}: ${esc(valueLabel(n.continuity))}</li>`).join('')}</ul><p>${esc(td('startup.metadataOnly'))}</p></section>` : ''}</details>
@@ -161,10 +188,18 @@ export function createStartupController({ root, trigger = null, td, origin, stor
       clearCollapseTimer();
       return;
     }
-    const action = event.target?.closest?.('[data-startup]')?.dataset.startup;
+    const actionEl = event.target?.closest?.('[data-startup]');
+    const action = actionEl?.dataset?.startup;
     if (action === 'close') { closePopover({ restoreFocus: true }); return; }
     if (action === 'retry') { userToggledDetails = false; userPinnedPopover = false; userDismissedDegraded = false; autoCollapsed = false; popoverOpen = true; clearCollapseTimer(); setStartupStage(state, 'bridge', 'running', 'checking', now()); render(); await retry?.(); return; }
     if (action === 'recovery') { closePopover({ restoreFocus: false }); await recovery?.(); return; }
+    if (action === 'spawn') { closePopover({ restoreFocus: false }); if (typeof globalThis.openSpawnAgentModal === 'function') globalThis.openSpawnAgentModal(); return; }
+    if (action === 'copy-default') {
+      const cmd = actionEl?.dataset?.cmd || 'npx rig-commander --read-only';
+      if (typeof globalThis.copyCmd === 'function') globalThis.copyCmd(cmd);
+      else { try { await navigator.clipboard.writeText(cmd); } catch {} }
+      return;
+    }
     if (action === 'copy') { try { await navigator.clipboard.writeText('npx rig-commander'); } catch { /* The visible Cmd remains selectable; no pretend action. */ } }
   };
   const onPointerInteract = () => {

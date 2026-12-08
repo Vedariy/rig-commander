@@ -195,9 +195,44 @@ export function parseInteractivePromptOptions(screenText) {
  * Handles narrow split panes where long wrapped commands push options 1..2 above viewport,
  * while strictly rejecting normal markdown lists, stale scrollback, and active spinners with bare "esc to cancel".
  */
+function extractSafeCommandSnippet(screenText) {
+  const raw = currentPromptCommand(screenText);
+  if (!raw) return '';
+  const safe = safePromptText(raw).replace(/\s+/g, ' ').trim();
+  const chars = Array.from(safe);
+  return chars.length > 76 ? chars.slice(0, 75).join('') + '…' : safe;
+}
+
+/**
+ * Formats a human-readable, secret-safe single-line explanation of why an agent
+ * is waiting on HITL input — never leaks raw internal enum `permission_prompt`.
+ */
+export function formatHitlWaitLabel(reason = '', commandPreview = '', lang = 'en') {
+  const en = lang === 'en';
+  const cmd = String(commandPreview || '').replace(/\s+/g, ' ').trim();
+  if (cmd) {
+    if (/^(?:requesting\s+|allow\s+|do\s+you\s+want\s+to\s+)/i.test(cmd) || /\?$/.test(cmd)) {
+      return cmd;
+    }
+    return en ? `Waiting to run: ${cmd}` : `Ждёт разрешения: ${cmd}`;
+  }
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason || /^(?:permission_prompt|interactive_prompt|approval_prompt|needs_input|hitl)$/i.test(cleanReason)) {
+    return en ? 'Waiting for permission in terminal' : 'Ждёт разрешения в терминале';
+  }
+  const menuMatch = cleanReason.match(/^menu\s*\((\d+)\s+options?\)$/i);
+  if (menuMatch) {
+    const n = Number(menuMatch[1]);
+    if (en) return `Waiting for choice (${n} options)`;
+    const word = n % 10 === 1 && n % 100 !== 11 ? 'вариант' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'варианта' : 'вариантов');
+    return `Ждёт выбора (${n} ${word})`;
+  }
+  return cleanReason;
+}
+
 export function detectLiveHitlPrompt(screenText) {
   if (!screenText || typeof screenText !== 'string') {
-    return { blocked: false, reason: '', options: [] };
+    return { blocked: false, reason: '', commandPreview: '', options: [] };
   }
   return detectPlainHitlPrompt(stripTerminalFormatting(screenText));
 }
@@ -205,7 +240,7 @@ export function detectLiveHitlPrompt(screenText) {
 function detectPlainHitlPrompt(screenText) {
   const nonEmpty = screenText.split(/\r?\n/).map(l => l.trimEnd()).filter(l => l.trim().length > 0);
   if (nonEmpty.length === 0) {
-    return { blocked: false, reason: '', options: [] };
+    return { blocked: false, reason: '', commandPreview: '', options: [] };
   }
 
   const tail = nonEmpty.slice(-48);
@@ -213,7 +248,7 @@ function detectPlainHitlPrompt(screenText) {
   const lastInput = tail.findLastIndex(line => IDLE_BARE_PROMPT_RE.test(line.trim()));
   if (lastInput >= 0 && tail.slice(lastInput + 1).every(line =>
     IDLE_FOOTER_MARKER_RE.test(line.trim()) || /^\s*[-─━═]+\s*$/.test(line))) {
-    return { blocked: false, reason: '', options: [] };
+    return { blocked: false, reason: '', commandPreview: '', options: [] };
   }
   const tailText = tail.join('\n');
   const bottom5 = tail.slice(-5).join('\n');
@@ -231,6 +266,7 @@ function detectPlainHitlPrompt(screenText) {
     return {
       blocked: true,
       reason: 'permission_prompt',
+      commandPreview: extractSafeCommandSnippet(tailText),
       options
     };
   }
@@ -267,6 +303,7 @@ function detectPlainHitlPrompt(screenText) {
     return {
       blocked: true,
       reason: hasPromptHeader ? 'permission_prompt' : `menu (${options.length} options)`,
+      commandPreview: extractSafeCommandSnippet(tailText),
       options
     };
   }
@@ -274,14 +311,14 @@ function detectPlainHitlPrompt(screenText) {
   // Reject bare "esc to cancel" when an active braille spinner / streaming marker is at the bottom
   const bottomSpinner = ACTIVE_TERMINAL_WORK_RE.test(tail.slice(-8).join('\n'));
   if (hasPromptHeader && hasWeakCancel && !bottomSpinner) {
-    return { blocked: true, reason: 'permission_prompt', options };
+    return { blocked: true, reason: 'permission_prompt', commandPreview: extractSafeCommandSnippet(tailText), options };
   }
 
   if (HITL_BOTTOM_YN_RE.test(bottom3)) {
-    return { blocked: true, reason: 'permission_prompt', options };
+    return { blocked: true, reason: 'permission_prompt', commandPreview: extractSafeCommandSnippet(tailText), options };
   }
 
-  return { blocked: false, reason: '', options: [] };
+  return { blocked: false, reason: '', commandPreview: '', options: [] };
 }
 
 /**
@@ -585,6 +622,7 @@ export function classifyTerminalScreen(screenText, hint = '') {
       idleAtPrompt: false,
       shellExited: false,
       reason: hitl.reason || 'permission_prompt',
+      commandPreview: hitl.commandPreview || '',
       options: hitl.options || []
     };
   }

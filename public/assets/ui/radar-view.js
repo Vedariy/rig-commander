@@ -8,6 +8,7 @@
  */
 import { DECISION_STREAM_FILTERS, filterDecisionStreamBySource } from '../domain/decision-stream.js';
 import { planRadarBatchActions } from '../domain/batch-actions.js';
+import { formatHitlWaitLabel } from '../domain/prompt-parser.js';
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -193,9 +194,7 @@ function renderSingleCard(w, {
       ? String(w.state || '').replace(/^P0\s*[·•:\-]\s*/i, '')
       : (isShell || isParked) ? '' : w.state;
     const compactSummary = isP0
-      ? (w.needsInputReason
-        ? esc(w.needsInputReason)
-        : (lang === 'en' ? 'Waiting on terminal confirmation — answer in Inspector.' : 'Ждёт подтверждения в терминале — ответьте в инспекторе.'))
+      ? esc(formatHitlWaitLabel(w.needsInputReason, w.needsInputCommand, lang))
       : isShell
         ? esc(td('radar.shellCompactDesc'))
         : esc(String(w.summary || ''));

@@ -74,6 +74,7 @@ export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
   const actState = (liveNode && liveNode.activityState) || {};
   const needsInputCount = (actState.needsInput && actState.needsInput.count) || 0;
   const needsInputReason = (actState.needsInput && actState.needsInput.reason) || '';
+  const needsInputCommand = (actState.needsInput && actState.needsInput.commandPreview) || (liveNode && liveNode.needsInputCommand) || '';
   const dispState =
     actState.display ||
     (liveNode && liveNode.agentActivity && liveNode.agentActivity.state) ||
@@ -124,6 +125,7 @@ export function classifySeatOperationalState(liveNode, parkedData, ctxPct) {
     activityLabel,
     needsInputCount,
     needsInputReason,
+    needsInputCommand,
     isParked,
     parkedReason,
     isAttentionRequired,
@@ -214,6 +216,7 @@ export function buildOntologySnapshot(rawTelemetry, prevSnapshot = null, nowMs =
       activityLabel: fsm.activityLabel,
       needsInputCount: fsm.needsInputCount,
       needsInputReason: fsm.needsInputReason,
+      needsInputCommand: fsm.needsInputCommand,
       isParked: fsm.isParked,
       parkedReason: fsm.parkedReason,
       parkedData,

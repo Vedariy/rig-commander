@@ -149,8 +149,8 @@ export function estimateNodeBox(agent, tier = 'active', { detailed = false } = {
   const pctW = hasPct ? ((agent.ctxPct >= 65) ? 54 : 44) : 0;
   const row1W = 28 + titleLen * 7.8 + pctW;
   const row2W = 28 + (hasTokens ? 78 : 0) + (hasCalls ? 70 : 0) + (hasTokens && hasCalls ? 14 : 0);
-  const width = Math.max(164, Math.ceil(Math.max(row1W, row2W)));
-  const height = ((hasTokens || hasCalls) ? 58 : 42) + (isUrgent ? 18 : 0);
+  const width = Math.max(isUrgent ? 196 : 164, Math.ceil(Math.max(row1W, row2W)));
+  const height = ((hasTokens || hasCalls) ? 58 : 42) + (isUrgent ? 26 : 0);
   return { width, height, topExtra: 28 };
 }
 

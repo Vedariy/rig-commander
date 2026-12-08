@@ -831,11 +831,12 @@ async function fetchTerminalCapture(seatId, silent = false) {
   const curAgent = AGENTS.find(x => x.id === seatId);
   if (IS_LIVE && curAgent && typeof detectLiveHitlPrompt === 'function') {
     const liveHitl = detectLiveHitlPrompt(liveScreenCapture);
-    if (liveHitl.blocked && curAgent.state !== 'urgent') {
+    if (liveHitl.blocked && (curAgent.state !== 'urgent' || (liveHitl.commandPreview && curAgent.needsInputCommand !== liveHitl.commandPreview))) {
       curAgent.state = 'urgent';
       curAgent.needsInputCount = 1;
       curAgent.needsInputReason = liveHitl.reason || 'permission_prompt';
-      curAgent.activityLabel = `🚨 NEEDS INPUT (${curAgent.needsInputReason})`;
+      curAgent.needsInputCommand = liveHitl.commandPreview || curAgent.needsInputCommand || '';
+      curAgent.activityLabel = `🚨 NEEDS INPUT (${curAgent.needsInputCommand || curAgent.needsInputReason})`;
       curAgent.isAnomaly = true;
       renderTriageStrip();
       renderWaitRadarAndDecisions();

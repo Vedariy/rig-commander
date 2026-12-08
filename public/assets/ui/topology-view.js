@@ -1,6 +1,7 @@
 import { tDeck } from '../domain/i18n.js';
 import { singleRigScope, seatInRigScope } from '../domain/rig-scope.js';
 import { inferEpicGroups } from '../domain/shift-digest.js';
+import { formatHitlWaitLabel } from '../domain/prompt-parser.js';
 /** Topology views: explicit state/browser adapters plus pure geometry and markup builders. */
 import { computeTopologyLayout, computeAnchoredPopoverRect, computeAdaptiveEdgePath, placeEdgeBadgeRect, classifyQuietRigClusters, classifyNodeActivityTier, estimateNodeBox } from '../domain/topology-layout.js';
 
@@ -162,6 +163,13 @@ function stripRigSuffixFromText(text, agent) {
   return raw.includes(rigSuffix) ? raw.split(rigSuffix).join('') : raw;
 }
 
+export function renderNodeHitlPromptLineHtml(agent, { deckLang = 'en', escapeHtml }) {
+  if (!agent || agent.state !== 'urgent') return '';
+  const label = formatHitlWaitLabel(agent.needsInputReason, agent.needsInputCommand, deckLang);
+  if (!label) return '';
+  return `<div class="node-hitl-line" title="${escapeHtml(label)}"><span class="node-hitl-ico" aria-hidden="true">⚠️</span><span class="node-hitl-txt">${escapeHtml(label)}</span></div>`;
+}
+
 export function renderNodeCardHtml(agent, deps) {
   const { getContextThermal, selectedAgentId, currentRigFilter, collapsedIdleIds,
     hoveredAgentId, connectedNodeIds, layoutResult, computeBurn, deckLang,
@@ -216,6 +224,8 @@ export function renderNodeCardHtml(agent, deps) {
         <span class="${getNodeCtxValClass(thermal, agent)}" title="${escapeHtml(thermal.label || '')}">${escapeHtml(getNodeCtxValText(agent, thermal, deckLang))}</span>
         <span class="status-led ${ledClass}" data-seat-id="${escapeHtml(agent.id)}" data-state-key="${escapeHtml(stateIndicatorKey(agent, deckLang))}"${isWorking ? ` role="img" aria-label="${workingTitle}" title="${workingTitle}"` : ''}${agent.state === 'urgent' ? ` role="button" title="${escapeHtml(td('node.urgentBadgeTip'))}" onmousedown="handleNodeLedMouseDown(event, this)" onclick="handleNodeLedClick(event, this)"` : ''}>${isWorking ? renderWorkingCardIndicator(count) : renderStateIndicatorHtml(agent, deps)}</span>
       </div>
+
+      ${renderNodeHitlPromptLineHtml(agent, deps)}
 
       <div class="node-meta-row">${renderNodeMetaRowHtml(agent, thermal, deps)}</div>
 

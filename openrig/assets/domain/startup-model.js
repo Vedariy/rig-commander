@@ -7,6 +7,7 @@ const states = new Set(['pending', 'running', 'ok', 'failed', 'unknown', 'not-ap
 const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 export function createStartupState(now = Date.now()) {
   return { phase: 'checking', observedAt: null, snapshot: null, rigs: null, seats: null,
+    tmuxSocket: '', tmuxSessions: '', readOnlyMode: false, discoveryMode: '',
     stages: Object.fromEntries(STARTUP_STAGES.map(id => [id, { status: id === 'browser' ? 'ok' : id === 'bridge' ? 'running' : 'pending', reason: id === 'browser' ? 'browserReady' : 'notObserved', checkedAt: id === 'browser' || id === 'bridge' ? new Date(now).toISOString() : null }])) };
 }
 export function setStartupStage(state, id, status, reason, now = Date.now()) {
@@ -17,6 +18,10 @@ export function observeStartupTelemetry(state, data, now = Date.now()) {
   if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.availableRigs)) throw new Error('invalid_telemetry');
   state.phase = 'live'; state.observedAt = iso(data.timestamp) || new Date(now).toISOString();
   state.rigs = data.availableRigs.length; state.seats = data.nodes.length;
+  state.tmuxSocket = typeof data.tmuxSocket === 'string' ? data.tmuxSocket.trim() : '';
+  state.tmuxSessions = typeof data.tmuxSessions === 'string' ? data.tmuxSessions.trim() : '';
+  state.readOnlyMode = Boolean(data.readOnlyMode);
+  state.discoveryMode = typeof data.discoveryMode === 'string' ? data.discoveryMode : '';
   setStartupStage(state, 'bridge', 'ok', 'bridgeReply', now);
   const o = data.startupObservation;
   setStartupStage(state, 'registry', o?.registry?.status === 'ok' ? 'ok' : 'unknown', o?.registry?.status === 'ok' ? 'registryObserved' : 'notObserved', now);

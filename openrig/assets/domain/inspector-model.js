@@ -2,7 +2,7 @@
  * Pure Inspector domain model (Variant A+: Pinned Seat Context + 3-Scale Lenses).
  * Zero DOM / window / Node coupling — directly importable in `node --test`.
  */
-import { detectLiveHitlPrompt } from './prompt-parser.js';
+import { detectLiveHitlPrompt, formatHitlWaitLabel } from './prompt-parser.js';
 
 export const INSPECTOR_LENSES = Object.freeze(['agent', 'queue', 'qa']);
 export const INSPECTOR_QUEUE_SCOPES = Object.freeze(['seat', 'rig', 'fleet']);
@@ -330,12 +330,11 @@ export function buildExecutiveVerdict(agent, opts = {}) {
   }
 
   if (lifecycleState === 'waiting_human') {
+    const humanWait = formatHitlWaitLabel(agent?.needsInputReason, agent?.needsInputCommand, lang);
     return {
       tone: 'urgent',
       doNotIntervene: false,
-      now: agent?.needsInputReason
-        ? (en ? `Paused on confirmation: ${agent.needsInputReason}` : `Остановлен на подтверждении: ${agent.needsInputReason}`)
-        : (en ? 'Paused at an interactive terminal prompt (HITL)' : 'Остановлен на запросе подтверждения в терминале (HITL)'),
+      now: humanWait,
       blockingSeats: br.blockingSeats,
       decision: en
         ? 'Review the exact command and permission scope below, then pick an option.'

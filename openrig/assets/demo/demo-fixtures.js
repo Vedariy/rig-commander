@@ -78,6 +78,7 @@ export function buildUniversalTmuxPresetData(lang = 'ru', now = Date.now()) {
         isAnomaly: true,
         needsInputCount: 1,
         needsInputReason: 'permission_prompt',
+        needsInputCommand: 'npm test',
         activityLabel: en ? '🚨 NEEDS INPUT (npm test)' : '🚨 ЖДЁТ ВВОДА (npm test)',
         assignedWorkCount: 1,
         callsIn: 0,

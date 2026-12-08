@@ -7,6 +7,7 @@ export {
 export {
   parseInteractivePromptOptions,
   detectLiveHitlPrompt,
+  formatHitlWaitLabel,
   getLiveHitlOptions,
   extractHitlCommandPreview,
   extractDetectedTerminalModel,

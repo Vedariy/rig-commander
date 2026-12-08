@@ -46,6 +46,7 @@ function applyDemoAction(seat, text, type, actionId) {
       a.state = cancelled ? 'idle' : 'working';
       a.needsInputCount = 0;
       a.needsInputReason = '';
+      a.needsInputCommand = '';
       a.isAnomaly = !cancelled;
       a.activityLabel = cancelled ? '🔵 IDLE (Отменено)' : '🟢 WORKING (1)';
       a.reworkBadge = cancelled ? '⏸️ Отменено оператором' : '✅ HITL Подтверждён';

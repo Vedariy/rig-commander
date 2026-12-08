@@ -119,11 +119,16 @@ const readOnly =
 const serverPath = path.resolve(__dirname, '../openrig/server.mjs');
 const url = `http://127.0.0.1:${port}`;
 
+const tmuxScopeSummary = tmuxSocket
+  ? `isolated socket (-L ${tmuxSocket}; default tmux ignored)${tmuxSessions ? ` · filter: ${tmuxSessions}` : ''}`
+  : (tmuxSessions ? `default tmux socket · filter: ${tmuxSessions}` : 'default tmux socket (all local agents)');
+
 console.log(`
 \x1b[36m  💠 RIGCOMMANDER // NEURAL COMMAND DECK v${APP_VERSION}\x1b[0m
   \x1b[90m==============================================================\x1b[0m
   \x1b[32m●\x1b[0m Status:            \x1b[1m\x1b[32mLIVE TELEMETRY BRIDGE\x1b[0m${readOnly ? `\n  \x1b[33m🔒 Mode: READ-ONLY (0 terminal writes)\x1b[0m` : ''}
   \x1b[36m●\x1b[0m Command Deck:      \x1b[4m\x1b[36m${url}\x1b[0m${publicUrl ? `\n  \x1b[35m●\x1b[0m Live Mobile PWA:   \x1b[4m\x1b[35m${publicUrl}\x1b[0m \x1b[90m(QR paired)\x1b[0m` : ''}
+  \x1b[34m●\x1b[0m Tmux Scope:        \x1b[90m${tmuxScopeSummary}\x1b[0m
   \x1b[33m●\x1b[0m Keyboard Control:  \x1b[90m[ [ ] Radar | [ ] ] Inspector | [ \\ ] Zen\x1b[0m
   \x1b[90m--------------------------------------------------------------\x1b[0m
   \x1b[90mPress \x1b[37mCtrl+C\x1b[90m to safely detach flight deck.\x1b[0m
